@@ -63,6 +63,9 @@ class IconGuideTest {
         GUIDE_HAZARDS.forEach { shown(it.second) }
         Severity.entries.forEach { shown(severityLabel(it)) }
         Signal.alerts.forEach { shown(it.label) }
+        shown("UV: high, Air quality: poor, Pollen: high")
+        shown("Air quality: fair")
+        shown("UV index")
     }
 
     @Test fun usesTheChosenUnits() {

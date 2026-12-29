@@ -543,7 +543,7 @@ private fun MeasureIcon(res: Int, color: androidx.glance.unit.ColorProvider, nam
     Image(ImageProvider(res), contentDescription = name, colorFilter = ColorFilter.tint(color), modifier = GlanceModifier.size(size.dp))
 }
 
-private fun metricName(icon: Int) = when (icon) {
+internal fun metricName(icon: Int) = when (icon) {
     R.drawable.ic_feels -> "Feels like"
     R.drawable.ic_high -> "High"
     R.drawable.ic_low -> "Low"

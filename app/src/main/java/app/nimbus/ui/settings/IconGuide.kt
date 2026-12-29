@@ -26,15 +26,19 @@ import app.nimbus.domain.Condition
 import app.nimbus.domain.Hazard
 import app.nimbus.domain.Intensity
 import app.nimbus.domain.Notable
+import app.nimbus.domain.POLLEN_LEVELS
 import app.nimbus.domain.RainScale
 import app.nimbus.domain.Severity
 import app.nimbus.domain.Signal
 import app.nimbus.domain.TempStrip
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
+import app.nimbus.domain.europeanAqiLabel
+import app.nimbus.domain.uvLabel
 import app.nimbus.ui.components.DayPartIcons
 import app.nimbus.ui.components.TemperatureStrip
 import app.nimbus.ui.components.hazardIcon
+import app.nimbus.ui.components.pollenColor
 import app.nimbus.ui.components.severityLabel
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.LocalTempPalette
@@ -42,6 +46,7 @@ import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
+import app.nimbus.widget.metricName
 import app.nimbus.widget.toneFor
 
 // Conditions and hazards on one line share an icon.
@@ -64,27 +69,30 @@ internal val GUIDE_HAZARDS = listOf(
 private val NIGHT = listOf(Condition.Clear, Condition.MostlyClear, Condition.PartlyCloudy)
 
 private val MEASURES = listOf(
-    Triple(R.drawable.ic_feels, "Feels like", "The temperature with wind, sun and humidity"),
-    Triple(R.drawable.ic_high, "High", "The highest temperature of the day"),
-    Triple(R.drawable.ic_low, "Low", "The lowest temperature of the day"),
-    Triple(R.drawable.ic_rain, "Chance of rain", "How likely rain or snow is"),
-    Triple(R.drawable.ic_precip, "Rain amount", "How much rain or snow is expected"),
-    Triple(R.drawable.ic_wind, "Wind", null),
-    Triple(R.drawable.ic_humidity, "Humidity", null),
-    Triple(R.drawable.ic_leaf, "Air quality", "European index, where lower is better"),
-    Triple(R.drawable.ic_uv, "UV index", null),
-    Triple(R.drawable.ic_sunrise, "Sunrise", null),
-    Triple(R.drawable.ic_sunset, "Sunset", null),
+    R.drawable.ic_feels to "The temperature with wind, sun and humidity",
+    R.drawable.ic_high to "The highest temperature of the day",
+    R.drawable.ic_low to "The lowest temperature of the day",
+    R.drawable.ic_rain to "How likely rain or snow is",
+    R.drawable.ic_precip to "How much rain or snow is expected",
+    R.drawable.ic_wind to null,
+    R.drawable.ic_humidity to null,
+    R.drawable.ic_leaf to "European index, where lower is better",
+    R.drawable.ic_uv to null,
+    R.drawable.ic_sunrise to null,
+    R.drawable.ic_sunset to null,
 )
 
 private val LEVELS = listOf(
-    Triple(Tokens.Level.good, "Good", "UV and pollen low, air quality good"),
-    Triple(Tokens.Level.fair, "Fair", "Air quality fair"),
-    Triple(Tokens.Level.moderate, "Moderate", "UV, pollen and air quality moderate"),
-    Triple(Tokens.Level.high, "High", "UV and pollen high, air quality poor"),
-    Triple(Tokens.Level.veryHigh, "Very high", "UV and pollen very high, air quality very poor"),
-    Triple(Tokens.Level.extreme, "Extreme", "UV extreme, air quality extremely poor"),
+    "Good" to Tokens.Level.good, "Fair" to Tokens.Level.fair, "Moderate" to Tokens.Level.moderate,
+    "High" to Tokens.Level.high, "Very high" to Tokens.Level.veryHigh, "Extreme" to Tokens.Level.extreme,
 )
+
+/** What UV, air quality and pollen call the level drawn in [color], from the scales the app uses. */
+private fun levelNames(color: Color): String = listOf(
+    "UV" to (0..12).filter { WeatherPalette.uv(it.toDouble()) == color }.map { uvLabel(it.toDouble()) },
+    "Air quality" to (0..120).filter { WeatherPalette.aqi(it) == color }.map { europeanAqiLabel(it) },
+    "Pollen" to POLLEN_LEVELS.indices.filter { pollenColor(it) == color }.map { POLLEN_LEVELS[it] },
+).filter { it.second.isNotEmpty() }.joinToString(", ") { (scale, names) -> "$scale: ${names.distinct().joinToString(" or ").lowercase()}" }
 
 private val SCALE_TEMPS = listOf(-5.0, 5.0, 15.0, 25.0, 35.0)
 
@@ -106,7 +114,7 @@ internal fun IconGuidePage(system: UnitSystem, onBack: () -> Unit) {
             NIGHT.forEach { GuideRow("${it.label} at night") { Weather(it, isDay = false) } }
         }
         GuideGroup("Measures") {
-            MEASURES.forEach { (icon, name, detail) -> GuideRow(name, detail) { Symbol(painterResource(icon)) } }
+            MEASURES.forEach { (icon, detail) -> GuideRow(metricName(icon), detail) { Symbol(painterResource(icon)) } }
         }
         GuideGroup("Temperature") {
             Row(Modifier.fillMaxWidth().padding(vertical = Tokens.Space.sm)) {
@@ -126,8 +134,8 @@ internal fun IconGuidePage(system: UnitSystem, onBack: () -> Unit) {
             )
         }
         GuideGroup("Rain and wind today") {
-            val rain = listOf(c.textSecondary) + Tokens.Ramp.rain.subList(1, 4)
-            val wind = listOf(c.textSecondary) + Tokens.Ramp.wind.subList(1, 4)
+            val rain = WeatherPalette.rainSteps(c.textSecondary)
+            val wind = WeatherPalette.windSteps(c.textSecondary)
             Scale("Chance of rain", rain, Notable.RAIN_CHANCE.map { "${it.toInt()}%" })
             Scale("Rain amount", rain, Notable.RAIN_AMOUNT.map { u.precip(it) })
             Scale("Wind", wind, Notable.WIND.map { u.wind(it) })
@@ -144,7 +152,7 @@ internal fun IconGuidePage(system: UnitSystem, onBack: () -> Unit) {
             GuideRow("Pressure and visibility") { Swatch(c.air) }
         }
         GuideGroup("UV, air quality and pollen") {
-            LEVELS.forEach { (color, name, detail) -> GuideRow(name, detail) { Swatch(color) } }
+            LEVELS.forEach { (name, color) -> GuideRow(name, levelNames(color)) { Swatch(color) } }
         }
         GuideGroup("Warnings") {
             GUIDE_HAZARDS.forEach { (hazards, name) -> GuideRow(name) { Symbol(hazardIcon(hazards.first())) } }

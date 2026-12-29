@@ -67,6 +67,10 @@ object WeatherPalette {
         return lerp(Color(c0), Color(c1), ((celsius - t0) / (t1 - t0)).toFloat())
     }
 
+    /** Colours for the levels of [app.nimbus.domain.Notable]: [quiet] for unremarkable values, then up the ramp. */
+    fun rainSteps(quiet: Color): List<Color> = listOf(quiet) + Tokens.Ramp.rain.subList(1, 4)
+    fun windSteps(quiet: Color): List<Color> = listOf(quiet) + Tokens.Ramp.wind.subList(1, 4)
+
     fun severity(s: Severity): Color = when (s) {
         Severity.Extreme -> Tokens.Level.veryHigh
         Severity.Severe -> Tokens.Level.high
