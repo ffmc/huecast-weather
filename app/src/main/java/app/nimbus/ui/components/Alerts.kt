@@ -119,7 +119,7 @@ fun MoreDaysSign(count: Int, onClick: () -> Unit) = SignFrame(onClick, startsWit
 private fun HazardMark(day: HazardDay) = SignIcon(hazardIcon(day.hazard), WeatherPalette.severity(day.severity), Nimbus.colors.onSun)
 
 @Composable
-private fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
+internal fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
     Hazard.Rain -> painterResource(R.drawable.ic_rain)
     Hazard.Wind -> painterResource(R.drawable.ic_wind)
     Hazard.Storm -> painterResource(R.drawable.ic_hazard_storm)

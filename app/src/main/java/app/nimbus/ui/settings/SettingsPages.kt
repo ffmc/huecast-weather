@@ -111,6 +111,15 @@ internal fun HomeCardsPage(
     }
 }
 
+internal fun signalDetail(signal: Signal, units: UnitFormatter): String = when (signal) {
+    Signal.Warning -> "Official warnings, severe and extreme only"
+    Signal.Gusts -> "${units.wind(Outlook.GUST)} or more"
+    Signal.Rain -> "${Outlook.CHANCE}% chance or more"
+    Signal.Heat -> "${units.temp(Outlook.HEAT)} or more"
+    Signal.Drop -> "${units.tempValue(Outlook.DROP) - units.tempValue(0.0)}° or more within 3 hours"
+    Signal.Calm -> ""
+}
+
 /** What the Nimbus Glance widget shows. */
 @Composable
 internal fun GlanceOptions(
@@ -121,15 +130,7 @@ internal fun GlanceOptions(
     Group("Nimbus Glance alerts") {
         Rows(*Signal.alerts.map<Signal, @Composable () -> Unit> { signal ->
             {
-                val detail = when (signal) {
-                    Signal.Warning -> "Official warnings, severe and extreme only"
-                    Signal.Gusts -> "${units.wind(Outlook.GUST)} or more"
-                    Signal.Rain -> "${Outlook.CHANCE}% chance or more"
-                    Signal.Heat -> "${units.temp(Outlook.HEAT)} or more"
-                    Signal.Drop -> "${units.tempValue(Outlook.DROP) - units.tempValue(0.0)}° or more within 3 hours"
-                    Signal.Calm -> ""
-                }
-                SwitchRow(signal.label, signal !in hidden, { onHidden(if (it) hidden - signal else hidden + signal) }, detail)
+                SwitchRow(signal.label, signal !in hidden, { onHidden(if (it) hidden - signal else hidden + signal) }, signalDetail(signal, units))
             }
         }.toTypedArray())
     }
