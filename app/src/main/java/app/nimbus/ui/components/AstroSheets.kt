@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,24 +17,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.nimbus.domain.Astro
 import app.nimbus.domain.MoonPhase
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
-
-private val NIGHT = Color(0xFF1B2A4A)
-private val TWILIGHT = Color(0xFF5468A0)
-private val GOLDEN = Color(0xFFF2A93B)
-private val DAYLIGHT = Color(0xFFF7D774)
 
 private fun duration(seconds: Long): String = "${seconds / 3600}h ${seconds % 3600 / 60}m"
 
@@ -45,9 +41,23 @@ private fun FactRows(facts: List<Pair<String, String>>) {
     facts.forEachIndexed { i, (k, v) ->
         if (i > 0) HorizontalDivider(color = c.border)
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
-            Text(k, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
-            Text(v, style = MaterialTheme.typography.bodyMedium, color = c.text, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
+            Text(k, style = NimbusType.body, color = c.textSecondary, modifier = Modifier.weight(1f))
+            Text(v, style = NimbusType.body, color = c.text, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
         }
+    }
+}
+
+/** One line in the display style, made smaller only if it would not fit. */
+@Composable
+private fun FittedDisplay(text: String) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val style = NimbusType.display
+        val fit = minOf(1f, constraints.maxWidth.toFloat() / measurer.measure(text, style, softWrap = false).size.width)
+        Text(
+            text, style = style.copy(fontSize = style.fontSize * fit, lineHeight = style.lineHeight * fit),
+            color = Nimbus.colors.text, maxLines = 1, softWrap = false,
+        )
     }
 }
 
@@ -64,12 +74,12 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
     val length = sun.lengthSeconds
     val before = yesterday.lengthSeconds
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+    Column(modifier.fillMaxWidth()) {
         SectionLabel("Sun")
         Spacer(Modifier.height(4.dp))
         Text(
             length?.let { duration(it) } ?: if (sun.noonAltitude > -0.833) "Sun stays up" else "Sun stays down",
-            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.text,
+            style = NimbusType.display, color = c.text,
         )
         if (length != null && before != null) {
             val delta = length - before
@@ -78,47 +88,49 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
                     abs(delta) < 1 -> "Same as yesterday"
                     else -> "${if (abs(delta) >= 60) "${abs(delta) / 60}m " else ""}${abs(delta) % 60}s ${if (delta > 0) "longer" else "shorter"} than yesterday"
                 },
-                style = MaterialTheme.typography.bodyMedium, color = c.textSecondary,
+                style = NimbusType.body, color = c.textSecondary,
             )
         }
         Spacer(Modifier.height(18.dp))
         Canvas(Modifier.fillMaxWidth().height(30.dp)) {
             val w = size.width
             val seg = w / altitudes.size
-            val shape = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, size.height, CornerRadius(8.dp.toPx()))) }
+            val shape = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, size.height, CornerRadius(Tokens.Radius.sm.toPx()))) }
             clipPath(shape) {
                 altitudes.forEachIndexed { i, a ->
                     val color = when {
-                        a < -6 -> NIGHT
-                        a < -0.833 -> TWILIGHT
-                        a < 6 -> GOLDEN
-                        else -> DAYLIGHT
+                        a < -6 -> Tokens.Drawing.sunNight
+                        a < -0.833 -> Tokens.Drawing.sunTwilight
+                        a < 6 -> Tokens.Drawing.sunGolden
+                        else -> Tokens.Drawing.sunDay
                     }
                     drawRect(color, Offset(i * seg, 0f), Size(seg + 1f, size.height))
                 }
             }
             if (now in dayStart until dayStart + 86400) {
                 val x = (now - dayStart) / 86400f * w
-                drawCircle(Color.White, 6.dp.toPx(), Offset(x, size.height / 2))
-                drawCircle(Color(0xFF222222), 3.dp.toPx(), Offset(x, size.height / 2))
+                drawCircle(c.surface, Tokens.Chart.meterMarkerGap.dp.toPx(), Offset(x, size.height / 2))
+                drawCircle(c.text, Tokens.Chart.meterMarker.dp.toPx(), Offset(x, size.height / 2))
             }
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
+            // Three-hour cells at both ends centre the other labels under their time.
             listOf(0, 6, 12, 18).forEach { h ->
                 Text(
                     time.hour(dayStart + h * 3600L),
-                    style = MaterialTheme.typography.labelSmall, color = c.textSecondary, modifier = Modifier.weight(1f),
-                    textAlign = if (h == 0) TextAlign.Start else TextAlign.Center,
+                    style = NimbusType.axis, color = c.textSecondary, modifier = Modifier.weight(if (h == 0) 3f else 6f),
+                    textAlign = if (h == 0) TextAlign.Start else TextAlign.Center, maxLines = 1, softWrap = false,
                 )
             }
+            Spacer(Modifier.weight(3f))
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            listOf("Night" to NIGHT, "Twilight" to TWILIGHT, "Golden" to GOLDEN, "Day" to DAYLIGHT).forEach { (label, color) ->
+            listOf("Night" to Tokens.Drawing.sunNight, "Twilight" to Tokens.Drawing.sunTwilight, "Golden" to Tokens.Drawing.sunGolden, "Day" to Tokens.Drawing.sunDay).forEach { (label, color) ->
                 Canvas(Modifier.size(8.dp)) { drawCircle(color) }
                 Spacer(Modifier.size(5.dp))
-                Text(label, style = MaterialTheme.typography.labelSmall, color = c.textSecondary, modifier = Modifier.weight(1f))
+                Text(label, style = NimbusType.axis, color = c.textSecondary, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -147,18 +159,18 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
         )
         val days = bundle.daily.filter { it.date + 86400 > now }.take(5)
         if (days.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(Tokens.Space.xxl))
             SectionLabel("Next ${days.size} days")
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth()) {
                 days.forEachIndexed { i, d ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (i == 0) "Today" else time.weekday(d.date + 12 * 3600), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                        Text(if (i == 0) "Today" else time.weekday(d.date + 12 * 3600), style = NimbusType.smallStrong, color = c.textSecondary)
                         Spacer(Modifier.height(4.dp))
                         val len = (d.sunset - d.sunrise)
                         Text(
                             "${time.clock(d.sunrise)}\n${time.clock(d.sunset)}\n${duration(len)}",
-                            style = MaterialTheme.typography.bodySmall, color = c.text, textAlign = TextAlign.Center,
+                            style = NimbusType.small, color = c.text, textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -192,16 +204,14 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
     val mid = sunset + 3 * 3600
     val moonUp = Astro.moonAltitude(mid, lat, lon) > 0
     val bright = MoonPhase.at(mid).illumination
-    val dark = if (c.isDark) Color(0xFF3A4252) else Color(0xFFD5DAE3)
-    val lit = if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+    Column(modifier.fillMaxWidth()) {
         SectionLabel("Moon")
         Spacer(Modifier.height(4.dp))
-        Text(phase.name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, lineHeight = 42.sp), color = c.text)
+        FittedDisplay(phase.name)
         Text(
             "${(phase.illumination * 100).roundToInt()}% illuminated \u00b7 ${if (phase.waxing) "waxing" else "waning"}",
-            style = MaterialTheme.typography.bodyMedium, color = c.textSecondary,
+            style = NimbusType.body, color = c.textSecondary,
         )
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -209,11 +219,11 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
                 val at = dayStart + i * 86400L + 43200
                 val p = MoonPhase.at(at)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (i == 0) "Today" else time.weekday(at), style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1)
+                    Text(if (i == 0) "Today" else time.weekday(at), style = NimbusType.axis, color = c.textSecondary, maxLines = 1)
                     Spacer(Modifier.height(6.dp))
-                    Canvas(Modifier.size(34.dp)) { drawMoon(p, dark, lit) }
+                    Canvas(Modifier.size(34.dp)) { drawMoon(p, c.moonShade, c.moonLit) }
                     Spacer(Modifier.height(6.dp))
-                    Text("${(p.illumination * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+                    Text("${(p.illumination * 100).roundToInt()}%", style = NimbusType.axis, color = c.textSecondary)
                 }
             }
         }

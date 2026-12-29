@@ -117,7 +117,7 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
             "weather_code,is_day,cloud_cover,wind_speed_10m,wind_direction_10m,uv_index,relative_humidity_2m,pressure_msl,visibility,wind_gusts_10m"
         const val POLLEN = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
         const val DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max," +
-            "precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant"
+            "precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant,relative_humidity_2m_mean"
     }
 }
 
@@ -208,6 +208,7 @@ private class ForecastDto(
                     uvMax = d.uvMax.at(i),
                     windMax = d.windMax.at(i),
                     windDirection = d.windDirection.at(i).toInt(),
+                    humidity = d.humidity?.getOrNull(i)?.toInt(),
                 )
             },
         )
@@ -279,6 +280,7 @@ private class DailyDto(
     @SerialName("uv_index_max") val uvMax: List<Double?>? = null,
     @SerialName("wind_speed_10m_max") val windMax: List<Double?>? = null,
     @SerialName("wind_direction_10m_dominant") val windDirection: List<Double?>? = null,
+    @SerialName("relative_humidity_2m_mean") val humidity: List<Double?>? = null,
 )
 
 @Serializable

@@ -9,6 +9,8 @@ def modevars(m):
     o=[f'--color-{kb(k)}:{v[m]}' for k,v in d['colors'].items()]+[f'--data-{kb(k)}:{v[m]}' for k,v in d['data'].items()]
     return ';'.join(o)
 root=[f'--level-{kb(k)}:{v}' for k,v in d['levels'].items()]
+root+=[f'--drawing-{kb(k)}:{v}' for k,v in d['drawings'].items()]
+root+=[f'--drawing-{kb(k)}-{m}:{v[m]}' for k,v in d['moon'].items() for m in v]
 for k,v in d['ramps'].items(): root+=[f'--ramp-{k}-{i+1}:{c}' for i,c in enumerate(v)]
 for k in('ink','inkSecondary','background'):
     for s,c in d['widget'][k].items(): root.append(f'--widget-{kb(k)}-{kb(s)}:{c}')
@@ -29,6 +31,7 @@ cols+='<h3>Text on its surfaces</h3><div class="g3">'+''.join(f'<div class="ts" 
 cols+='<h3>Data: one colour per measure</h3><div class="sws">'+''.join(swatch(f'--data-{k}',k,tri(v)) for k,v in d['data'].items())+'</div>'
 cols+='<h3>Levels: good to extreme</h3><div class="sws">'+''.join(swatch(f'--level-{kb(k)}',k,v) for k,v in d['levels'].items())+'</div>'
 cols+='<h3>Ramps: meters only</h3>'+''.join(f'<div class="ramp"><b>{k}</b>'+''.join(f'<i style="background:var(--ramp-{k}-{i+1})"><span>{c}</span></i>' for i,c in enumerate(v))+'</div>' for k,v in d['ramps'].items())
+cols+='<h3>Drawings: sun strip, visibility view and moon only</h3><div class="sws">'+''.join(swatch(f'--drawing-{kb(k)}',k,v) for k,v in d['drawings'].items())+''.join(swatch(f'--drawing-{kb(k)}-{m}',f'{k} {m}',v[m]) for k,v in d['moon'].items() for m in v)+'</div>'
 gl=d['widget']['glance']
 cols+='<h3>Nimbus Glance signals</h3><div class="g3 gl">'+''.join(f'<div style="background:{t[0]};color:{t[1]}"><b>{s.capitalize()}, {m}</b><span style="color:{t[2]}">Supporting text</span><small style="color:{t[2]}">{" ".join(t)}</small></div>' for s,x in gl.items() for m,t in x.items())+'</div>'
 w=d['widget']
@@ -70,8 +73,9 @@ def fl(v): return f'{v}f'
 sz=d['size'];wd=d['widget'];ch=d['chart']
 parts=[]
 for m in MODES:
-    parts.append(obj(m.capitalize(),[f'val {k} = {kc(v[m])}' for k,v in {**d['colors'],**d['data']}.items()]))
+    parts.append(obj(m.capitalize(),[f'val {k} = {kc(v[m])}' for k,v in {**d['colors'],**d['data'],**d['moon']}.items()]))
 parts.append(obj('Level',[f'val {k} = {kc(v)}' for k,v in d['levels'].items()]))
+parts.append(obj('Drawing',[f'val {k} = {kc(v)}' for k,v in d['drawings'].items()]))
 parts.append(obj('Ramp',[f"val {k} = listOf({', '.join(map(kc,v))})" for k,v in d['ramps'].items()]))
 def tone(t): return f"GlanceTone({', '.join(map(ki,t))})"
 w_=[f'val {k}{m.capitalize()} = {ki(c)}' for k in('background','ink','inkSecondary') for m,c in wd[k].items()]

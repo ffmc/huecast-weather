@@ -297,11 +297,11 @@ The sweep covers widths 110, 140, 170, 210, 250, 290, 330, 360, 400, 450 and hei
 
 ### Task 11: Merge and documentation
 
-**Files:** Modify `CLAUDE.md`, `README.md` (only where it describes settings or Grey), `docs/screenshots/`.
+**Files:** Modify `CLAUDE.md`, `README.md` (only where it describes settings or Grey). The gallery is Task 12, Step 4.
 
 - [ ] **Step 1: Merge the three worktree branches** into `design-system`. The only expected conflict is `PENDING`; keep every removal.
 - [ ] **Step 2: Assert the list is finished.** Delete `PENDING` and its second test. Run `*TokensGuardTest`. Expected: PASS.
-- [ ] **Step 3: Update `CLAUDE.md`:** add a "Design system" section pointing to `design.md`, the generator command and the guard. In the widget rules, limit "low values are greyed" to plain backgrounds, and replace the rain tint rule with the one in `design.md`.
+- [ ] **Step 3: Update `CLAUDE.md`:** add a "Design system" section pointing to `design.md`, the generator command and the guard. In the widget rules, limit "low values are greyed" to plain backgrounds, replace the rain tint rule with the one in `design.md`, and change the day row rules to those in `design.md`: rain chance, wind, and humidity only where it fits (user, 2026-12-29).
 - [ ] **Step 4: Commit** `Document the design system`.
 
 ### Task 12: Final check
@@ -309,4 +309,11 @@ The sweep covers widths 110, 140, 170, 210, 250, 290, 330, 360, 400, 450 and hei
 - [ ] **Step 1: Run, one after the other because they share the build folder:** `./gradlew testDebugUnitTest --offline`, `./gradlew lintDebug --offline`, `./gradlew assembleRelease --offline`. Expected: all succeed, with no lint errors.
 - [ ] **Step 2: Run `python3 design_system/generator/gen.py && git diff --exit-code design_system app/src/main/java/app/nimbus/ui/theme/Tokens.kt`.** Expected: no differences.
 - [ ] **Step 3: Record all screenshots** and review them as contact sheets against `design.html`: light, dark and large font. List every difference for the user, fixed or not.
-- [ ] **Step 4: Ask the user** before updating `Nimbus.apk`, `docs/screenshots/`, merging to `main` or pushing. On-device checks remain theirs: drag to reorder, sheets, widget refresh.
+- [ ] **Step 4: Refresh the README gallery** (`docs/screenshots/`, approved by the user on 2026-12-29). It is what visitors to the repository see first, so every picture is a new render from the merged branch.
+  - Re-render every picture the README uses. Replace the three old settings pictures with the new list, a choice sheet and the Home cards page.
+  - Add one resizing picture per widget: the same widget from small to large, lined up on one wallpaper.
+  - Pair light and dark for the home screen and for the main widget sizes.
+  - Export at least twice the displayed width. Use the same width, corner radius and margins within a row. Nothing is cut off mid-row, and the city is always Porto.
+  - Update alt texts and the README's settings wording. Remove pictures nothing links to, after checking they are generated ones.
+  - Check that every link in the README resolves, then view the rendered README in light and dark.
+- [ ] **Step 5: Ask the user** before updating `Nimbus.apk`, merging to `main` or pushing. On-device checks remain theirs: drag to reorder, sheets, widget refresh.

@@ -30,6 +30,8 @@ data class NimbusColors(
     val wind: Color,
     val humidity: Color,
     val air: Color,
+    val moonLit: Color,
+    val moonShade: Color,
 )
 
 val LightNimbus = Tokens.Light.run {
@@ -52,6 +54,8 @@ val LightNimbus = Tokens.Light.run {
         wind = wind,
         humidity = humidity,
         air = air,
+        moonLit = moonLit,
+        moonShade = moonShade,
     )
 }
 
@@ -75,6 +79,8 @@ val DarkNimbus = Tokens.Dark.run {
         wind = wind,
         humidity = humidity,
         air = air,
+        moonLit = moonLit,
+        moonShade = moonShade,
     )
 }
 
