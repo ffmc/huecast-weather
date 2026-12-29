@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.nimbus.R
 import app.nimbus.domain.HomeCard
@@ -73,6 +71,8 @@ import app.nimbus.ui.components.hasTile
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -161,9 +161,9 @@ fun WeatherPage(
             columns = GridCells.Fixed(2),
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = Tokens.Space.lg, end = Tokens.Space.lg, bottom = Tokens.Space.xxl),
+            verticalArrangement = Arrangement.spacedBy(Tokens.Space.md),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md),
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 Header(bundle, now, Modifier.graphicsLayer { alpha = headerAlpha; translationY = (1 - headerAlpha) * 60f })
@@ -172,7 +172,7 @@ fun WeatherPage(
                 item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         "$error Showing the forecast from ${time.clock(bundle.fetchedAt)}.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = NimbusType.small,
                         color = c.textSecondary,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
@@ -241,7 +241,7 @@ fun WeatherPage(
                         if (hasSheet(card, bundle, now)) {
                             Icon(
                                 Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 10.dp).size(20.dp),
+                                modifier = Modifier.align(Alignment.TopEnd).padding(top = Tokens.Space.md, end = Tokens.Space.md).size(Tokens.Size.iconMd),
                             )
                         }
                     }
@@ -263,29 +263,30 @@ private fun Header(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifi
     val u = LocalFormats.current.units
     val cur = bundle.current
     val today = bundle.daily.firstOrNull()
-    Column(modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 12.dp, bottom = 16.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = Tokens.Space.sm, end = Tokens.Space.xs, top = Tokens.Space.md, bottom = Tokens.Space.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(u.temp(cur.temperature), style = MaterialTheme.typography.displayLarge, color = c.text)
-                Text("Feels like ${u.temp(cur.feelsLike)}", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
+                Text(u.temp(cur.temperature), style = NimbusType.hero, color = c.text)
+                Text("Feels like ${u.temp(cur.feelsLike)}", style = NimbusType.bodyLg, color = c.textSecondary)
             }
             WeatherIcon(cur.condition, cur.isDay, Modifier.size(116.dp))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Tokens.Space.md))
         // When precipitation is coming, the next-hour card carries the sentence; the header names the sky.
         val headline = if (Summary.hasNextHourPrecip(bundle, now)) "${cur.condition.label}." else Summary.nextHour(bundle, now)
-        Text(headline, style = MaterialTheme.typography.headlineSmall, color = c.text)
+        Text(headline, style = NimbusType.title, color = c.text)
         bundle.yesterdayTemp?.let {
-            Spacer(Modifier.height(6.dp))
-            Text(u.sinceYesterday(cur.temperature, it), style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
+            Spacer(Modifier.height(Tokens.Space.xs))
+            Text(u.sinceYesterday(cur.temperature, it), style = NimbusType.bodyLg, color = c.textSecondary)
         }
         if (today != null) {
-            Spacer(Modifier.height(20.dp))
-            val rain = listOf(c.textSecondary, Color(0xFF8FD0FF), Color(0xFF3D86DA), Color(0xFF1F4FB8))
-            val wind = listOf(c.textSecondary, Color(0xFF8FE6D2), Color(0xFF22B8A0), Color(0xFF0E7F86))
+            Spacer(Modifier.height(Tokens.Space.xl))
+            // Unremarkable values stay grey; higher ones climb the ramp.
+            val rain = listOf(c.textSecondary) + Tokens.Ramp.rain.subList(1, 4)
+            val wind = listOf(c.textSecondary) + Tokens.Ramp.wind.subList(1, 4)
             val palette = LocalTempPalette.current
             val (precipValue, precipUnit) = u.precip(today.precipSum).split(' ').let { it[0] to it.getOrElse(1) { "" } }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
                 Row(Modifier.fillMaxWidth()) {
                     TodayStat(R.drawable.ic_high, "High", u.temp(today.tempMax), null, WeatherPalette.temperature(today.tempMax, palette), Modifier.weight(1f))
                     TodayStat(R.drawable.ic_low, "Low", u.temp(today.tempMin), null, WeatherPalette.temperature(today.tempMin, palette), Modifier.weight(1f))
@@ -305,14 +306,14 @@ private fun Header(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifi
 private fun TodayStat(icon: Int, label: String, value: String, unit: String?, tint: Color, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(Tokens.Size.iconMd))
+        Spacer(Modifier.width(Tokens.Space.sm))
         Text(
             buildAnnotatedString {
                 append(value)
-                if (unit != null) withStyle(SpanStyle(fontSize = 13.sp, color = c.textSecondary)) { append(" $unit") }
+                if (unit != null) withStyle(SpanStyle(fontSize = NimbusType.small.fontSize, color = c.textSecondary)) { append(" $unit") }
             },
-            style = MaterialTheme.typography.titleMedium,
+            style = NimbusType.heading,
             color = c.text,
             maxLines = 1,
         )
@@ -326,7 +327,7 @@ private fun Footer(bundle: WeatherBundle, updated: String) {
         Modifier.fillMaxWidth().padding(top = 12.dp).navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Updated $updated", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        Text("Updated $updated", style = NimbusType.small, color = c.textSecondary)
         Spacer(Modifier.height(4.dp))
         Text(
             buildString {
@@ -335,7 +336,7 @@ private fun Footer(bundle: WeatherBundle, updated: String) {
                     append(if (bundle.place.countryCode == "US") " · Alerts by NWS" else " · Alerts by MeteoAlarm")
                 }
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = NimbusType.small,
             color = c.textSecondary,
             textAlign = TextAlign.Center,
         )
@@ -343,7 +344,7 @@ private fun Footer(bundle: WeatherBundle, updated: String) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Severe weather alerts aren't available for this region.",
-                style = MaterialTheme.typography.bodySmall,
+                style = NimbusType.small,
                 color = c.textSecondary,
                 textAlign = TextAlign.Center,
             )
