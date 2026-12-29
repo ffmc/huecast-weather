@@ -150,6 +150,11 @@ class OutlookTest {
         assertEquals(false, outlook(bundle(temp = { if (it in 14..17) 34.0 else 29.0 })).rough)
     }
 
+    @Test fun shortHourLeavesOutWhatIsTheSameInEveryColumn() {
+        assertEquals("14", TimeFormat(0, true, Locale.UK).shortHour(14 * 3600L))
+        assertEquals("2", TimeFormat(0, false, Locale.UK).shortHour(14 * 3600L))
+    }
+
     @Test fun lightRainIsVisibleInTheGlanceChart() {
         assertEquals(100 * level(0.5), glanceBarHeight(0.5, 100f), 0.01f)
         assertEquals(14.3f, glanceBarHeight(0.5, 100f), 0.1f)

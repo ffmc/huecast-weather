@@ -25,21 +25,26 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xhdpi")
 abstract class WidgetResizeTest(private val sweep: Sweep) {
-    class Sweep(private val name: String, private val daily: Boolean = false, private val bundle: WeatherBundle = SampleData.rainy(), val word: String? = null) {
-        /** Nimbus Glance is swept once per kind of headline, each with its one-word form. */
+    class Sweep(private val name: String, private val daily: Boolean = false, private val bundle: WeatherBundle = SampleData.rainy(), val word: String? = null, val shorter: String? = word) {
+        /** Nimbus Glance is swept once per kind of headline, each with its one-word form, and a [shorter] one for where even that is too wide. */
         val glance = word != null
         private val widget: GlanceAppWidget = if (glance) OutlookWidget() else NimbusWidget()
         val lines = widgetModel(bundle).outlook.lines.map { line -> listOf(line.lead, line.short).map { "$it ${line.rest}".trim() } }
         val place = bundle.place.name
         val widths = listOf(110, 140, 170, 210, 250, 290, 320, 330, 346, 360, 400, 450)
-        val heights = listOf(64, 80, 110, 140, 170, 220, 270, 310, 360, 420, 480).filter { glance || it >= 110 }
+        val heights = listOf(60, 64, 80, 110, 140, 170, 220, 270, 310, 360, 380, 420, 480).filter { glance || it >= 110 }
         val scales = listOf(1f, 1.3f, 1.5f, 1.8f, 2f)
-        /** Every size is drawn once and shared by the tests. */
-        val shown: Map<Triple<Int, Int, Float>, Shown> by lazy {
+        /** Every size is drawn once and shared by the tests. Only the latest sweep is kept, because each takes gigabytes. */
+        val shown: Map<Triple<Int, Int, Float>, Shown> get() = latest?.takeIf { it.first === this }?.second ?: run {
+            latest = null
             val sizes = widths.flatMap { w -> heights.map { w to it } }
-            scales.flatMap { fs -> sizes.map { (w, h) -> Triple(w, h, fs) }.zip(widgetViews(widget, sizes, fs, daily, bundle)) }.toMap()
+            scales.flatMap { fs -> sizes.map { (w, h) -> Triple(w, h, fs) }.zip(widgetViews(widget, sizes, fs, daily, bundle)) }.toMap().also { latest = this to it }
         }
         fun label(size: Triple<Int, Int, Float>) = "$name ${size.first}x${size.second} font ${size.third}"
+    }
+
+    private companion object {
+        var latest: Pair<Sweep, Map<Triple<Int, Int, Float>, Shown>>? = null
     }
 
     private val metrics = listOf("Feels like", "High", "Low", "Wind", "Chance of rain", "Rain amount", "Humidity", "Air quality", "UV index", "Sunrise", "Sunset")
@@ -59,19 +64,22 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         listOfNotNull(
             "no temperature".takeIf { s.temperature() == null || s.weatherIcon() == null },
             "no place".takeIf { !glance && s.texts.none { it.text.toString() == sweep.place } },
-            "no headline".takeIf { glance && s.texts.none { it.words() in sweep.lines[0] || it.words() == sweep.word } },
+            "no headline".takeIf { glance && s.texts.none { it.words() in sweep.lines[0] || it.words() == sweep.word || it.words() == sweep.shorter } },
         )
     }
 
     private val parts = metrics + listOf("Chance of rain by hour", "Wind by hour", "Chance of rain by day", "Wind by day", "Humidity by day", "Rain and gusts for the next 12 hours", "Temperature for the next 12 hours")
 
-    private fun Shown.contents(): Set<String> = icons.filter { it in parts }.toSet() + texts.map { it.words() }.mapNotNull { t ->
+    /** The hours of the chart, in their long or short form. */
+    protected fun Shown.hours(): List<String> = texts.filter { t -> hour.matches(t.text) || Regex("\\d\\d").matches(t.text) && iconViews.none { it.parent === t.parent } }.map { it.text.take(2).toString() }
+
+    private fun Shown.contents(): Set<String> = icons.filter { it in parts }.toSet() + hours() + texts.map { it.words() }.mapNotNull { t ->
         when {
-            hour.matches(t) || t == sweep.place -> t
+            t == sweep.place -> t
             day.matches(t) -> t.substringBefore(' ')
             t.startsWith("feels") -> "feels"
             glance && t in sweep.lines[0] -> "whole headline"
-            glance && t != sweep.word && t.substringBefore(' ') == sweep.lines[1][0].substringBefore(' ') -> "second line"
+            glance && t != sweep.word && t != sweep.shorter && t.substringBefore(' ') == sweep.lines[1][0].substringBefore(' ') -> "second line"
             else -> null
         }
     }
@@ -229,13 +237,17 @@ private val hourly = WidgetResizeTest.Sweep("Hourly")
 private val daily = WidgetResizeTest.Sweep("Daily", daily = true)
 private val dailyWet = WidgetResizeTest.Sweep("Daily wet", daily = true, bundle = SampleData.rainy().let { b -> b.copy(daily = b.daily.map { it.copy(precipSum = 12.0, precipProbability = 90) }) })
 private val rain = WidgetResizeTest.Sweep("Glance rain", bundle = wetAndWindy(), word = "Rain")
-private val warning = WidgetResizeTest.Sweep("Glance warning", bundle = ahead(gust = 80.0, warning = true), word = "Warning")
+private val warning = WidgetResizeTest.Sweep("Glance warning", bundle = ahead(gust = 80.0, warning = true), word = "Warning", shorter = "Alert")
 private val gusts = WidgetResizeTest.Sweep("Glance gusts", bundle = ahead(gust = 55.0), word = "Gusts")
 private val heat = WidgetResizeTest.Sweep("Glance heat", bundle = ahead(peak = 34.0, evening = 30.0), word = "Heat")
 private val drop = WidgetResizeTest.Sweep("Glance drop", bundle = ahead(evening = 9.0), word = "Colder")
 private val calm = WidgetResizeTest.Sweep("Glance calm", bundle = ahead(), word = "Dry")
 
 class HourlyWidgetResizeTest : WidgetResizeTest(hourly) {
+    @Test fun hoursStayFrom330Wide() = assertEquals("", hourly.shown.filter { (size, s) -> size.first >= 330 && size.second >= 170 && s.hours().size < 2 }.keys.joinToString("\n", transform = hourly::label))
+
+    @Test fun largeHasDayRowsAtTheLargestFont() = assertTrue("Mon" in hourly.shown.getValue(Triple(360, 380, 2f)).texts.map { it.text.toString() })
+
     @Test fun windAndHumidityJoinTheDayRows() {
         assertTrue("Wind by day" in widgetViews(NimbusWidget(), 360, 380).icons)
         assertTrue("Humidity by day" in widgetViews(NimbusWidget(), 450, 380).icons)
@@ -250,7 +262,12 @@ class HourlyWidgetResizeTest : WidgetResizeTest(hourly) {
 class DailyWidgetResizeTest : WidgetResizeTest(daily)
 class DailyWetWidgetResizeTest : WidgetResizeTest(dailyWet)
 class GlanceRainWidgetResizeTest : WidgetResizeTest(rain)
-class GlanceWarningWidgetResizeTest : WidgetResizeTest(warning)
+class GlanceWarningWidgetResizeTest : WidgetResizeTest(warning) {
+    @Test fun alertOnlyWhereWarningDoesNotFit() {
+        fun word(w: Int, h: Int, fs: Float) = warning.shown.getValue(Triple(w, h, fs)).texts.map { it.text.toString() }.single { it == "Warning" || it == "Alert" }
+        assertEquals(listOf("Warning", "Warning", "Alert", "Alert", "Warning"), listOf(word(110, 64, 1.3f), word(110, 64, 1.5f), word(110, 64, 1.8f), word(110, 80, 2f), word(140, 64, 2f)))
+    }
+}
 class GlanceGustsWidgetResizeTest : WidgetResizeTest(gusts)
 class GlanceHeatWidgetResizeTest : WidgetResizeTest(heat)
 class GlanceDropWidgetResizeTest : WidgetResizeTest(drop)

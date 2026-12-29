@@ -110,9 +110,9 @@ private fun OutlookLine.full() = "$lead $rest".trim()
 private fun String.unbroken() = replace("/", "\u2060/\u2060")
 private fun OutlookLine.compact() = "$short $rest".trim()
 
-/** The headline where it does not fit complete. */
-private fun OutlookLine.word() = when (signal) {
-    Signal.Warning -> "Warning"
+/** The headline where it does not fit complete in [room]. */
+private fun OutlookLine.word(d: Draw, room: Int) = when (signal) {
+    Signal.Warning -> "Warning".takeIf { d.width(it, Tokens.Widget.headlineSizes.last(), medium = true) <= room } ?: "Alert"
     Signal.Gusts -> "Gusts"
     Signal.Rain -> lead
     Signal.Heat -> "Heat"
@@ -151,9 +151,9 @@ class OutlookWidget : GlanceAppWidget() {
             Image(ImageProvider(back), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
             // Below 72 dp the usual padding would leave no room for both the temperature and the headline.
             val drawing = model?.let { Draw(it, tone, dark, textScale()) }
-            // At the largest fonts even less is left, but the texts bring empty space of their own.
-            val least = if (drawing == null || drawing.fs.rows <= LARGE) 4 else ((size.height.value - layeredHeight(drawing)) / 2).toInt().coerceIn(0, 4)
-            val padding = ((size.height.value - 48 * config.fontScale) / 2).toInt().coerceIn(least, Tokens.Widget.paddingVertical)
+            val usual = ((size.height.value - 48 * config.fontScale) / 2).toInt().coerceIn(4, Tokens.Widget.paddingVertical)
+            val tight = drawing != null && layeredHeight(drawing, false) > size.height.value - 2 * usual
+            val padding = if (tight) ((size.height.value - layeredHeight(drawing!!, true)) / 2).toInt().coerceIn(0, usual) else usual
             Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = padding.dp), contentAlignment = Alignment.CenterStart) {
                 if (drawing == null) {
                     val ink = ColorProvider(Color(tone.text), Color(tone.text))
@@ -162,7 +162,7 @@ class OutlookWidget : GlanceAppWidget() {
                     val d = drawing
                     val w = size.width.value.toInt() - 2 * Tokens.Widget.paddingHorizontal
                     val h = size.height.value.toInt() - 2 * padding
-                    if (h < LeftSize.Tiny.temp(d.fs) + d.height(Tokens.Widget.headlineSizes[2]) + d.height(Tokens.Widget.valueSize)) Low(d, w, h) else Stack(d, w, h)
+                    if (h < LeftSize.Tiny.temp(d.fs) + d.height(Tokens.Widget.headlineSizes[2]) + d.height(Tokens.Widget.valueSize)) Low(d, w, h, tight) else Stack(d, w, h)
                 }
             }
         }
@@ -179,10 +179,10 @@ private const val WARNING_GAP = 4
 
 /** The temperature, its icon and the mark of a warning in force. */
 @Composable
-private fun Now(d: Draw, size: LeftSize, room: Int, modifier: GlanceModifier = GlanceModifier) {
+private fun Now(d: Draw, size: LeftSize, room: Int, modifier: GlanceModifier = GlanceModifier, tight: Boolean = false) {
     val warned = d.m.outlook.warning != null
     Row(modifier) {
-        TempLine(d.m, size, room - if (warned) WARNING + WARNING_GAP else 0, d.fs, d.shape, d.color())
+        TempLine(d.m, size, room - if (warned) WARNING + WARNING_GAP else 0, d.fs, d.shape, d.color(), d.tone.text.takeIf { tight })
         if (warned) {
             Spacer(GlanceModifier.width(WARNING_GAP.dp))
             Box(GlanceModifier.height(size.temp(d.fs).dp), contentAlignment = Alignment.Center) { Mark(d, R.drawable.ic_stat_alert, WARNING, "Weather warning") }
@@ -195,16 +195,18 @@ private fun nowWidth(d: Draw, size: LeftSize) = ceil(d.shape.width * spToDp(size
 
 private const val BESIDE_GAP = 12
 
-/** From the top of the temperature's text to the end of a headline right below its digits. */
+/** From the top of the temperature's text to the end of a headline right below its digits, both as [TightText] if [tight]. */
 @Composable
-private fun layeredHeight(d: Draw) = (d.shape.above + d.shape.digits) * spToDp(LeftSize.Tiny.font) + d.fs.dp(Tokens.Widget.headlineSizes.last())
+private fun layeredHeight(d: Draw, tight: Boolean) =
+    ((if (tight) d.shape.tightAbove else d.shape.above) + d.shape.digits) * spToDp(LeftSize.Tiny.font) + d.fs.dp(Tokens.Widget.headlineSizes.last()) * (if (tight) 0.96f else 1f) + 1
 
 /** One row high: the headline beside the temperature, or below it where it is too narrow for that. */
 @Composable
-private fun Low(d: Draw, w: Int, h: Int) {
+private fun Low(d: Draw, w: Int, h: Int, tight: Boolean) {
     val now = nowWidth(d, LeftSize.Tiny)
     val (main, second) = d.m.outlook.lines.let { it[0] to it.getOrNull(1) }
     val room = w - now - BESIDE_GAP
+    val word = main.word(d, w)
     val small = Tokens.Widget.valueSize
     // Only what [Stack] still has room for, so that nothing leaves when the widget grows into it.
     val under = second?.takeIf { d.lines(main.compact(), Tokens.Widget.headlineSizes[2], w, medium = true) == 1 && d.lines(it.compact(), small, w) == 1 }?.let { l -> listOf(l.full(), l.compact(), l.short).firstOrNull { d.width(it, small) <= room } }
@@ -212,20 +214,21 @@ private fun Low(d: Draw, w: Int, h: Int) {
     fun fits(text: String, size: Int, space: Int) = d.lines(text, size, room, medium = true)?.let { it <= 3 && d.height(size, it) <= space } == true
     val withSecond = if (under == null) null else sizes.firstOrNull { fits(main.compact(), it, h - d.height(small)) }
     val beside = withSecond ?: sizes.firstOrNull { fits(main.compact(), it, h) }
-    val below = listOf(main.compact(), main.word()).firstOrNull { text ->
+    val below = listOf(main.compact(), word).firstOrNull { text ->
         d.lines(text, sizes.last(), w, medium = true)?.let { it == 1 || LeftSize.Tiny.temp(d.fs) + d.height(sizes.last(), it) <= h } == true
     }
-    val apart = d.fs.rows <= LARGE || layeredHeight(d) <= h
-    if (beside == null && (below != null && apart || !fits(main.word(), sizes.last(), h))) {
+    if (beside == null && (below != null || !fits(word, sizes.last(), h))) {
         // Layered, so that only the empty space around the two texts overlaps when they barely fit.
-        Now(d, LeftSize.Tiny, w, GlanceModifier.fillMaxSize())
+        Now(d, LeftSize.Tiny, w, GlanceModifier.fillMaxSize(), tight)
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-            Text((below ?: main.word()).unbroken(), style = d.style(sizes.last(), medium = true), maxLines = if (below != null) 6 else 1)
+            val text = (below ?: word).unbroken()
+            if (tight) TightText(R.layout.widget_tight_headline, text, sizes.last(), d.tone.text)
+            else Text(text, style = d.style(sizes.last(), medium = true), maxLines = if (below != null) 6 else 1)
         }
         return
     }
     val size = beside ?: sizes.last()
-    val text = if (beside == null) main.word() else if (d.width(main.full(), size, medium = true) <= room) main.full() else main.compact()
+    val text = if (beside == null) word else if (d.width(main.full(), size, medium = true) <= room) main.full() else main.compact()
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Now(d, LeftSize.Tiny, w)
         Spacer(GlanceModifier.width(BESIDE_GAP.dp))
@@ -262,7 +265,7 @@ private class Plan(private val d: Draw, private val w: Int, h: Int) {
     val temperature = if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny
     val headline: Int = headline(parts)
     val headlineText = d.lines(main.compact(), headline, w, medium = true).let { lines ->
-        if (lines == null || spare < 0) main.word() else if (d.lines(main.full(), headline, w, medium = true) == lines) main.full() else main.compact()
+        if (lines == null || spare < 0) main.word(d, w) else if (d.lines(main.full(), headline, w, medium = true) == lines) main.full() else main.compact()
     }
     val secondText = second?.takeIf { Part.Second in parts && secondLines != null }?.let { l -> if (d.lines(l.full(), small, w) == secondLines) l.full() else l.compact() }
     val metrics = rows(parts)

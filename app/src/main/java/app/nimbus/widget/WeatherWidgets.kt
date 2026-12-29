@@ -23,6 +23,7 @@ import android.graphics.Typeface
 import android.text.format.DateFormat
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -44,6 +45,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -281,9 +283,11 @@ private fun lineChart(
     val xs = List(n) { (it + 0.5f) * col }
     val low = lines.size > 1
     val numbersOnly = low && heightDp < LINES_HEIGHT.sc(fs)
-    val iconSize = (if (numbersOnly) CHART_ICON_SMALL else CHART_ICON) * k
     val number = fs.dp(Tokens.Widget.valueSize)
     val digits = number * DIGIT_HEIGHT
+    // A single line at the bottom, with its numbers above it, has to stay clear of the icons.
+    val crowded = !low && heightDp - 14 - digits < 1 + CHART_ICON
+    val iconSize = (if (numbersOnly || crowded) CHART_ICON_SMALL else CHART_ICON) * k
     val painter = painter(iconSet)
     icons.forEachIndexed { i, (condition, isDay) ->
         c.save()
@@ -454,6 +458,13 @@ private const val DIGIT_HEIGHT = 0.72f
 /** The left column: its icons keep their size when the text grows. */
 private fun leftWidth(fs: TextScale) = 45 + kotlin.math.ceil(71 * fs.of(Tokens.Widget.metricSize)).toInt()
 
+/** The width inside a widget of 330 dp, from which Nimbus Hourly always shows hours. */
+private const val HOURS_FROM = 330 - 2 * Tokens.Widget.paddingHorizontal
+
+/** The left column without the amount of rain: as wide as its widest metric. */
+private fun narrowLeft(m: WidgetModel, fs: TextScale) =
+    TodayLines(m, Int.MAX_VALUE, fs, amount = false).run { all.values.filter { it.icon != R.drawable.ic_sunrise }.maxOf { it.width(first(it), fs) } }
+
 /** Added to the left column once four columns still fit beside it, so a two-digit rain amount keeps its line. */
 private const val LEFT_EXTRA = 8
 
@@ -572,18 +583,24 @@ private fun TodayMetric.width(first: Int, fs: TextScale) =
     ICON_SLOT + 3 + if (icon2 == 0) textWidth(text, fs).toInt() + 2 else first + 19 + textWidth(text2, fs).toInt() + 2
 
 /** Today's metrics as lines of at most [width], in the order they are shown. */
-private class TodayLines(m: WidgetModel, val width: Int, val fs: TextScale) {
-    val all = todayMetrics(m)
+private class TodayLines(m: WidgetModel, val width: Int, val fs: TextScale, amount: Boolean = true, private val roomy: Int = width) {
+    private val complete = todayMetrics(m)
+    val all = complete.mapValues { (icon, x) -> if (icon == R.drawable.ic_rain && !amount) TodayMetric(x.icon, x.color, x.text) else x }
     /** The low and the rain amount share a column; only a wider text, such as 100% or a clock time, pushes its own line out. */
     private val column = maxOf(textWidth("88%", fs), all[R.drawable.ic_high]?.let { textWidth(it.text, fs) } ?: 0f)
     fun first(x: TodayMetric) = maxOf(column, textWidth(x.text, fs)).toInt() + PAIR_GAP
 
     /** A pair that is too wide is split, so nothing is cut off. */
-    fun split(x: TodayMetric) =
+    fun split(x: TodayMetric, width: Int = this.width) =
         if (x.icon2 == 0 || x.width(first(x), fs) <= width) listOf(x) else listOf(TodayMetric(x.icon, x.color, x.text), TodayMetric(x.icon2, x.color2, x.text2))
 
-    fun count(icon: Int) = all[icon]?.let { split(it).size } ?: 0
-    fun shown(icons: Set<Int>) = all.values.filter { it.icon in icons }.map(::split).filter { l -> l.all { it.width(first(it), fs) <= width } }.flatten()
+    /** Rows to make room for, as in the [roomy] column. A missing amount of rain counts too, as a smaller font may show it. */
+    fun count(icon: Int) = complete[icon]?.let { split(it, roomy).size } ?: 0
+    fun shown(icons: Set<Int>) = all.values.filter { it.icon in icons }.map { split(it) }.flatMap { l ->
+        val fitting = l.filter { it.width(first(it), fs) <= width }
+        // The chance of rain also says something without its amount.
+        if (fitting.size == l.size || l[0].icon == R.drawable.ic_rain && fitting.firstOrNull() === l[0]) fitting else emptyList()
+    }
 }
 
 /** One thing a larger widget adds. */
@@ -602,6 +619,8 @@ private val sun = Show(R.drawable.ic_sunrise)
 
 private val hourlySteps =
     listOf(highLow, rain, Grow(LeftSize.Low), feels, Grow(LeftSize.Snug), Grow(LeftSize.Full), wind) + (2..7).map(::Days) + listOf(humidity, air, sun)
+/** At the largest fonts the first days come before the wind, or a large widget would have none. */
+private val largeFontSteps = hourlySteps.filter { it !== wind }.let { steps -> steps.indexOfFirst { it is Days }.let { steps.take(it + 1) + wind + steps.drop(it + 1) } }
 /** Beside the day chart, the same without the list of days. */
 private val besideSteps = hourlySteps.filter { it !is Days }
 private val dailySteps = listOf(
@@ -697,6 +716,8 @@ internal class TempShape(m: WidgetModel, painter: WeatherIconPainter = painter(m
     val text = paint.measureText(m.units.temp(m.temperature)) / 100
     val digits = zero.height() / 100f
     val above = (zero.top - paint.fontMetrics.top) / 100
+    /** The same in a [TightText]. */
+    val tightAbove = (zero.top - paint.fontMetrics.ascent) / 100
     val icon = digits * art.width / art.height
     val width = text + TEMP_GAP + icon
 }
@@ -712,19 +733,31 @@ private fun tempSize(m: WidgetModel, largest: LeftSize, width: Int): LeftSize {
     return LeftSize.entries.drop(largest.ordinal).firstOrNull { shape.width * spToDp(it.font) <= width } ?: LeftSize.Tiny
 }
 
+/** One line of text in [argb], without the space Android adds above and below it. */
+@Composable
+internal fun TightText(layout: Int, text: String, sp: Int, argb: Int) = AndroidRemoteViews(
+    RemoteViews(LocalContext.current.packageName, layout).apply {
+        setTextViewText(R.id.text, text)
+        setTextViewTextSize(R.id.text, TypedValue.COMPLEX_UNIT_SP, sp.toFloat())
+        setTextColor(R.id.text, argb)
+    },
+)
+
 /** The temperature with the condition icon beside it, as tall as the digits and level with them. */
 @Composable
-internal fun TempLine(m: WidgetModel, size: LeftSize, width: Int, fs: TextScale = LocalFs.current, shape: TempShape = TempShape(m), color: androidx.glance.unit.ColorProvider = W.text) {
+internal fun TempLine(m: WidgetModel, size: LeftSize, width: Int, fs: TextScale = LocalFs.current, shape: TempShape = TempShape(m), color: androidx.glance.unit.ColorProvider = W.text, tight: Int? = null) {
     val unit = spToDp(size.font)
     // Only at the smallest size with a large font does the icon have to give way.
     val iconWidth = minOf(shape.icon * unit, width - (shape.text + TEMP_GAP) * unit - 1)
     val iconHeight = iconWidth * shape.art.height / shape.art.width
     // A set height, because the text brings padding of its own that would push the rows below off the widget.
     Row(GlanceModifier.height(size.temp(fs).dp)) {
-        Text(m.units.temp(m.temperature), style = W.style(size.font, color), maxLines = 1)
+        if (tight != null) TightText(R.layout.widget_tight_temperature, m.units.temp(m.temperature), size.font, tight)
+        else Text(m.units.temp(m.temperature), style = W.style(size.font, color), maxLines = 1)
         Spacer(GlanceModifier.width((TEMP_GAP * unit).dp))
-        Column {
-            Spacer(GlanceModifier.height((shape.above * unit + (shape.digits * unit - iconHeight) / 2).dp))
+        // Three digits at the largest fonts leave no room for the icon.
+        if (iconWidth >= 1) Column {
+            Spacer(GlanceModifier.height(((if (tight != null) shape.tightAbove else shape.above) * unit + (shape.digits * unit - iconHeight) / 2).dp))
             Image(ImageProvider(shape.art), contentDescription = m.condition.label, modifier = GlanceModifier.size(iconWidth.dp, iconHeight.dp))
         }
     }
@@ -825,8 +858,10 @@ private fun Chart(
 /** The narrowest column that keeps [texts], of size [size], apart from their neighbours. */
 private fun column(texts: List<String>, size: Int, fs: TextScale) = (texts.maxOfOrNull { textWidth(it, fs, size) } ?: 0f).toInt() + 5
 
-private fun hourColumn(m: WidgetModel, fs: TextScale) = m.hours.drop(1).take(6).let { hours ->
-    maxOf(MIN_COLUMN, column(hours.map { m.time.hour(it.time) }, Tokens.Widget.smallSize, fs), column(hours.map { "${it.precipProbability}%" }, Tokens.Widget.metricSize, fs))
+private fun hourLabel(m: WidgetModel, time: Long, short: Boolean) = if (short) m.time.shortHour(time) else m.time.hour(time)
+
+private fun hourColumn(m: WidgetModel, fs: TextScale, short: Boolean = false) = m.hours.drop(1).take(6).let { hours ->
+    maxOf(MIN_COLUMN, column(hours.map { hourLabel(m, it.time, short) }, Tokens.Widget.smallSize, fs), column(hours.map { "${it.precipProbability}%" }, Tokens.Widget.metricSize, fs))
 }
 
 private fun dayColumn(m: WidgetModel, fs: TextScale) = m.days.drop(1).take(6).let { days ->
@@ -839,7 +874,7 @@ private fun minRange(m: WidgetModel) = if (m.units.system == UnitSystem.Imperial
 
 /** The next hours (the current one is on the left). With [block], rain amount bars with the chance below. */
 @Composable
-private fun HourChart(m: WidgetModel, modifier: GlanceModifier, count: Int, height: Int, showWind: Boolean, block: Boolean, showPop: Boolean, widthDp: Int, tightLane: Int?) {
+private fun HourChart(m: WidgetModel, modifier: GlanceModifier, count: Int, height: Int, showWind: Boolean, block: Boolean, showPop: Boolean, widthDp: Int, tightLane: Int?, short: Boolean) {
     val hours = m.hours.drop(1).take(count)
     if (hours.isEmpty()) return
     val rows = buildList {
@@ -847,7 +882,7 @@ private fun HourChart(m: WidgetModel, modifier: GlanceModifier, count: Int, heig
         if (showWind) add(ChartRow(hours.map { "${UnitFormatter.arrow(it.windDirection)}${m.units.windValue(it.windSpeed)}" }, hours.map { W.secondary }, R.drawable.ic_wind, "Wind by hour"))
     }
     Chart(
-        hours.map { m.time.hour(it.time) }, hours.map { it.condition to it.isDay },
+        hours.map { hourLabel(m, it.time, short) }, hours.map { it.condition to it.isDay },
         listOf(hours.map { m.units.tempValue(it.temperature).toDouble() }), listOf(hours.map { it.temperature }),
         listOf(hours.map { m.units.temp(it.temperature) }), rows, modifier, height, widthDp, m.palette, minRange(m), m.iconSet,
         // A dry spell gets no empty chart; the line takes the space.
@@ -990,22 +1025,27 @@ private fun Content(m: WidgetModel, daily: Boolean) {
     val width = size.width.value.toInt() - 2 * Tokens.Widget.paddingHorizontal
     val roomy = leftWidth(fs) + LEFT_EXTRA
     val left = if (width >= roomy + GAP + GUTTER + LISTED_DAYS * dayColumn(m, fs)) roomy else leftWidth(fs)
-    val lines = TodayLines(m, minOf(width, left), fs)
-    if (daily) DailyContent(m, width, height, left, lines) else HourlyContent(m, width, height, left, lines)
+    if (daily) DailyContent(m, width, height, left, TodayLines(m, minOf(width, left), fs)) else HourlyContent(m, width, height, left)
 }
 
 /** Current conditions with the next hours to the right, when there is width, and the coming days below, when there is height. */
 @Composable
-private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, lines: TodayLines) {
+private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int) {
     val fs = LocalFs.current
-    val fit = fit(hourlySteps, height, lines)
+    val large = fs.rows > LARGE
+    val short = large && width - wide - GAP - GUTTER < 2 * hourColumn(m, fs)
+    val column = hourColumn(m, fs, short)
+    // Where the hours would not fit at HOURS_FROM, the amount of rain leaves for them; narrower widgets leave it out too, so that growing never removes it.
+    val withAmount = !large || (wide + GAP + GUTTER + 2 * hourColumn(m, fs, true)).let { it <= HOURS_FROM || it <= width }
+    val left = if (withAmount || width < HOURS_FROM) wide else narrowLeft(m, fs)
+    val lines = TodayLines(m, minOf(width, left), fs, withAmount, minOf(width, wide))
+    val fit = fit(if (large) largeFontSteps else hourlySteps, height, lines)
     val days = DayColumns(m, m.days.take(fit.days), width, fs)
     val withDays = days.days.size >= 2 && days.fits
     val top = if (withDays) height - daysHeight(days.days.size, fs) else height
-    val column = hourColumn(m, fs)
     val beside = width - left - GAP - GUTTER
     Column(GlanceModifier.fillMaxSize()) {
-        if (beside < 2 * column) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit, besideChart = false)
+        if (beside < 2 * column || !withAmount && width < HOURS_FROM) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit, besideChart = false)
         else {
             val hourRow = hourRowFor(fs)
             val valueRow = valueRowFor(fs)
@@ -1022,7 +1062,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, li
             Row(GlanceModifier.fillMaxWidth().height(top.dp)) {
                 CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), top, lines, fit, besideChart = true)
                 Spacer(GlanceModifier.width((GAP + air).dp))
-                HourChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, top, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null)
+                HourChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, top, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null, short)
             }
         }
         if (withDays) {

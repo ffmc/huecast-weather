@@ -107,6 +107,8 @@ internal fun widgetViews(widget: GlanceAppWidget, sizes: List<Pair<Int, Int>>, f
     val context = ApplicationProvider.getApplicationContext<Context>()
     val model = widgetModel(bundle)
     return sizes.chunked(40).flatMap { some ->
+        // The bitmaps are outside the Java heap, so nothing else makes it collect them.
+        System.gc()
         runBlocking { some.map { (w, h) -> async { compose(context, if (daily) DailyWidget() else widget, model, w, h) } }.awaitAll() }.zip(some) { views, (w, h) ->
             Shown(layOut(context, views, w, h, FrameLayout(context)), fontScale).also { shown ->
                 // A sweep keeps hundreds of these, so the drawings must go.
