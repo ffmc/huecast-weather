@@ -21,6 +21,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.format.DateFormat
+import android.util.DisplayMetrics
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -229,7 +230,7 @@ private fun rangeBar(min: Double, max: Double, lo: Double, hi: Double, palette: 
 }
 
 /** Rain bars, one per column, on a fixed scale where [full] mm fills the lane, each with its amount written above it. */
-private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, widthDp: Int, heightDp: Int, fontScale: Float): ImageProvider {
+private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, widthDp: Int, heightDp: Int, fs: TextScale): ImageProvider {
     val k = 3f
     val w = (widthDp * k).toInt().coerceAtLeast(2)
     val h = (heightDp * k).toInt().coerceAtLeast(2)
@@ -241,7 +242,7 @@ private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, width
     val col = w.toFloat() / mm.size
     val bw = minOf(Tokens.Chart.barMaxWidth * k, col - 8 * k)
     val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = Tokens.Widget.axisSize * k * fontScale
+        textSize = fs.dp(Tokens.Widget.axisSize) * k
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
@@ -267,7 +268,7 @@ private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, width
  */
 private fun lineChart(
     icons: List<Pair<Condition, Boolean>>, lines: List<List<Double>>, temps: List<List<Double>>,
-    labels: List<List<String>>, widthDp: Int, heightDp: Int, palette: TempPalette, minRange: Double, iconSet: IconSet, axis: Boolean, fs: Float,
+    labels: List<List<String>>, widthDp: Int, heightDp: Int, palette: TempPalette, minRange: Double, iconSet: IconSet, axis: Boolean, fs: TextScale,
 ): ImageProvider {
     val k = 3f
     val w = (widthDp * k).toInt().coerceAtLeast(2)
@@ -281,7 +282,7 @@ private fun lineChart(
     val low = lines.size > 1
     val numbersOnly = low && heightDp < LINES_HEIGHT.sc(fs)
     val iconSize = (if (numbersOnly) CHART_ICON_SMALL else CHART_ICON) * k
-    val number = Tokens.Widget.valueSize * fs
+    val number = fs.dp(Tokens.Widget.valueSize)
     val digits = number * DIGIT_HEIGHT
     val painter = painter(iconSet)
     icons.forEachIndexed { i, (condition, isDay) ->
@@ -377,8 +378,7 @@ open class NimbusWidget : GlanceAppWidget() {
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(sky), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
             Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = Tokens.Widget.paddingVertical.dp)) {
-                val fs = LocalContext.current.resources.configuration.fontScale.coerceIn(1f, 1.6f)
-                CompositionLocalProvider(LocalFs provides fs) {
+                CompositionLocalProvider(LocalFs provides textScale()) {
                     if (model == null) Empty() else Content(model, daily)
                 }
             }
@@ -452,24 +452,40 @@ private const val LINES_HEIGHT = 84
 private const val DIGIT_HEIGHT = 0.72f
 
 /** The left column: its icons keep their size when the text grows. */
-private fun leftWidth(fs: Float) = 45 + 71.sc(fs)
+private fun leftWidth(fs: TextScale) = 45 + kotlin.math.ceil(71 * fs.of(Tokens.Widget.metricSize)).toInt()
 
 /** Added to the left column once four columns still fit beside it, so a two-digit rain amount keeps its line. */
 private const val LEFT_EXTRA = 8
 
 /** The height from which the day chart has room for rain bars without squeezing its two temperature lines. */
-private fun dayBarsHeight(fs: Float) = hourRowFor(fs) + maxOf(104, LINES_HEIGHT.sc(fs)) + DAY_LANE_GAP + DAY_LANE.sc(fs) + DAY_LANE_GAP / 2 + valueRowFor(fs)
+private fun dayBarsHeight(fs: TextScale) = hourRowFor(fs) + maxOf(104, LINES_HEIGHT.sc(fs)) + DAY_LANE_GAP + DAY_LANE.sc(fs) + DAY_LANE_GAP / 2 + valueRowFor(fs)
 
 /** The least height of the day chart in the three-column layout, with or without rain bars. */
-private fun lowChartHeight(bars: Boolean, fs: Float) =
+private fun lowChartHeight(bars: Boolean, fs: TextScale) =
     hourRowFor(fs) + LOW_LINES.sc(fs) + valueRowFor(fs) + if (bars) LOW_LANE_GAP + LOW_LANE.sc(fs) + LOW_LANE_GAP / 2 else 0
 
-/** The system font scale, so fixed-height rows grow with larger text instead of cutting it off. */
-private val LocalFs = compositionLocalOf { 1f }
+/**
+ * The system font size. [rows] is the font scale, for the heights of rows, so they grow with their text. Android scales
+ * large text less than small text, so [dp] gives the drawn size of a text.
+ */
+internal class TextScale(val rows: Float, private val metrics: DisplayMetrics) {
+    /** Up to [LARGE] the plain scale is close enough. Above it a text never counts as smaller than at [LARGE], so a larger font never adds anything. */
+    fun dp(sp: Int): Float = if (rows <= LARGE) sp * rows else maxOf(sp * LARGE, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), metrics) / metrics.density)
 
-internal fun Int.sc(fs: Float) = kotlin.math.ceil(this * fs).toInt()
-private fun hourRowFor(fs: Float) = maxOf(22, 16.sc(fs))
-private fun valueRowFor(fs: Float) = 20.sc(fs)
+    /** The scale of a text of [sp]. */
+    fun of(sp: Int): Float = if (rows <= LARGE) rows else dp(sp) / sp
+}
+
+internal const val LARGE = 1.3f
+
+@Composable
+internal fun textScale() = LocalContext.current.resources.let { TextScale(it.configuration.fontScale.coerceAtLeast(1f), it.displayMetrics) }
+
+private val LocalFs = compositionLocalOf<TextScale> { error("No text scale") }
+
+internal fun Int.sc(fs: TextScale) = kotlin.math.ceil(this * fs.rows).toInt()
+private fun hourRowFor(fs: TextScale) = maxOf(22, 16.sc(fs))
+private fun valueRowFor(fs: TextScale) = kotlin.math.ceil(20 * fs.of(Tokens.Widget.metricSize)).toInt()
 
 @Composable
 private fun Cell(height: Int, content: @Composable () -> Unit) {
@@ -508,10 +524,10 @@ private class TodayMetric(
 )
 
 /** Measured at 100 px, because letter widths are rounded at small sizes. */
-internal fun textWidth(text: String, fs: Float, size: Int = Tokens.Widget.metricSize, medium: Boolean = false) = Paint().apply {
+internal fun textWidth(text: String, fs: TextScale, size: Int = Tokens.Widget.metricSize, medium: Boolean = false) = Paint().apply {
     textSize = 100f
     if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-}.measureText(text) * size * fs / 100
+}.measureText(text) * fs.dp(size) / 100
 
 private fun windText(m: WidgetModel) = "${UnitFormatter.arrow(m.bundle.current.windDirection)} ${m.units.wind(m.bundle.current.windSpeed)}"
 
@@ -552,11 +568,11 @@ private fun MetricLine(x: TodayMetric, height: Int, first: Int) {
 /** Between the first text of a pair and the second icon. */
 private const val PAIR_GAP = 6
 
-private fun TodayMetric.width(first: Int, fs: Float) =
+private fun TodayMetric.width(first: Int, fs: TextScale) =
     ICON_SLOT + 3 + if (icon2 == 0) textWidth(text, fs).toInt() + 2 else first + 19 + textWidth(text2, fs).toInt() + 2
 
 /** Today's metrics as lines of at most [width], in the order they are shown. */
-private class TodayLines(m: WidgetModel, val width: Int, val fs: Float) {
+private class TodayLines(m: WidgetModel, val width: Int, val fs: TextScale) {
     val all = todayMetrics(m)
     /** The low and the rain amount share a column; only a wider text, such as 100% or a clock time, pushes its own line out. */
     private val column = maxOf(textWidth("88%", fs), all[R.drawable.ic_high]?.let { textWidth(it.text, fs) } ?: 0f)
@@ -608,19 +624,20 @@ private fun fit(steps: List<Step>, height: Int, lines: TodayLines): Fit {
             is Days -> Fit(fit.size, fit.metrics, step.count)
         }
         val rows = next.metrics.sumOf(lines::count)
-        if ((next.size.place + next.size.temp + rows * next.size.row).sc(lines.fs) + daysHeight(next.days, lines.fs) > height) break
+        if (next.size.height(lines.fs, rows) + daysHeight(next.days, lines.fs) > height) break
         fit = next
     }
     return fit
 }
 
-private fun daysHeight(days: Int, fs: Float) = if (days > 0) DAYS_GAP + days * DAY_ROW.sc(fs) else 0
+private fun daysHeight(days: Int, fs: TextScale) = if (days > 0) DAYS_GAP + days * DAY_ROW.sc(fs) else 0
 
 /** Today's metrics below the temperature, evenly spaced. Spare height goes above them [besideChart], to keep the last row level with the chart's, and below them otherwise. */
 @Composable
 private fun TodayMetrics(shown: List<TodayMetric>, lines: TodayLines, height: Int, besideChart: Boolean) {
     if (shown.isEmpty()) return
-    val valueRow = minOf(valueRowFor(lines.fs), height / shown.size)
+    // At the largest fonts the chart's last row is taller than these, so only its own height keeps the two level.
+    val valueRow = valueRowFor(lines.fs).let { if (besideChart && lines.fs.rows > LARGE) it else minOf(it, height / shown.size) }
     val row = minOf(((height - valueRow / 2f) / (shown.size - 0.5f)).toInt(), MAX_ROW.sc(lines.fs))
     val last = minOf(height - row * (shown.size - 1), (row + valueRow) / 2 + 1)
     // Glance caps a Column at 10 children.
@@ -632,10 +649,10 @@ private fun TodayMetrics(shown: List<TodayMetric>, lines: TodayLines, height: In
 }
 
 /** The height above which [metrics] would be more than [MAX_ROW] apart. */
-private fun spreadHeight(size: LeftSize, metrics: Int, fs: Float) = ((size.place + size.temp).sc(fs) + MAX_ROW.sc(fs) * (metrics - 0.5f) + valueRowFor(fs) / 2f).toInt()
+private fun spreadHeight(size: LeftSize, metrics: Int, fs: TextScale) = (size.height(fs) + MAX_ROW.sc(fs) * (metrics - 0.5f) + valueRowFor(fs) / 2f).toInt()
 
 /** Today's metrics in three columns, for the top of the tallest Nimbus Daily. */
-private class TodayGrid(m: WidgetModel, private val fs: Float) {
+private class TodayGrid(m: WidgetModel, private val fs: TextScale) {
     private val all = todayMetrics(m)
     private val sun = all[R.drawable.ic_sunrise]
     private val uv = m.bundle.current.uvIndex
@@ -656,7 +673,7 @@ private class TodayGrid(m: WidgetModel, private val fs: Float) {
 private fun CompleteTop(m: WidgetModel, grid: TodayGrid, height: Int, width: Int) {
     val fs = LocalFs.current
     val size = tempSize(m, LeftSize.Full, width)
-    val row = (height - (size.place + size.temp).sc(fs)) / 3
+    val row = (height - size.height(fs)) / 3
     val spare = (width - grid.widths.sum()) / 2
     Column(GlanceModifier.fillMaxWidth().height(height.dp)) {
         PlaceLine(m, size.place.sc(fs))
@@ -697,13 +714,13 @@ private fun tempSize(m: WidgetModel, largest: LeftSize, width: Int): LeftSize {
 
 /** The temperature with the condition icon beside it, as tall as the digits and level with them. */
 @Composable
-internal fun TempLine(m: WidgetModel, size: LeftSize, width: Int, fs: Float = LocalFs.current, shape: TempShape = TempShape(m), color: androidx.glance.unit.ColorProvider = W.text) {
+internal fun TempLine(m: WidgetModel, size: LeftSize, width: Int, fs: TextScale = LocalFs.current, shape: TempShape = TempShape(m), color: androidx.glance.unit.ColorProvider = W.text) {
     val unit = spToDp(size.font)
     // Only at the smallest size with a large font does the icon have to give way.
     val iconWidth = minOf(shape.icon * unit, width - (shape.text + TEMP_GAP) * unit - 1)
     val iconHeight = iconWidth * shape.art.height / shape.art.width
     // A set height, because the text brings padding of its own that would push the rows below off the widget.
-    Row(GlanceModifier.height(size.temp.sc(fs).dp)) {
+    Row(GlanceModifier.height(size.temp(fs).dp)) {
         Text(m.units.temp(m.temperature), style = W.style(size.font, color), maxLines = 1)
         Spacer(GlanceModifier.width((TEMP_GAP * unit).dp))
         Column {
@@ -723,6 +740,9 @@ internal enum class LeftSize(val place: Int, val temp: Int, val row: Int) {
     Tiny(18, 32, 16);
 
     val font get() = Tokens.Widget.temperatureSizes[ordinal]
+    fun temp(fs: TextScale) = kotlin.math.ceil(temp * fs.of(font)).toInt()
+    /** The place and the temperature, with [metrics] rows below. */
+    fun height(fs: TextScale, metrics: Int = 0) = kotlin.math.ceil((place + metrics * row) * fs.rows + temp * fs.of(font)).toInt()
 }
 
 /** Place, temperature and [TodayMetrics]. */
@@ -733,7 +753,7 @@ private fun CurrentColumn(m: WidgetModel, modifier: GlanceModifier, height: Int,
     Column(modifier) {
         PlaceLine(m, size.place.sc(fs))
         TempLine(m, size, lines.width)
-        TodayMetrics(lines.shown(fit.metrics), lines, height - (size.place + size.temp).sc(fs), besideChart)
+        TodayMetrics(lines.shown(fit.metrics), lines, height - size.height(fs), besideChart)
     }
 }
 
@@ -803,13 +823,13 @@ private fun Chart(
 }
 
 /** The narrowest column that keeps [texts], of size [size], apart from their neighbours. */
-private fun column(texts: List<String>, size: Int, fs: Float) = (texts.maxOfOrNull { textWidth(it, fs, size) } ?: 0f).toInt() + 5
+private fun column(texts: List<String>, size: Int, fs: TextScale) = (texts.maxOfOrNull { textWidth(it, fs, size) } ?: 0f).toInt() + 5
 
-private fun hourColumn(m: WidgetModel, fs: Float) = m.hours.drop(1).take(6).let { hours ->
+private fun hourColumn(m: WidgetModel, fs: TextScale) = m.hours.drop(1).take(6).let { hours ->
     maxOf(MIN_COLUMN, column(hours.map { m.time.hour(it.time) }, Tokens.Widget.smallSize, fs), column(hours.map { "${it.precipProbability}%" }, Tokens.Widget.metricSize, fs))
 }
 
-private fun dayColumn(m: WidgetModel, fs: Float) = m.days.drop(1).take(6).let { days ->
+private fun dayColumn(m: WidgetModel, fs: TextScale) = m.days.drop(1).take(6).let { days ->
     maxOf(MIN_COLUMN, column(days.map { m.time.weekday(it.date + 12 * 3600) }, Tokens.Widget.smallSize, fs), column(days.map { "${it.precipProbability}%" }, Tokens.Widget.metricSize, fs))
 }
 
@@ -880,7 +900,7 @@ private class DayColumn(val icon: Int, val name: String, val values: List<String
  * What the rows of [days] have room for in [width]. The name, icon, low and high are always there; then come the bar, the
  * chance of rain, the wind, the date and the humidity, which leave from the end. The bar takes the width that is left.
  */
-private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, private val fs: Float, chanceOnly: Boolean = false) {
+private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, private val fs: TextScale, chanceOnly: Boolean = false) {
     private fun wide(texts: List<String>, size: Int = Tokens.Widget.valueSize) = (texts.maxOfOrNull { textWidth(it, fs, size, medium = true) } ?: 0f).toInt() + 3
     private fun column(icon: Int, name: String, values: List<String>) = DayColumn(icon, name, values, DAY_MARK + 3 + wide(values, Tokens.Widget.smallSize) + DAY_GAP)
     private val names = days.map { if (it === m.today) "Today" else m.time.weekday(it.date + 12 * 3600) }
@@ -990,7 +1010,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, li
             val hourRow = hourRowFor(fs)
             val valueRow = valueRowFor(fs)
             val count = (beside / maxOf(HOUR_COLUMN, column)).coerceIn(2, 6)
-            val tight = fs > 1f && top < hourRow + MIN_CHART + LANE.sc(fs) + valueRow
+            val tight = fs.rows > 1f && top < hourRow + MIN_CHART + LANE.sc(fs) + valueRow
             val lane = if (tight) TIGHT_LANE else LANE.sc(fs)
             val spare = top - hourRow - if (tight) TIGHT_CHART else MIN_CHART
             val block = spare >= lane + valueRow
@@ -1025,7 +1045,7 @@ private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lin
     val grid = TodayGrid(m, fs)
     val coming = m.days.drop(1).take(6)
     val rowsFitUntil = spreadHeight(tempSize(m, LeftSize.Full, lines.width), lines.shown(fit(besideSteps, height, lines).metrics).size, fs)
-    val lowTop = (LeftSize.Full.place + LeftSize.Full.temp + 3 * LeftSize.Full.row).sc(fs)
+    val lowTop = LeftSize.Full.height(fs, 3)
     if (height > rowsFitUntil && height >= lowTop + DAY_TOP_GAP + lowChartHeight(coming.any { isWet(m, it) }, fs) && grid.widths.sum() <= width) {
         val top = if (height >= 150.sc(fs) + DAY_TOP_GAP + dayBarsHeight(fs)) 150.sc(fs) else lowTop
         val chart = height - top - DAY_TOP_GAP

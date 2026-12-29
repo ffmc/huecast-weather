@@ -33,7 +33,7 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         val place = bundle.place.name
         val widths = listOf(110, 140, 170, 210, 250, 290, 320, 330, 346, 360, 400, 450)
         val heights = listOf(64, 80, 110, 140, 170, 220, 270, 310, 360, 420, 480).filter { glance || it >= 110 }
-        val scales = listOf(1f, 1.3f)
+        val scales = listOf(1f, 1.3f, 1.5f, 1.8f, 2f)
         /** Every size is drawn once and shared by the tests. */
         val shown: Map<Triple<Int, Int, Float>, Shown> by lazy {
             val sizes = widths.flatMap { w -> heights.map { w to it } }
@@ -81,7 +81,7 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         return listOfNotNull(
             sweep.widths.firstOrNull { it > w }?.let { Triple(it, h, fs) },
             sweep.heights.firstOrNull { it > h }?.let { Triple(w, it, fs) },
-            Triple(w, h, 1f).takeIf { fs > 1f },
+            sweep.scales.lastOrNull { it < fs }?.let { Triple(w, h, it) },
         )
     }
 
@@ -150,6 +150,11 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
             }
             problem?.let { "\"${t.text}\" $it" }
         } + s.iconViews.filter { !Rect(0, 0, s.root.width, s.root.height).contains(s.bounds(it)) }.map { "${it.contentDescription} leaves the widget at ${s.bounds(it)}" }
+    }
+
+    @Test fun textsDoNotOverlap() = everySize { s ->
+        val drawn = s.texts.filter { it.text.isNotEmpty() }.map { t -> t.text to ink(t).apply { s.bounds(t).let { offset(it.left, it.top) } } }
+        drawn.flatMapIndexed { i, (text, a) -> drawn.drop(i + 1).filter { (_, b) -> Rect.intersects(a, b) }.map { (other, b) -> "\"$text\" at $a overlaps \"$other\" at $b" } }
     }
 
     private fun Shown.dayRows(): List<ViewGroup> = texts.filter { day.matches(it.text) }.map { it.parent as ViewGroup }.filter { it.degrees() > 0 }

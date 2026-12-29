@@ -72,7 +72,7 @@ private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
 internal fun glanceBarHeight(mm: Double, area: Float): Float = maxOf(Tokens.Chart.barMinHeight, level(mm) * area)
 
 /** Colours, font scale and text measuring for one drawing of the widget. */
-private class Draw(val m: WidgetModel, val tone: GlanceTone, dark: Boolean, val fs: Float) {
+private class Draw(val m: WidgetModel, val tone: GlanceTone, dark: Boolean, val fs: TextScale) {
     fun width(text: String, size: Int, medium: Boolean = false) = ceil(textWidth(text, fs, size, medium)).toInt() + 2
 
     /** How many lines [text] takes in [room], or null if one of its words is too wide. */
@@ -91,7 +91,7 @@ private class Draw(val m: WidgetModel, val tone: GlanceTone, dark: Boolean, val 
     }
 
     /** Height of [lines] lines, with the space Android leaves above the first and below the last. */
-    fun height(size: Int, lines: Int = 1) = ceil((lines * 1.172f + 0.156f) * size * fs).toInt()
+    fun height(size: Int, lines: Int = 1) = ceil((lines * 1.172f + 0.156f) * fs.dp(size)).toInt()
 
     fun style(size: Int, soft: Boolean = false, medium: Boolean = false) = TextStyle(
         color = color(soft),
@@ -150,16 +150,19 @@ class OutlookWidget : GlanceAppWidget() {
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(back), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
             // Below 72 dp the usual padding would leave no room for both the temperature and the headline.
-            val padding = ((size.height.value - 48 * config.fontScale) / 2).toInt().coerceIn(4, Tokens.Widget.paddingVertical)
+            val drawing = model?.let { Draw(it, tone, dark, textScale()) }
+            // At the largest fonts even less is left, but the texts bring empty space of their own.
+            val least = if (drawing == null || drawing.fs.rows <= LARGE) 4 else ((size.height.value - layeredHeight(drawing)) / 2).toInt().coerceIn(0, 4)
+            val padding = ((size.height.value - 48 * config.fontScale) / 2).toInt().coerceIn(least, Tokens.Widget.paddingVertical)
             Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = padding.dp), contentAlignment = Alignment.CenterStart) {
-                if (model == null) {
+                if (drawing == null) {
                     val ink = ColorProvider(Color(tone.text), Color(tone.text))
                     Text("Open Nimbus to set up", style = TextStyle(color = ink, fontSize = Tokens.Widget.valueSize.sp), maxLines = 2)
                 } else {
-                    val d = Draw(model, tone, dark, config.fontScale.coerceIn(1f, 1.6f))
+                    val d = drawing
                     val w = size.width.value.toInt() - 2 * Tokens.Widget.paddingHorizontal
                     val h = size.height.value.toInt() - 2 * padding
-                    if (h < LeftSize.Tiny.temp.sc(d.fs) + d.height(Tokens.Widget.headlineSizes[2]) + d.height(Tokens.Widget.valueSize)) Low(d, w, h) else Stack(d, w, h)
+                    if (h < LeftSize.Tiny.temp(d.fs) + d.height(Tokens.Widget.headlineSizes[2]) + d.height(Tokens.Widget.valueSize)) Low(d, w, h) else Stack(d, w, h)
                 }
             }
         }
@@ -182,7 +185,7 @@ private fun Now(d: Draw, size: LeftSize, room: Int, modifier: GlanceModifier = G
         TempLine(d.m, size, room - if (warned) WARNING + WARNING_GAP else 0, d.fs, d.shape, d.color())
         if (warned) {
             Spacer(GlanceModifier.width(WARNING_GAP.dp))
-            Box(GlanceModifier.height(size.temp.sc(d.fs).dp), contentAlignment = Alignment.Center) { Mark(d, R.drawable.ic_stat_alert, WARNING, "Weather warning") }
+            Box(GlanceModifier.height(size.temp(d.fs).dp), contentAlignment = Alignment.Center) { Mark(d, R.drawable.ic_stat_alert, WARNING, "Weather warning") }
         }
     }
 }
@@ -191,6 +194,10 @@ private fun Now(d: Draw, size: LeftSize, room: Int, modifier: GlanceModifier = G
 private fun nowWidth(d: Draw, size: LeftSize) = ceil(d.shape.width * spToDp(size.font)).toInt() + 1 + if (d.m.outlook.warning != null) WARNING + WARNING_GAP else 0
 
 private const val BESIDE_GAP = 12
+
+/** From the top of the temperature's text to the end of a headline right below its digits. */
+@Composable
+private fun layeredHeight(d: Draw) = (d.shape.above + d.shape.digits) * spToDp(LeftSize.Tiny.font) + d.fs.dp(Tokens.Widget.headlineSizes.last())
 
 /** One row high: the headline beside the temperature, or below it where it is too narrow for that. */
 @Composable
@@ -206,9 +213,10 @@ private fun Low(d: Draw, w: Int, h: Int) {
     val withSecond = if (under == null) null else sizes.firstOrNull { fits(main.compact(), it, h - d.height(small)) }
     val beside = withSecond ?: sizes.firstOrNull { fits(main.compact(), it, h) }
     val below = listOf(main.compact(), main.word()).firstOrNull { text ->
-        d.lines(text, sizes.last(), w, medium = true)?.let { it == 1 || LeftSize.Tiny.temp.sc(d.fs) + d.height(sizes.last(), it) <= h } == true
+        d.lines(text, sizes.last(), w, medium = true)?.let { it == 1 || LeftSize.Tiny.temp(d.fs) + d.height(sizes.last(), it) <= h } == true
     }
-    if (beside == null && (below != null || !fits(main.word(), sizes.last(), h))) {
+    val apart = d.fs.rows <= LARGE || layeredHeight(d) <= h
+    if (beside == null && (below != null && apart || !fits(main.word(), sizes.last(), h))) {
         // Layered, so that only the empty space around the two texts overlaps when they barely fit.
         Now(d, LeftSize.Tiny, w, GlanceModifier.fillMaxSize())
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
@@ -280,9 +288,9 @@ private class Plan(private val d: Draw, private val w: Int, h: Int) {
 
     private fun height(parts: List<Part>): Int {
         val size = headline(parts)
-        val lines = d.lines(main.compact(), size, w, medium = true) ?: d.lines(main.word(), size, w, medium = true) ?: 1
+        val lines = d.lines(main.compact(), size, w, medium = true) ?: main.compact().count { it == ' ' } + 1
         val wanted = wanted(parts)
-        return (if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny).temp.sc(d.fs) +
+        return (if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny).temp(d.fs) +
             // At a size that would take more than two lines the text is drawn smaller, but costs the same as in a wider widget.
             maxOf(d.height(size, lines), d.height(wanted, minOf(d.lines(main.compact(), wanted, w, medium = true) ?: 2, 2))) +
             (if (Part.Second in parts && second != null) d.height(small, secondLines ?: 3) else 0) +
@@ -336,7 +344,7 @@ private fun Header(d: Draw, w: Int, largest: LeftSize) {
     // Decided at the smallest temperature, so a taller widget with a larger one keeps the same things.
     var room = w - nowWidth(d, LeftSize.Low)
     val name = d.width(place.name, value, medium = true)
-    val withPlace = room >= BESIDE_GAP + pin + minOf(name, 40)
+    val withPlace = room >= BESIDE_GAP + pin + minOf(name, 40.sc(d.fs))
     room -= BESIDE_GAP + pin + name
     val feels = d.feels?.takeIf { withPlace && d.width(it, note) + 8 <= room }
     if (feels != null) room -= d.width(feels, note) + 8
@@ -409,8 +417,8 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
     private val bmp = Bitmap.createBitmap((widthDp * k).toInt(), (heightDp * k).toInt(), Bitmap.Config.ARGB_8888)
     private val c = Canvas(bmp).apply { scale(k, k) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = Tokens.Widget.axisSize * d.fs }
-    private val label = 13 * d.fs
+    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = d.fs.dp(Tokens.Widget.axisSize) }
+    private val label = 13 * d.fs.rows
     private val col = widthDp / hours.size.toFloat()
     private val bottom = heightDp - label - 3
     private val faint = ColorUtils.setAlphaComponent(d.tone.text, 0x59)
