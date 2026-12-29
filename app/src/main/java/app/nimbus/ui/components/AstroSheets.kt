@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.style.TextAlign
@@ -33,11 +32,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
-
-private val NIGHT = Color(0xFF1B2A4A)
-private val TWILIGHT = Color(0xFF5468A0)
-private val GOLDEN = Color(0xFFF2A93B)
-private val DAYLIGHT = Color(0xFFF7D774)
 
 private fun duration(seconds: Long): String = "${seconds / 3600}h ${seconds % 3600 / 60}m"
 
@@ -105,10 +99,10 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
             clipPath(shape) {
                 altitudes.forEachIndexed { i, a ->
                     val color = when {
-                        a < -6 -> NIGHT
-                        a < -0.833 -> TWILIGHT
-                        a < 6 -> GOLDEN
-                        else -> DAYLIGHT
+                        a < -6 -> Tokens.Drawing.sunNight
+                        a < -0.833 -> Tokens.Drawing.sunTwilight
+                        a < 6 -> Tokens.Drawing.sunGolden
+                        else -> Tokens.Drawing.sunDay
                     }
                     drawRect(color, Offset(i * seg, 0f), Size(seg + 1f, size.height))
                 }
@@ -133,7 +127,7 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            listOf("Night" to NIGHT, "Twilight" to TWILIGHT, "Golden" to GOLDEN, "Day" to DAYLIGHT).forEach { (label, color) ->
+            listOf("Night" to Tokens.Drawing.sunNight, "Twilight" to Tokens.Drawing.sunTwilight, "Golden" to Tokens.Drawing.sunGolden, "Day" to Tokens.Drawing.sunDay).forEach { (label, color) ->
                 Canvas(Modifier.size(8.dp)) { drawCircle(color) }
                 Spacer(Modifier.size(5.dp))
                 Text(label, style = NimbusType.axis, color = c.textSecondary, modifier = Modifier.weight(1f))
@@ -210,8 +204,6 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
     val mid = sunset + 3 * 3600
     val moonUp = Astro.moonAltitude(mid, lat, lon) > 0
     val bright = MoonPhase.at(mid).illumination
-    val dark = if (c.isDark) Color(0xFF3A4252) else Color(0xFFD5DAE3)
-    val lit = if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)
 
     Column(modifier.fillMaxWidth()) {
         SectionLabel("Moon")
@@ -229,7 +221,7 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (i == 0) "Today" else time.weekday(at), style = NimbusType.axis, color = c.textSecondary, maxLines = 1)
                     Spacer(Modifier.height(6.dp))
-                    Canvas(Modifier.size(34.dp)) { drawMoon(p, dark, lit) }
+                    Canvas(Modifier.size(34.dp)) { drawMoon(p, c.moonShade, c.moonLit) }
                     Spacer(Modifier.height(6.dp))
                     Text("${(p.illumination * 100).roundToInt()}%", style = NimbusType.axis, color = c.textSecondary)
                 }

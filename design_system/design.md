@@ -34,6 +34,19 @@ ramps:
   wind:     ["#8A93A0", "#8FE6D2", "#22B8A0", "#0E7F86", "#7C5CD6", "#B03A6E"]
   humidity: ["#E8B931", "#5DB075", "#4CC3E0", "#1A7F9C"]
   air:      ["#4F6077", "#6F84A3", "#94A8C4", "#B9C7DA"]
+drawings:
+  sunNight:       "#1B2A4A"
+  sunTwilight:    "#5468A0"
+  sunGolden:      "#F2A93B"
+  sunDay:         "#F7D774"
+  horizonSky:     "#7FB3F0"
+  horizonSkyLow:  "#CFE4FA"
+  horizonFar:     "#8CA3BD"
+  horizonNear:    "#4F6D8F"
+  horizonFog:     "#E6EBF0"
+moon:
+  moonLit:   { light: "#C3CAD6", dark: "#E9ECF2" }
+  moonShade: { light: "#5F6A7E", dark: "#3A4252" }
 widget:
   background:   { light: "#F1F4F9", dark: "#1A212C" }
   ink:          { sky: "#FFFFFF", light: "#1B2433", dark: "#FFFFFF" }
@@ -230,6 +243,8 @@ Nimbus should never look like a settings-heavy utility, a dashboard of competing
 **Levels.** One scale from good to extreme for UV, air quality and pollen. UV skips `fair`, because it has five steps. Official warnings keep their public meaning: minor is `good`, moderate is `moderate`, severe is `high`, extreme is `veryHigh`, unrated is `unknown`. Levels are never used as text colour and always have a written label beside them.
 
 **Ramps.** Rain, wind, humidity and air strength on meters, weakest to strongest. Used only for meters and the matching metric icons.
+
+**Drawings.** Reserved for three small pictures and nothing else: `sun…` for the day strip in the sun sheet, `horizon…` for the view on the visibility tile, `moonLit` and `moonShade` for the moon. They are the same in both modes, except the moon. The moon's two sides stay at least 3:1 apart.
 
 ## Typography
 

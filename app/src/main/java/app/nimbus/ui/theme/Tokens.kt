@@ -32,6 +32,8 @@ object Tokens {
         val wind = Color(0xFF12806F)
         val humidity = Color(0xFF1A7F9C)
         val air = Color(0xFF5E7391)
+        val moonLit = Color(0xFFC3CAD6)
+        val moonShade = Color(0xFF5F6A7E)
     }
 
     object Dark {
@@ -52,6 +54,8 @@ object Tokens {
         val wind = Color(0xFF22B8A0)
         val humidity = Color(0xFF4CC3E0)
         val air = Color(0xFF8DA2C0)
+        val moonLit = Color(0xFFE9ECF2)
+        val moonShade = Color(0xFF3A4252)
     }
 
     object Level {
@@ -62,6 +66,18 @@ object Tokens {
         val veryHigh = Color(0xFFE5484D)
         val extreme = Color(0xFF9B59D0)
         val unknown = Color(0xFF8B929C)
+    }
+
+    object Drawing {
+        val sunNight = Color(0xFF1B2A4A)
+        val sunTwilight = Color(0xFF5468A0)
+        val sunGolden = Color(0xFFF2A93B)
+        val sunDay = Color(0xFFF7D774)
+        val horizonSky = Color(0xFF7FB3F0)
+        val horizonSkyLow = Color(0xFFCFE4FA)
+        val horizonFar = Color(0xFF8CA3BD)
+        val horizonNear = Color(0xFF4F6D8F)
+        val horizonFog = Color(0xFFE6EBF0)
     }
 
     object Ramp {

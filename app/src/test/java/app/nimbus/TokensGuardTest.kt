@@ -9,8 +9,6 @@ class TokensGuardTest {
     private val raw = Regex("""0x[0-9A-Fa-f]{8}\b|\b\d+(\.\d+)?\.sp\b|RoundedCornerShape\(\d|\bColor\.(White|Black)\b""")
     private val approved = setOf("Tokens.kt", "WeatherIconPainter.kt", "WeatherPalette.kt", "TempPalette.kt")
     private val pending = setOf(
-        "AstroSheets.kt",
-        "DetailTiles.kt",
         "OutlookWidget.kt",
         "WeatherWidgets.kt",
     )

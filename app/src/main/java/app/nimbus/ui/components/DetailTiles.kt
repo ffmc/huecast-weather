@@ -381,7 +381,7 @@ private fun MoonCard(bundle: WeatherBundle, now: Long) {
         SectionLabel("Moon")
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(64.dp)) { drawMoon(moon, c.textSecondary.copy(alpha = 0.35f), if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)) }
+            Canvas(Modifier.size(64.dp)) { drawMoon(moon, c.moonShade, c.moonLit) }
             Spacer(Modifier.width(18.dp))
             Column {
                 Text(moon.name, style = NimbusType.title, color = c.text)
@@ -538,7 +538,7 @@ private fun HorizonStrip(metres: Double, modifier: Modifier) {
         val r = CornerRadius(8.dp.toPx())
         val clip = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset.Zero, size), r)) }
         clipPath(clip) {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF7FB3F0), Color(0xFFCFE4FA))))
+            drawRect(Brush.verticalGradient(listOf(Tokens.Drawing.horizonSky, Tokens.Drawing.horizonSkyLow)))
             val w = size.width
             val h = size.height
             fun ridge(col: Color, base: Float, peak: Float, shift: Float) = drawPath(
@@ -554,10 +554,10 @@ private fun HorizonStrip(metres: Double, modifier: Modifier) {
                 },
                 col,
             )
-            ridge(Color(0xFF8CA3BD), 0.62f, 0.3f, -0.1f)
-            ridge(Color(0xFF4F6D8F), 0.8f, 0.5f, 0.1f)
+            ridge(Tokens.Drawing.horizonFar, 0.62f, 0.3f, -0.1f)
+            ridge(Tokens.Drawing.horizonNear, 0.8f, 0.5f, 0.1f)
             val fog = (1f - (metres / 10_000).toFloat()).coerceIn(0f, 1f)
-            drawRect(Color(0xFFE6EBF0).copy(alpha = fog * 0.92f))
+            drawRect(Tokens.Drawing.horizonFog.copy(alpha = fog * 0.92f))
         }
     }
 }
