@@ -316,6 +316,11 @@ class ScreenshotTest {
         shoot("settings_glance_dark")
     }
 
+    @Test fun forecastConfigDark() {
+        compose.setContent { NimbusTheme(true) { app.nimbus.widget.ForecastConfig("Nimbus Hourly") {} } }
+        shoot("forecast_config_dark")
+    }
+
     @Test fun outlookConfigLight() {
         compose.setContent { NimbusTheme(false) { app.nimbus.widget.OutlookConfig(setOf(app.nimbus.domain.Signal.Drop), app.nimbus.domain.GlanceChart.Auto, UnitSystem.Metric, {}, {}) {} } }
         shoot("outlook_config_light")

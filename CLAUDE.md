@@ -36,7 +36,7 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 - Rain amounts are written above their bars, never on them. No "mod"/"heavy" guide lines or words on the widgets. Bars use the dark-mode rain colour on a sky, `rainOnSky` on a clear or mostly clear day, and the app's rain colour on a plain background.
 - The last row on the left is always level with the last row of the chart on the right (`TodayMetrics` spaces its rows down to it, at most 30 dp apart).
 - Rain amounts keep their decimals. Low values are greyed only on plain backgrounds; on a sky all text is white.
-- There is no hourly/daily toggle: they are separate widgets.
+- Nimbus Hourly and Daily are separate widgets with no visible toggle. On the medium size (chart beside the current conditions, no day rows or grid), touching the chart swaps hours and days; the left column never changes. Touching anywhere else opens the app. `ForecastConfigActivity` explains this when the widget is added.
 - High and low are shown with the thermometer icons, coloured by temperature, not as "H"/"L" text. The condition name is not written out.
 - A thin line separates the temperature chart from the rain below it.
 - The lowest temperature stays well above that line (a third of the chart), and the number above the highest never touches the weather icons.

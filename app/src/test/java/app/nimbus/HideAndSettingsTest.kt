@@ -40,6 +40,7 @@ import app.nimbus.ui.home.WeatherPage
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.settings.SettingsScreen
 import app.nimbus.ui.theme.NimbusTheme
+import app.nimbus.widget.ForecastConfig
 import app.nimbus.widget.OutlookConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -68,6 +69,15 @@ class HideAndSettingsTest {
         compose.onNodeWithText("Done").performClick()
         assertEquals(GlanceChart.Temperature, savedChart)
         assertEquals(setOf(Signal.Rain), saved)
+    }
+
+    @Test fun setupExplainsTouchAndResize() {
+        var added = 0
+        compose.setContent { NimbusTheme(true) { ForecastConfig("Nimbus Hourly") { added++ } } }
+        compose.onNodeWithText("switches between hours and days", substring = true).assertExists()
+        compose.onNodeWithText("drag its edges", substring = true).assertExists()
+        compose.onNodeWithText("Add widget").performClick()
+        assertEquals(1, added)
     }
 
     @Test fun shortNextHourLabel() =

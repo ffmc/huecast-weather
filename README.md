@@ -62,6 +62,8 @@ There are three widgets, and you can resize each one from a small tile to most o
 
 <img src="docs/screenshots/daily_sizes.png" width="820" alt="Nimbus Daily at five sizes, from 2x2 to 4x4">
 
+On the medium size, touching the chart of Nimbus Hourly or Daily switches between hours and days. Touching anywhere else opens the app.
+
 **Nimbus Glance** says what is coming in the next 12 hours in one or two lines, and its background colour shows which kind: red for severe official warnings, amber for gusts from 50 km/h, blue for rain, orange for 32° or more, violet for a drop of 6° within 3 hours, and neutral when nothing is coming. It goes from 2x1 to 4x4, where it adds a chart: rain and wind when either is coming, temperature otherwise, or always the one you pick. You choose the alerts and the chart when you add it, and can change them later in Settings > Widgets.
 
 <img src="docs/screenshots/glance_sizes.png" width="820" alt="Nimbus Glance at five sizes, with rain and gusts coming">

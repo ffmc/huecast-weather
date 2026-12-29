@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -41,14 +42,19 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.background
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.color.ColorProvider
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -56,6 +62,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
+import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
@@ -391,12 +398,12 @@ open class NimbusWidget : GlanceAppWidget() {
             LaunchedEffect(current, state[REFRESH_KEY]) {
                 if (current != null) WidgetData.load(context)?.let { model = it }
             }
-            Frame(model)
+            Frame(model, state[SWAPPED_KEY] ?: false)
         }
     }
 
     @Composable
-    fun Frame(model: WidgetModel?) {
+    fun Frame(model: WidgetModel?, swapped: Boolean = false) {
         val size = LocalSize.current
         Ink.light = model?.plain == true && model.light
         Ink.plain = model?.plain == true
@@ -410,7 +417,7 @@ open class NimbusWidget : GlanceAppWidget() {
             Image(ImageProvider(sky), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
             Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = Tokens.Widget.paddingVertical.dp)) {
                 CompositionLocalProvider(LocalFs provides textScale()) {
-                    if (model == null) Empty() else Content(model, daily)
+                    if (model == null) Empty() else Content(model, daily, swapped)
                 }
             }
         }
@@ -460,6 +467,8 @@ private const val DAYS_GAP = 8
 private const val STRIP_HEIGHT = 14
 private const val RAIN_LINE = 2
 private const val PARTS_ROW = 14
+/** The icons hang into the empty top of the first row, midway between the line above and the strip. */
+private const val PARTS_DROP = 4
 private const val DAY_LANE = 48
 private const val DAY_LANE_GAP = 10
 /** For the three-column layout, where the chart may be lower. */
@@ -963,6 +972,16 @@ private fun shortAmount(m: WidgetModel, mm: Double) = when {
 }
 
 internal val REFRESH_KEY = longPreferencesKey("refreshed")
+/** Whether this widget shows the other widget's chart. */
+internal val SWAPPED_KEY = booleanPreferencesKey("swapped")
+private val DAILY_PARAM = ActionParameters.Key<Boolean>("daily")
+
+class SwapChartAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        updateAppWidgetState(context, glanceId) { it[SWAPPED_KEY] = !(it[SWAPPED_KEY] ?: false) }
+        (if (parameters[DAILY_PARAM] == true) DailyWidget() else NimbusWidget()).update(context, glanceId)
+    }
+}
 
 /** A column of the day rows: one icon with a value for each day. */
 private class DayColumn(val icon: Int, val name: String, val values: List<String>, val width: Int)
@@ -1003,58 +1022,60 @@ private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, p
 @Composable
 private fun DayRows(m: WidgetModel, c: DayColumns) {
     val rowH = DAY_ROW.sc(LocalFs.current)
-    if (c.showParts) Row(GlanceModifier.fillMaxWidth().height(PARTS_ROW.dp)) {
-        Spacer(GlanceModifier.width(c.barStart.dp))
-        Row(GlanceModifier.width(c.barWidth.dp)) {
-            DAY_PARTS.forEach { (icon, name) ->
-                Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) { MeasureIcon(icon, W.secondary, name, DAY_MARK) }
+    Box(GlanceModifier.fillMaxWidth()) {
+        // Glance caps a Column at 10 children, so the day rows get their own.
+        Column(GlanceModifier.fillMaxWidth().padding(top = (if (c.showParts) PARTS_ROW else 0).dp)) {
+            c.days.forEachIndexed { i, d ->
+                Row(GlanceModifier.fillMaxWidth().height(rowH.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(c.labels[i], style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium), modifier = GlanceModifier.width(c.labelWidth.dp), maxLines = 1)
+                    Box(GlanceModifier.size((DAY_ICON + 6).dp, DAY_ICON.dp), contentAlignment = Alignment.CenterStart) {
+                        Image(icon(d.condition, true, 108, m.iconSet), contentDescription = d.condition.label, modifier = GlanceModifier.size(DAY_ICON.dp))
+                    }
+                    // Glance caps a Row at 10 children.
+                    c.columns.forEach { x ->
+                        // Low chances are greyed on a plain background.
+                        val color = if (x.icon != R.drawable.ic_rain) W.secondary else if (d.precipProbability >= 20) W.precipText else W.secondary
+                        val iconColor = when {
+                            x.icon == R.drawable.ic_wind -> W.secondary
+                            x.icon == R.drawable.ic_rain && d.precipProbability < 20 && Ink.plain -> W.secondary
+                            else -> W.precip
+                        }
+                        Row(GlanceModifier.width(x.width.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MeasureIcon(x.icon, iconColor, x.name, DAY_MARK)
+                            Spacer(GlanceModifier.width(3.dp))
+                            Text(x.values[i], style = W.style(Tokens.Widget.smallSize, color), maxLines = 1)
+                        }
+                    }
+                    if (!c.showBar) Spacer(GlanceModifier.defaultWeight())
+                    Text(
+                        m.units.temp(d.tempMin),
+                        style = W.style(Tokens.Widget.valueSize, W.secondary).copy(textAlign = TextAlign.End),
+                        modifier = GlanceModifier.width(c.degrees.dp),
+                        maxLines = 1,
+                    )
+                    if (!c.showBar) Spacer(GlanceModifier.width(DAY_GAP.dp))
+                    if (c.showBar && c.strips[i].empty) Spacer(GlanceModifier.defaultWeight())
+                    else if (c.showBar) Image(
+                        stripImage(c.strips[i], c.barWidth, m.palette),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = GlanceModifier.defaultWeight().height(STRIP_HEIGHT.dp).padding(horizontal = BAR_PADDING.dp),
+                    )
+                    Text(
+                        m.units.temp(d.tempMax),
+                        style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium),
+                        modifier = GlanceModifier.width(c.degrees.dp),
+                        maxLines = 1,
+                    )
+                }
             }
         }
-    }
-    // Glance caps a Column at 10 children, so the day rows get their own.
-    Column(GlanceModifier.fillMaxWidth()) {
-        c.days.forEachIndexed { i, d ->
-            Row(GlanceModifier.fillMaxWidth().height(rowH.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(c.labels[i], style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium), modifier = GlanceModifier.width(c.labelWidth.dp), maxLines = 1)
-                Box(GlanceModifier.size((DAY_ICON + 6).dp, DAY_ICON.dp), contentAlignment = Alignment.CenterStart) {
-                    Image(icon(d.condition, true, 108, m.iconSet), contentDescription = d.condition.label, modifier = GlanceModifier.size(DAY_ICON.dp))
+        if (c.showParts) Row(GlanceModifier.fillMaxWidth().padding(top = PARTS_DROP.dp)) {
+            Spacer(GlanceModifier.width(c.barStart.dp))
+            Row(GlanceModifier.width(c.barWidth.dp)) {
+                DAY_PARTS.forEach { (icon, name) ->
+                    Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) { MeasureIcon(icon, W.secondary, name, DAY_MARK) }
                 }
-                // Glance caps a Row at 10 children.
-                c.columns.forEach { x ->
-                    // Low chances are greyed on a plain background.
-                    val color = if (x.icon != R.drawable.ic_rain) W.secondary else if (d.precipProbability >= 20) W.precipText else W.secondary
-                    val iconColor = when {
-                        x.icon == R.drawable.ic_wind -> W.secondary
-                        x.icon == R.drawable.ic_rain && d.precipProbability < 20 && Ink.plain -> W.secondary
-                        else -> W.precip
-                    }
-                    Row(GlanceModifier.width(x.width.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeasureIcon(x.icon, iconColor, x.name, DAY_MARK)
-                        Spacer(GlanceModifier.width(3.dp))
-                        Text(x.values[i], style = W.style(Tokens.Widget.smallSize, color), maxLines = 1)
-                    }
-                }
-                if (!c.showBar) Spacer(GlanceModifier.defaultWeight())
-                Text(
-                    m.units.temp(d.tempMin),
-                    style = W.style(Tokens.Widget.valueSize, W.secondary).copy(textAlign = TextAlign.End),
-                    modifier = GlanceModifier.width(c.degrees.dp),
-                    maxLines = 1,
-                )
-                if (!c.showBar) Spacer(GlanceModifier.width(DAY_GAP.dp))
-                if (c.showBar && c.strips[i].empty) Spacer(GlanceModifier.defaultWeight())
-                else if (c.showBar) Image(
-                    stripImage(c.strips[i], c.barWidth, m.palette),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.defaultWeight().height(STRIP_HEIGHT.dp).padding(horizontal = BAR_PADDING.dp),
-                )
-                Text(
-                    m.units.temp(d.tempMax),
-                    style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium),
-                    modifier = GlanceModifier.width(c.degrees.dp),
-                    maxLines = 1,
-                )
             }
         }
     }
@@ -1065,19 +1086,51 @@ private fun DayRows(m: WidgetModel, c: DayColumns) {
  * every layout: a larger widget keeps everything a smaller one has.
  */
 @Composable
-private fun Content(m: WidgetModel, daily: Boolean) {
+private fun Content(m: WidgetModel, daily: Boolean, swapped: Boolean) {
     val fs = LocalFs.current
     val size: DpSize = LocalSize.current
     val height = size.height.value.toInt() - 2 * Tokens.Widget.paddingVertical
     val width = size.width.value.toInt() - 2 * Tokens.Widget.paddingHorizontal
     val roomy = leftWidth(fs) + LEFT_EXTRA
     val left = if (width >= roomy + GAP + GUTTER + LISTED_DAYS * dayColumn(m, fs)) roomy else leftWidth(fs)
-    if (daily) DailyContent(m, width, height, left, TodayLines(m, minOf(width, left), fs)) else HourlyContent(m, width, height, left)
+    if (daily) DailyContent(m, width, height, left, TodayLines(m, minOf(width, left), fs), swapped) else HourlyContent(m, width, height, left, swapped)
+}
+
+/** The chart beside the current conditions, set apart with the width its columns do not need. A touch on it swaps hours and days. */
+@Composable
+private fun RowScope.Beside(air: Int, canSwap: Boolean, daily: Boolean, chart: @Composable () -> Unit) {
+    Spacer(GlanceModifier.width((GAP + air).dp))
+    val area = GlanceModifier.defaultWeight().fillMaxHeight()
+    Box(if (canSwap) area.clickable(actionRunCallback<SwapChartAction>(actionParametersOf(DAILY_PARAM to daily))) else area) { chart() }
+}
+
+@Composable
+private fun RowScope.HoursBeside(m: WidgetModel, beside: Int, height: Int, column: Int, short: Boolean, wind: Boolean, canSwap: Boolean, daily: Boolean) {
+    val fs = LocalFs.current
+    val hourRow = hourRowFor(fs)
+    val valueRow = valueRowFor(fs)
+    val count = (beside / maxOf(HOUR_COLUMN, column)).coerceIn(2, 6)
+    val tight = fs.rows > 1f && height < hourRow + MIN_CHART + LANE.sc(fs) + valueRow
+    val lane = if (tight) TIGHT_LANE else LANE.sc(fs)
+    val spare = height - hourRow - if (tight) TIGHT_CHART else MIN_CHART
+    val block = spare >= lane + valueRow
+    val showWind = wind && spare >= lane + 2 * valueRow
+    val showPop = !block && height - hourRow - valueRow >= 64
+    val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
+    Beside(air, canSwap, daily) { HourChart(m, GlanceModifier.fillMaxSize(), count, height, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null, short) }
+}
+
+@Composable
+private fun RowScope.DaysBeside(m: WidgetModel, beside: Int, height: Int, column: Int, canSwap: Boolean, daily: Boolean) {
+    val columns = (beside / column).coerceAtMost(6)
+    val count = if (columns >= LISTED_DAYS) columns else 2
+    val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
+    Beside(air, canSwap, daily) { DayChart(m, GlanceModifier.fillMaxSize(), count, height, GUTTER + beside - air) }
 }
 
 /** Current conditions with the next hours to the right, when there is width, and the coming days below, when there is height. */
 @Composable
-private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int) {
+private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int, swapped: Boolean) {
     val fs = LocalFs.current
     val large = fs.rows > LARGE
     val short = large && width - wide - GAP - GUTTER < 2 * hourColumn(m, fs)
@@ -1094,22 +1147,12 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int) {
     Column(GlanceModifier.fillMaxSize()) {
         if (beside < 2 * column || !withAmount && width < HOURS_FROM) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit, besideChart = false)
         else {
-            val hourRow = hourRowFor(fs)
-            val valueRow = valueRowFor(fs)
-            val count = (beside / maxOf(HOUR_COLUMN, column)).coerceIn(2, 6)
-            val tight = fs.rows > 1f && top < hourRow + MIN_CHART + LANE.sc(fs) + valueRow
-            val lane = if (tight) TIGHT_LANE else LANE.sc(fs)
-            val spare = top - hourRow - if (tight) TIGHT_CHART else MIN_CHART
-            val block = spare >= lane + valueRow
-            // Days come before the wind by hour, so it waits until they are all there.
-            val showWind = fit.days == 7 && spare >= lane + 2 * valueRow
-            val showPop = !block && top - hourRow - valueRow >= 64
-            // Set apart from the metrics with the width the columns do not need.
-            val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
             Row(GlanceModifier.fillMaxWidth().height(top.dp)) {
                 CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), top, lines, fit, besideChart = true)
-                Spacer(GlanceModifier.width((GAP + air).dp))
-                HourChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, top, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null, short)
+                val canSwap = !withDays && beside >= 2 * dayColumn(m, fs)
+                // Days come before the wind by hour, so it waits until they are all there.
+                if (canSwap && swapped) DaysBeside(m, beside, top, dayColumn(m, fs), canSwap = true, daily = false)
+                else HoursBeside(m, beside, top, column, short, wind = fit.days == 7, canSwap, daily = false)
             }
         }
         if (withDays) {
@@ -1126,7 +1169,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int) {
  * days, or in the tallest widget a chart below them.
  */
 @Composable
-private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lines: TodayLines) {
+private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lines: TodayLines, swapped: Boolean) {
     val fs = LocalFs.current
     val column = dayColumn(m, fs)
     val grid = TodayGrid(m, fs)
@@ -1150,12 +1193,13 @@ private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lin
     val days = DayColumns(m, m.days.drop(1).take(listed.days), width, fs, chanceOnly = true)
     val withDays = days.days.size >= 2 && days.fits
     if (columns >= LISTED_DAYS || columns >= 2 && !withDays) {
-        val count = if (columns >= LISTED_DAYS) columns else 2
-        val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
+        val short = fs.rows > LARGE && beside < 2 * hourColumn(m, fs)
+        val hour = hourColumn(m, fs, short)
+        val canSwap = beside >= 2 * hour
         Row(GlanceModifier.fillMaxSize()) {
             CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), height, lines, if (columns >= LISTED_DAYS) fit(besideSteps, height, lines) else listed, besideChart = true)
-            Spacer(GlanceModifier.width((GAP + air).dp))
-            DayChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, height, GUTTER + beside - air)
+            if (canSwap && swapped) HoursBeside(m, beside, height, hour, short, wind = false, canSwap = true, daily = true)
+            else DaysBeside(m, beside, height, column, canSwap, daily = true)
         }
         return
     }
