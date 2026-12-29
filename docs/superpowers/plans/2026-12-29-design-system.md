@@ -20,6 +20,7 @@
 - Comments only where the reason is not obvious.
 - Run only the named tests inside a task; the full suite runs in Task 12. View at most 3 screenshots per iteration.
 - Widgets follow "Resizing" in `design.md` at every size.
+- Widget screenshots are in `WidgetScreenshotTest.kt`, app screenshots in `ScreenshotTest.kt`.
 - Work on branch `design-system`, never `main`. Do not push.
 
 ## Review Focus
@@ -235,7 +236,7 @@ Rows, groups, order and controls follow the table in `design.md`, "Layout". Exac
 
 ### Task 9 (agent C): Nimbus Hourly and Daily
 
-**Files:** Modify `ui/theme/WeatherPalette.kt`, `widget/SkyBackground.kt`, `widget/WeatherWidgets.kt`. Test: `WidgetSkyTest.kt`, `ScreenshotTest.kt`.
+**Files:** Modify `ui/theme/WeatherPalette.kt`, `widget/SkyBackground.kt`, `widget/WeatherWidgets.kt`. Test: `WidgetSkyTest.kt`, `WidgetScreenshotTest.kt`.
 
 **Interfaces, produces:** `WeatherPalette.widgetSky(c: Condition, day: Boolean): Pair<Color, Color>`. `skyGradient` stays as it is for the app and for widget nights.
 
@@ -261,7 +262,7 @@ Rows, groups, order and controls follow the table in `design.md`, "Layout". Exac
 
 ### Task 10 (agent C): Nimbus Glance
 
-**Files:** Modify `widget/OutlookWidget.kt`. Test: `OutlookTest.kt`, `ScreenshotTest.kt`.
+**Files:** Modify `widget/OutlookWidget.kt`. Test: `OutlookTest.kt`, `WidgetScreenshotTest.kt`.
 
 **Interfaces, produces:** `internal fun glanceBarHeight(mm: Double, area: Float): Float`.
 
@@ -281,9 +282,9 @@ Rows, groups, order and controls follow the table in `design.md`, "Layout". Exac
 
 ### Task 10b (agent C): The same widget at every size
 
-**Files:** Modify `widget/WeatherWidgets.kt`, `widget/OutlookWidget.kt`. Test: `WidgetResizeTest.kt`, `ScreenshotTest.kt`.
+**Files:** Modify `widget/WeatherWidgets.kt`, `widget/OutlookWidget.kt`. Test: `WidgetResizeTest.kt`, `WidgetScreenshotTest.kt`.
 
-**Interfaces, produces (test only):** `fun widgetViews(widget: GlanceAppWidget, w: Int, h: Int, fontScale: Float = 1f, daily: Boolean = false): Shown`, sharing the rendering code in `ScreenshotTest.widget`. `class Shown(val texts: List<TextView>, val icons: List<String>)`, with positions relative to the widget.
+**Interfaces, produces (test only):** `fun widgetViews(widget: GlanceAppWidget, w: Int, h: Int, fontScale: Float = 1f, daily: Boolean = false): Shown`, sharing the rendering code in `WidgetScreenshotTest.widget`. `class Shown(val texts: List<TextView>, val icons: List<String>)`, with positions relative to the widget.
 
 The sweep covers widths 110, 140, 170, 210, 250, 290, 330, 360, 400, 450 and heights 64, 80, 110, 140, 170, 220, 270, 310, 360, 420, 480, for all three widgets, at font scales 1.0 and 1.3. Give the metric icons a spoken name each, so the test can identify them. Nimbus Hourly and Daily start at height 110.
 
