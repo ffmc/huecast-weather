@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nimbus.data.ThemeMode
 import app.nimbus.domain.UnitFormatter
@@ -44,6 +46,7 @@ import app.nimbus.ui.locations.LocationsViewModel
 import app.nimbus.ui.settings.SettingsScreen
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.NimbusTheme
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.widget.WidgetScheduler
 import app.nimbus.widget.WidgetUpdater
 import kotlinx.coroutines.launch
@@ -112,10 +115,12 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = screen,
                         transitionSpec = {
+                            val move = tween<IntOffset>(Tokens.Motion.screen, easing = LinearOutSlowInEasing)
+                            val fade = tween<Float>(Tokens.Motion.screen, easing = LinearOutSlowInEasing)
                             if (targetState != Screen.Home) {
-                                (slideInHorizontally(tween(280)) { it / 3 } + fadeIn(tween(220))) togetherWith fadeOut(tween(180))
+                                (slideInHorizontally(move) { it / 3 } + fadeIn(fade)) togetherWith fadeOut(fade)
                             } else {
-                                fadeIn(tween(220)) togetherWith (slideOutHorizontally(tween(280)) { it / 3 } + fadeOut(tween(200)))
+                                fadeIn(fade) togetherWith (slideOutHorizontally(move) { it / 3 } + fadeOut(fade))
                             }
                         },
                         label = "screen",

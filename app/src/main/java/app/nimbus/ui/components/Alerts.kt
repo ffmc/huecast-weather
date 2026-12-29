@@ -3,25 +3,18 @@ package app.nimbus.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,25 +26,32 @@ import app.nimbus.domain.Severity
 import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.WeatherAlert
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
 
-/** A small chip that opens the warnings or brings back a closed card when tapped. */
+private const val TINT = 0.15f
+
+/** A small chip that opens the warnings or brings back a closed card when tapped. It is drawn smaller than its tap area. */
 @Composable
 fun PillChip(icon: Painter, label: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier
-            .clip(shape)
-            .background(color.copy(alpha = if (c.isDark) 0.16f else 0.14f))
-            .border(1.dp, color.copy(alpha = 0.45f), shape)
-            .clickable(onClickLabel = "Show", onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier.clip(CircleShape).clickable(onClickLabel = "Show", onClick = onClick).heightIn(min = Tokens.Size.hit),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = c.text)
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(color.copy(alpha = TINT))
+                .border(1.dp, color.copy(alpha = 0.45f), CircleShape)
+                .padding(horizontal = Tokens.Space.md, vertical = Tokens.Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(Tokens.Size.iconSm))
+            Text(label, style = NimbusType.label, color = c.text)
+        }
     }
 }
 
@@ -73,55 +73,39 @@ private fun severityLabel(s: Severity) = when (s) {
     Severity.Unknown -> "Advisory"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsSheet(alerts: List<WeatherAlert>, time: TimeFormat, now: Long, onDismiss: () -> Unit) {
     val c = Nimbus.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-        ) {
-            alerts.forEachIndexed { i, alert ->
-                if (i > 0) Spacer(Modifier.height(28.dp))
-                val color = WeatherPalette.severity(alert.severity)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.18f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(severityLabel(alert.severity).uppercase(), style = MaterialTheme.typography.labelSmall, color = color)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(alertWindow(alert, time, now), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    DetailSheetFrame(onDismiss) {
+        alerts.forEachIndexed { i, alert ->
+            if (i > 0) Spacer(Modifier.height(Tokens.Space.xxl))
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(Tokens.Radius.sm)).background(WeatherPalette.severity(alert.severity).copy(alpha = TINT))
+                        .padding(horizontal = Tokens.Space.sm, vertical = Tokens.Space.xxs),
+                ) {
+                    Text(severityLabel(alert.severity).uppercase(), style = NimbusType.section, color = c.text)
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(alert.event, style = MaterialTheme.typography.headlineMedium, color = c.text)
-                alert.headline?.takeIf { it != alert.event }?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.titleSmall, color = c.textSecondary)
-                }
-                alert.description?.let {
-                    Spacer(Modifier.height(14.dp))
-                    Text(it.trim(), style = MaterialTheme.typography.bodyMedium, color = c.text)
-                }
-                alert.instruction?.let {
-                    Spacer(Modifier.height(14.dp))
-                    SectionLabel("What to do")
-                    Spacer(Modifier.height(4.dp))
-                    Text(it.trim(), style = MaterialTheme.typography.bodyMedium, color = c.text)
-                }
-                Spacer(Modifier.height(14.dp))
-                Text("Source: ${alert.source}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                Text(alertWindow(alert, time, now), style = NimbusType.small, color = c.textSecondary)
             }
+            Spacer(Modifier.height(Tokens.Space.md))
+            Text(alert.event, style = NimbusType.titleLg, color = c.text)
+            alert.headline?.takeIf { it != alert.event }?.let {
+                Spacer(Modifier.height(Tokens.Space.xs))
+                Text(it, style = NimbusType.label, color = c.textSecondary)
+            }
+            alert.description?.let {
+                Spacer(Modifier.height(Tokens.Space.lg))
+                Text(it.trim(), style = NimbusType.body, color = c.text)
+            }
+            alert.instruction?.let {
+                Spacer(Modifier.height(Tokens.Space.lg))
+                SectionLabel("What to do")
+                Spacer(Modifier.height(Tokens.Space.xs))
+                Text(it.trim(), style = NimbusType.body, color = c.text)
+            }
+            Spacer(Modifier.height(Tokens.Space.lg))
+            Text("Source: ${alert.source}", style = NimbusType.small, color = c.textSecondary)
         }
     }
 }

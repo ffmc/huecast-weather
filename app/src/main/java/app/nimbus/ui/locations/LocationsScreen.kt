@@ -1,11 +1,8 @@
 package app.nimbus.ui.locations
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,15 +10,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,34 +39,24 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nimbus.domain.Place
 import app.nimbus.domain.WeatherBundle
+import app.nimbus.ui.components.CardShape
 import app.nimbus.ui.components.LocalFormats
+import app.nimbus.ui.components.ReorderList
 import app.nimbus.ui.components.SectionLabel
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.Nimbus
-import kotlin.math.roundToInt
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
 
 private val ROW_HEIGHT = 72.dp
 
@@ -94,12 +80,12 @@ fun LocationsScreen(
             .statusBarsPadding()
             .imePadding(),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(Tokens.Space.xs), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.text) }
-            Text("Locations", style = MaterialTheme.typography.titleLarge, color = c.text)
+            Text("Locations", style = NimbusType.title, color = c.text)
         }
-        SearchField(search.query, vm::onQuery, search.searching, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(12.dp))
+        SearchField(search.query, vm::onQuery, search.searching, Modifier.padding(horizontal = Tokens.Space.lg))
+        Spacer(Modifier.height(Tokens.Space.md))
 
         if (search.query.trim().length >= 2) {
             SearchResults(search, saved, onPick = { place ->
@@ -111,16 +97,16 @@ fun LocationsScreen(
             })
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding(),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Tokens.Space.lg).navigationBarsPadding(),
             ) {
                 PlaceRow(
                     title = "My location",
                     subtitle = last?.name ?: "Uses your device location",
                     bundle = last?.let { previews[it.id] },
-                    leading = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.rain, modifier = Modifier.size(18.dp)) },
+                    leading = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm)) },
                     onClick = { onOpenPage(0) },
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Tokens.Space.xxl))
                 if (saved.isEmpty()) {
                     Text(
                         "Search for a city above to save it here. Swipe between saved cities on the main screen.",
@@ -129,11 +115,11 @@ fun LocationsScreen(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 } else {
-                    Row(Modifier.padding(horizontal = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         SectionLabel("Saved", Modifier.weight(1f))
-                        Text("Hold ☰ to reorder · swipe to remove", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+                        Text("Drag to reorder · swipe to remove", style = NimbusType.small, color = c.textSecondary)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Tokens.Space.sm))
                     ReorderableSaved(
                         saved = saved,
                         previews = previews,
@@ -150,18 +136,18 @@ fun LocationsScreen(
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, searching: Boolean, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
-    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .clip(shape)
-            .background(c.surfaceRaised)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = Tokens.Size.hit)
+            .clip(CardShape)
+            .background(c.surface)
+            .border(1.dp, c.border, CardShape)
+            .padding(start = Tokens.Space.lg, end = Tokens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(Icons.Filled.Search, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+        Spacer(Modifier.width(Tokens.Space.md))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text("Search for a city", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
             BasicTextField(
@@ -169,16 +155,18 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, searching: Boo
                 onValueChange = onQuery,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text),
-                cursorBrush = SolidColor(c.rain),
+                cursorBrush = SolidColor(c.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         if (searching) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.textSecondary)
+            Box(Modifier.size(Tokens.Size.hit), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(Tokens.Size.iconMd), strokeWidth = 2.dp, color = c.textSecondary)
+            }
         } else if (query.isNotEmpty()) {
-            IconButton(onClick = { onQuery("") }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = c.textSecondary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = { onQuery("") }) {
+                Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
             }
         }
     }
@@ -226,77 +214,25 @@ private fun flag(cc: String?): String {
     return String(Character.toChars(base + cc[0].uppercaseChar().code)) + String(Character.toChars(base + cc[1].uppercaseChar().code))
 }
 
-/**
- * Saved cities with long-press drag to reorder (on the handle) and swipe to delete.
- * The list is short, so a plain Column with offsets is simpler than a lazy list.
- */
+/** Saved cities, dragged by the handle to reorder and swiped to remove. */
 @Composable
-private fun ReorderableSaved(
+internal fun ReorderableSaved(
     saved: List<Place>,
     previews: Map<String, WeatherBundle>,
     onOpen: (Int) -> Unit,
     onRemove: (Place) -> Unit,
     onReorder: (List<Place>) -> Unit,
 ) {
-    val items = remember(saved) { saved.toMutableStateList() }
-    var dragging by remember { mutableIntStateOf(-1) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    val rowPx = with(LocalDensity.current) { (ROW_HEIGHT + 8.dp).toPx() }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEachIndexed { index, place -> key(place.id) {
-            val isDragging = index == dragging
-            val elevation by animateDpAsState(if (isDragging) 12.dp else 0.dp, label = "lift")
-            Box(
-                Modifier
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .offset { IntOffset(0, if (isDragging) dragOffset.roundToInt() else 0) }
-                    .graphicsLayer { scaleX = if (isDragging) 1.02f else 1f; scaleY = scaleX }
-                    .shadow(elevation, RoundedCornerShape(20.dp)),
-            ) {
-                DismissibleRow(place, onRemove) {
-                    PlaceRow(
-                        title = place.name,
-                        subtitle = listOfNotNull(place.region, place.country).distinct().joinToString(", "),
-                        bundle = previews[place.id],
-                        onClick = { onOpen(index) },
-                        trailing = {
-                            Icon(
-                                Icons.Filled.Menu,
-                                contentDescription = "Reorder ${place.name}",
-                                tint = Nimbus.colors.textSecondary,
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .size(22.dp)
-                                    .pointerInput(place.id) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { dragging = items.indexOf(place); dragOffset = 0f },
-                                            onDragEnd = { dragging = -1; dragOffset = 0f; onReorder(items.toList()) },
-                                            onDragCancel = { dragging = -1; dragOffset = 0f },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragOffset += amount.y
-                                                val from = dragging
-                                                if (from < 0) return@detectDragGesturesAfterLongPress
-                                                val target = when {
-                                                    dragOffset > rowPx / 2 && from < items.lastIndex -> from + 1
-                                                    dragOffset < -rowPx / 2 && from > 0 -> from - 1
-                                                    else -> from
-                                                }
-                                                if (target != from) {
-                                                    items.add(target, items.removeAt(from))
-                                                    dragging = target
-                                                    dragOffset -= (target - from) * rowPx
-                                                }
-                                            },
-                                        )
-                                    },
-                            )
-                        },
-                    )
-                }
-            }
-        } }
+    ReorderList(saved, key = { it.id }, name = { it.name }, onReorder = onReorder, spacing = Tokens.Space.sm) { place, handle ->
+        DismissibleRow(place, onRemove) {
+            PlaceRow(
+                title = place.name,
+                subtitle = listOfNotNull(place.region, place.country).distinct().joinToString(", "),
+                bundle = previews[place.id],
+                onClick = { onOpen(saved.indexOf(place)) },
+                handle = handle,
+            )
+        }
     }
 }
 
@@ -314,11 +250,14 @@ private fun DismissibleRow(place: Place, onRemove: (Place) -> Unit, content: @Co
         state = state,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(Color(0xFFE5484D)).padding(end = 24.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Color.White)
+            // Only while swiping, or the red shows around the row's rounded corners.
+            if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                Box(
+                    Modifier.fillMaxSize().clip(CardShape).background(Nimbus.colors.danger).padding(end = Tokens.Space.xxl),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Nimbus.colors.onDanger)
+                }
             }
         },
     ) { content() }
@@ -331,22 +270,27 @@ private fun PlaceRow(
     bundle: WeatherBundle?,
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    handle: Modifier? = null,
 ) {
     val c = Nimbus.colors
     val u = LocalFormats.current.units
-    val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(ROW_HEIGHT)
-            .clip(shape)
+            .heightIn(min = ROW_HEIGHT)
+            .clip(CardShape)
             .background(c.surface)
-            .border(1.dp, c.border, shape)
+            .border(1.dp, c.border, CardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(start = if (handle == null) Tokens.Space.lg else Tokens.Space.xs, end = Tokens.Space.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (handle != null) {
+            Box(handle.size(Tokens.Size.hit), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Menu, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+            }
+            Spacer(Modifier.width(Tokens.Space.xs))
+        }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
@@ -370,6 +314,5 @@ private fun PlaceRow(
             Spacer(Modifier.width(8.dp))
             Text(u.temp(bundle.current.temperature), style = MaterialTheme.typography.headlineMedium, color = c.text)
         }
-        trailing?.invoke()
     }
 }

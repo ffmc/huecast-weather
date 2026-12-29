@@ -1,0 +1,49 @@
+package app.nimbus
+
+import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.nimbus.domain.Place
+import app.nimbus.domain.TimeFormat
+import app.nimbus.ui.components.AlertsSheet
+import app.nimbus.ui.locations.ReorderableSaved
+import app.nimbus.ui.preview.SampleData
+import app.nimbus.ui.theme.DarkNimbus
+import app.nimbus.ui.theme.NimbusTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xxhdpi")
+class CitiesTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun savedCityMovesDownWithoutDragging() {
+        val cities = listOf("Porto", "Braga", "Faro").map { Place(it, it, latitude = 41.15, longitude = -8.61) }
+        var order = emptyList<String>()
+        compose.setContent {
+            NimbusTheme(true) { ReorderableSaved(cities, emptyMap(), onOpen = {}, onRemove = {}, onReorder = { new -> order = new.map { it.name } }) }
+        }
+        val actions = compose.onNodeWithContentDescription("Reorder Porto").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { actions.first { it.label == "Move down" }.action() }
+        assertEquals(listOf("Braga", "Porto", "Faro"), order)
+    }
+
+    @Test fun severityIsWrittenInTheTextColour() {
+        val bundle = SampleData.rainy()
+        compose.setContent {
+            NimbusTheme(true) { AlertsSheet(bundle.alerts, TimeFormat(bundle.utcOffsetSeconds, true), SampleData.NOW, {}) }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("MODERATE").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(DarkNimbus.text, layouts.single().layoutInput.style.color)
+    }
+}
