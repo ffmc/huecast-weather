@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xhdpi")
 abstract class WidgetResizeTest(private val sweep: Sweep) {
-    class Sweep(private val name: String, private val daily: Boolean = false, private val bundle: WeatherBundle = SampleData.rainy(), val word: String? = null, val shorter: String? = word) {
+    class Sweep(private val name: String, private val daily: Boolean = false, private val bundle: WeatherBundle = SampleData.rainy(), val word: String? = null, val shorter: String? = word, val swapped: Boolean = false) {
         /** Nimbus Glance is swept once per kind of headline, each with its one-word form, and a [shorter] one for where even that is too wide. */
         val glance = word != null
         private val widget: GlanceAppWidget = if (glance) OutlookWidget() else NimbusWidget()
@@ -38,7 +38,7 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         val shown: Map<Triple<Int, Int, Float>, Shown> get() = latest?.takeIf { it.first === this }?.second ?: run {
             latest = null
             val sizes = widths.flatMap { w -> heights.map { w to it } }
-            scales.flatMap { fs -> sizes.map { (w, h) -> Triple(w, h, fs) }.zip(widgetViews(widget, sizes, fs, daily, bundle)) }.toMap().also { latest = this to it }
+            scales.flatMap { fs -> sizes.map { (w, h) -> Triple(w, h, fs) }.zip(widgetViews(widget, sizes, fs, daily, bundle, swapped)) }.toMap().also { latest = this to it }
         }
         fun label(size: Triple<Int, Int, Float>) = "$name ${size.first}x${size.second} font ${size.third}"
     }
@@ -93,7 +93,8 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         )
     }
 
-    @Test fun growingNeverRemovesAnything() = assertEquals("", sweep.shown.flatMap { (size, s) ->
+    // A swapped widget returns to its own chart when it leaves the medium size.
+    @Test fun growingNeverRemovesAnything() = assertEquals("", if (sweep.swapped) "" else sweep.shown.flatMap { (size, s) ->
         grown(size).mapNotNull { next -> (s.contents() - sweep.shown.getValue(next).contents()).takeIf { it.isNotEmpty() }?.let { "${sweep.label(size)} to ${sweep.label(next)} loses $it" } }
     }.joinToString("\n"))
 
@@ -241,6 +242,8 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
 private val hourly = WidgetResizeTest.Sweep("Hourly")
 private val daily = WidgetResizeTest.Sweep("Daily", daily = true)
 private val dailyWet = WidgetResizeTest.Sweep("Daily wet", daily = true, bundle = SampleData.rainy().let { b -> b.copy(daily = b.daily.map { it.copy(precipSum = 12.0, precipProbability = 90) }) })
+private val hourlySwapped = WidgetResizeTest.Sweep("Hourly swapped", swapped = true)
+private val dailySwapped = WidgetResizeTest.Sweep("Daily swapped", daily = true, swapped = true)
 private val rain = WidgetResizeTest.Sweep("Glance rain", bundle = wetAndWindy(), word = "Rain")
 private val warning = WidgetResizeTest.Sweep("Glance warning", bundle = ahead(gust = 80.0, warning = true), word = "Warning", shorter = "Alert")
 private val gusts = WidgetResizeTest.Sweep("Glance gusts", bundle = ahead(gust = 55.0), word = "Gusts")
@@ -265,6 +268,8 @@ class HourlyWidgetResizeTest : WidgetResizeTest(hourly) {
     }
 }
 class DailyWidgetResizeTest : WidgetResizeTest(daily)
+class HourlySwappedWidgetResizeTest : WidgetResizeTest(hourlySwapped)
+class DailySwappedWidgetResizeTest : WidgetResizeTest(dailySwapped)
 class DailyWetWidgetResizeTest : WidgetResizeTest(dailyWet)
 class GlanceRainWidgetResizeTest : WidgetResizeTest(rain)
 class GlanceWarningWidgetResizeTest : WidgetResizeTest(warning) {

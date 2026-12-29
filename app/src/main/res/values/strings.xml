@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">Nimbus</string>
     <string name="widget_name">Nimbus Hourly</string>
-    <string name="widget_desc">Current weather and the next hours, with the coming days when large</string>
+    <string name="widget_desc">Current weather and the next hours, with the coming days when large. Resizable; on the medium size, touch the chart to see the days.</string>
     <string name="daily_widget_name">Nimbus Daily</string>
-    <string name="daily_widget_desc">Current weather and the coming days: highs, lows and rain</string>
+    <string name="daily_widget_desc">Current weather and the coming days: highs, lows and rain. Resizable; on the medium size, touch the chart to see the hours.</string>
     <string name="outlook_widget_name">Nimbus Glance</string>
     <string name="outlook_widget_desc">What is coming in the next 12 hours: rain, gusts, heat and temperature drops</string>
 </resources>

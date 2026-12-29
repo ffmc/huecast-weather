@@ -48,6 +48,15 @@
         </receiver>
 
         <activity
+            android:name=".widget.ForecastConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Nimbus">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".widget.OutlookConfigActivity"
             android:exported="true"
             android:theme="@style/Theme.Nimbus">
