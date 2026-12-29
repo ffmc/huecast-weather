@@ -19,6 +19,7 @@ import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.Tokens
 
 /** Display preferences available throughout the UI. */
 data class Formats(val units: UnitFormatter, val is24h: Boolean) {
@@ -27,12 +28,12 @@ data class Formats(val units: UnitFormatter, val is24h: Boolean) {
 
 val LocalFormats = compositionLocalOf { Formats(UnitFormatter(UnitSystem.Metric), true) }
 
-val CardShape = RoundedCornerShape(24.dp)
+val CardShape = RoundedCornerShape(Tokens.Radius.card)
 
 @Composable
 fun NimbusCard(
     modifier: Modifier = Modifier,
-    padding: Dp = 18.dp,
+    padding: Dp = Tokens.Space.lg,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Nimbus.colors

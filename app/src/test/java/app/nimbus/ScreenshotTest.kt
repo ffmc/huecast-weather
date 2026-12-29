@@ -273,6 +273,21 @@ class ScreenshotTest {
         shoot("outlook_config_light")
     }
 
+    @Test fun citiesDark() {
+        val cities = listOf("Porto" to "Porto", "Braga" to "Braga", "Faro" to "Faro")
+            .map { (name, region) -> app.nimbus.domain.Place(name, name, region, country = "Portugal", latitude = 41.15, longitude = -8.61) }
+        compose.setContent {
+            NimbusTheme(true) {
+                CompositionLocalProvider(LocalFormats provides formats) {
+                    Box(Modifier.background(Nimbus.colors.background).padding(16.dp)) {
+                        app.nimbus.ui.locations.ReorderableSaved(cities, mapOf("Porto" to SampleData.rainy()), {}, {}, {})
+                    }
+                }
+            }
+        }
+        shoot("cities_dark")
+    }
+
     private fun controls(dark: Boolean) {
         compose.setContent {
             NimbusTheme(dark) {
