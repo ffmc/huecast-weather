@@ -279,9 +279,8 @@ private fun Header(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifi
         }
         if (today != null) {
             Spacer(Modifier.height(Tokens.Space.xl))
-            // Unremarkable values stay grey; higher ones climb the ramp.
-            val rain = listOf(c.textSecondary) + Tokens.Ramp.rain.subList(1, 4)
-            val wind = listOf(c.textSecondary) + Tokens.Ramp.wind.subList(1, 4)
+            val rain = WeatherPalette.rainSteps(c.textSecondary)
+            val wind = WeatherPalette.windSteps(c.textSecondary)
             val palette = LocalTempPalette.current
             val (precipValue, precipUnit) = u.precip(today.precipSum).split(' ').let { it[0] to it.getOrElse(1) { "" } }
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
