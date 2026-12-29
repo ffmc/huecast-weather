@@ -15,6 +15,8 @@ class TimeFormat(utcOffsetSeconds: Int, private val is24h: Boolean, private val 
 
     private fun at(epoch: Long) = Instant.ofEpochSecond(epoch).atOffset(zone)
 
+    fun startOfDay(epoch: Long): Long = at(epoch).toLocalDate().atStartOfDay().toEpochSecond(zone)
+
     /** "14:05" or "2:05 PM". */
     fun clock(epoch: Long): String = clock.format(at(epoch))
 
