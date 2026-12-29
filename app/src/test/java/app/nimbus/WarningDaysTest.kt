@@ -100,6 +100,17 @@ class WarningDaysTest {
         ).single().hazards.map { it.hazard },
     )
 
+    @Test fun unratedIsLastAndTiesKeepTheirOrder() = assertEquals(
+        listOf(Hazard.Rain, Hazard.Wind, Hazard.Snow, Hazard.Heat),
+        warningDays(
+            listOf(
+                alert(Severity.Unknown, thu, thu(9), "Heat"), alert(Severity.Minor, thu, thu(9), "Snow"),
+                alert(Moderate, thu, thu(9), "Rain"), alert(Moderate, thu, thu(9), "Wind"),
+            ),
+            now, time,
+        ).single().hazards.map { it.hazard },
+    )
+
     @Test fun daysFollowTheCity() = assertEquals(
         listOf(at("2026-12-30T09:00Z"), at("2026-12-31T09:00Z")),
         warningDays(listOf(alert(Moderate, at("2026-12-30T21:11-09:00"), at("2026-12-31T01:00-09:00"))), now, TimeFormat(-9 * 3600, true)).map { it.start },

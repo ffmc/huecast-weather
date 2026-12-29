@@ -15,6 +15,7 @@ import app.nimbus.ui.locations.ReorderableSaved
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.theme.DarkNimbus
 import app.nimbus.ui.theme.NimbusTheme
+import app.nimbus.domain.warningDays
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,10 +41,12 @@ class CitiesTest {
     @Test fun severityIsWrittenInTheTextColour() {
         val bundle = SampleData.rainy()
         compose.setContent {
-            NimbusTheme(true) { AlertsSheet(bundle.alerts, TimeFormat(bundle.utcOffsetSeconds, true), SampleData.NOW, {}) }
+            val time = TimeFormat(bundle.utcOffsetSeconds, true)
+            val days = warningDays(bundle.alerts, SampleData.NOW, time)
+            NimbusTheme(true) { AlertsSheet(days, days.first().start, time, SampleData.NOW, {}) }
         }
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("MODERATE").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText("Moderate", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(DarkNimbus.text, layouts.single().layoutInput.style.color)
     }
 }

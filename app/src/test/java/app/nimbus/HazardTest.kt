@@ -1,12 +1,8 @@
 package app.nimbus
 
 import app.nimbus.domain.Hazard
-import app.nimbus.domain.Severity
-import app.nimbus.domain.WarningPill
-import app.nimbus.domain.WeatherAlert
 import app.nimbus.domain.hazardOf
 import app.nimbus.domain.hazardOfType
-import app.nimbus.domain.warningPills
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,79 +47,9 @@ class HazardTest {
 
     @Test fun otherIsLabelledWarning() = assertEquals("Warning", Hazard.Other.label)
 
-    private fun alert(event: String, severity: Severity = Severity.Moderate, onset: Long? = null, expires: Long? = null) =
-        WeatherAlert(id = event, event = event, severity = severity, onset = onset, expires = expires, source = "test")
-
-    private fun hazards(vararg alerts: WeatherAlert) = warningPills(alerts.toList(), NOW).map { it.hazard }
-
-    @Test fun noAlerts() = assertEquals(emptyList<WarningPill>(), warningPills(emptyList(), NOW))
-
-    @Test fun onePillPerHazardWithTheMostSeriousSeverity() = assertEquals(
-        listOf(WarningPill(Hazard.Coast, Severity.Extreme), WarningPill(Hazard.Wind, Severity.Moderate)),
-        warningPills(
-            listOf(
-                alert("Yellow Coastal Event Warning", Severity.Moderate),
-                alert("Yellow Wind Warning"),
-                alert("Aviso Vermelho Agitação Marítima", Severity.Extreme),
-                alert("High Surf Advisory", Severity.Unknown),
-            ),
-            NOW,
-        ),
-    )
-
-    @Test fun mostSeriousFirstAndUnknownLast() = assertEquals(
-        listOf(Hazard.Fog, Hazard.Wind, Hazard.Rain, Hazard.Snow, Hazard.Heat),
-        hazards(
-            alert("Heat", Severity.Unknown), alert("Snow", Severity.Minor), alert("Rain", Severity.Moderate),
-            alert("Wind", Severity.Severe), alert("Fog", Severity.Extreme, onset = NOW + 9000),
-        ),
-    )
-
-    @Test fun inEffectBeforeNotStarted() = assertEquals(
-        listOf(Hazard.Fog, Hazard.Wind, Hazard.Rain),
-        hazards(alert("Rain", onset = NOW + 1), alert("Wind", onset = NOW), alert("Fog")),
-    )
-
-    @Test fun earliestOnsetFirst() {
-        assertEquals(listOf(Hazard.Wind, Hazard.Rain), hazards(alert("Rain", onset = NOW + 200), alert("Wind", onset = NOW + 100)))
-        assertEquals(listOf(Hazard.Wind, Hazard.Rain), hazards(alert("Rain", onset = NOW - 100), alert("Wind", onset = NOW - 200)))
-        assertEquals(listOf(Hazard.Wind, Hazard.Rain), hazards(alert("Rain", onset = NOW - 100), alert("Wind")))
-    }
-
-    @Test fun tiesKeepInputOrder() {
-        assertEquals(listOf(Hazard.Rain, Hazard.Wind), hazards(alert("Rain", onset = NOW), alert("Wind", onset = NOW)))
-        assertEquals(listOf(Hazard.Wind, Hazard.Rain), hazards(alert("Wind"), alert("Rain")))
-    }
-
-    @Test fun onlyTheMostSeriousAlertsDecideTiming() {
-        assertEquals(
-            listOf(Hazard.Wind, Hazard.Rain),
-            hazards(
-                alert("Yellow Rain", Severity.Moderate), alert("Red Rain", Severity.Extreme, onset = NOW + 100),
-                alert("Red Wind", Severity.Extreme, onset = NOW),
-            ),
-        )
-        assertEquals(
-            listOf(Hazard.Wind, Hazard.Rain),
-            hazards(
-                alert("Yellow Rain", Severity.Moderate, onset = NOW + 10), alert("Red Rain", Severity.Extreme, onset = NOW + 200),
-                alert("Red Wind", Severity.Extreme, onset = NOW + 100),
-            ),
-        )
-    }
-
-    @Test fun expiredAlertsLeave() =
-        assertEquals(emptyList<Hazard>(), hazards(alert("Rain", onset = NOW - 200, expires = NOW - 100)))
-
-    private companion object {
-        const val NOW = 1_000_000L
-    }
-
     @Test fun officialTypeWinsOverTheName() {
         assertEquals(listOf(Hazard.Storm, Hazard.Wind, null), listOf("3; Thunderstorm", "1; Wind", "99; x").map { hazardOfType(it, "Orange Warning") })
         assertEquals(listOf(Hazard.Snow, Hazard.Ice), listOf("Snow warning", "Moderate icing warning").map { hazardOfType("2; snow-ice", it) })
-        val rain = alert("Storm").copy(hazard = Hazard.Rain)
-        assertEquals(listOf(Hazard.Rain), hazards(rain))
     }
 
     @Test fun joinedWordForms() {

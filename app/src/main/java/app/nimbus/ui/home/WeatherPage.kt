@@ -59,9 +59,10 @@ import app.nimbus.domain.HomeCard
 import app.nimbus.domain.Notable
 import app.nimbus.domain.Summary
 import app.nimbus.domain.WeatherBundle
-import app.nimbus.domain.current
-import app.nimbus.domain.warningPills
+import app.nimbus.domain.warningDays
 import app.nimbus.ui.components.AlertsSheet
+import app.nimbus.ui.components.DaySign
+import app.nimbus.ui.components.MoreDaysSign
 import app.nimbus.ui.components.DailyCard
 import app.nimbus.ui.components.DetailSheet
 import app.nimbus.ui.components.DetailTile
@@ -69,7 +70,6 @@ import app.nimbus.ui.components.HourlyCard
 import app.nimbus.ui.components.LocalFormats
 import app.nimbus.ui.components.NextHourCard
 import app.nimbus.ui.components.Sign
-import app.nimbus.ui.components.WarningSign
 import app.nimbus.ui.components.hasSheet
 import app.nimbus.ui.components.hasTile
 import app.nimbus.ui.icons.WeatherIcon
@@ -103,7 +103,8 @@ fun WeatherPage(
     val f = LocalFormats.current
     val time = remember(bundle.utcOffsetSeconds, f.is24h) { f.time(bundle) }
     val listState = rememberLazyGridState()
-    var showAlerts by rememberSaveable(bundle.place.id) { mutableStateOf(false) }
+    var openDay by rememberSaveable(bundle.place.id) { mutableStateOf<Long?>(null) }
+    val warnings = remember(bundle.alerts, now, time) { warningDays(bundle.alerts, now, time) }
     var openTile by rememberSaveable(bundle.place.id) { mutableStateOf<HomeCard?>(null) }
     var suppressClick by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -184,11 +185,11 @@ fun WeatherPage(
             }
             val nextHourKey = "nexthour:${bundle.place.id}:${now / 10800}"
             val closedNextHour = HomeCard.NextHour !in hiddenCards && nextHourKey in dismissedAlerts && Summary.hasNextHourPrecip(bundle, now)
-            val warnings = warningPills(bundle.alerts, now)
             if (warnings.isNotEmpty() || closedNextHour) {
                 item(key = "signs", span = { GridItemSpan(maxLineSpan) }) {
                     FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
-                        warnings.forEach { WarningSign(it) { showAlerts = true } }
+                        warnings.take(MAX_DAY_SIGNS).forEach { DaySign(it, now, time) { openDay = it.start } }
+                        if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.size - MAX_DAY_SIGNS) { openDay = warnings[MAX_DAY_SIGNS].start }
                         if (closedNextHour) {
                             val label = Summary.nextHourShort(bundle, now)
                             Sign(painterResource(R.drawable.ic_rain), label, c.rain, c.surface, label, onClick = { onRestoreAlerts(listOf(nextHourKey)) })
@@ -247,10 +248,12 @@ fun WeatherPage(
     }
 
     openTile?.let { DetailSheet(it, bundle, now, onDismiss = { openTile = null }) }
-    if (showAlerts) AlertsSheet(bundle.alerts.current(now), time, now, onDismiss = { showAlerts = false })
+    openDay?.let { if (warnings.isNotEmpty()) AlertsSheet(warnings, it, time, now, onDismiss = { openDay = null }) }
 }
 
 /** Above this font size half a row is too narrow for a tile's value and unit. */
+private const val MAX_DAY_SIGNS = 3
+
 private const val PAIRED_TILES_MAX_FONT = 1.5f
 
 private fun cardKey(card: HomeCard) = "card-${card.name}"
