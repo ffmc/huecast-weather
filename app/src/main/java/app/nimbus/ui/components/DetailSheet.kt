@@ -4,7 +4,6 @@ import app.nimbus.domain.RainScale
 import app.nimbus.domain.Intensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,8 +64,6 @@ fun hasSheet(card: HomeCard) = card in sheetCards
 fun hasSheet(card: HomeCard, bundle: WeatherBundle, now: Long) =
     hasSheet(card) && (card != HomeCard.AirQuality || bundle.air?.europeanAqi != null) &&
         (card == HomeCard.Sun || card == HomeCard.Moon || bundle.hourly.any { it.time + 3600 > now })
-
-private class Band(val label: String, val from: Double, val color: Color)
 
 private class SheetData(
     val title: String,
@@ -132,7 +129,7 @@ fun DetailSheetContent(card: HomeCard, bundle: WeatherBundle, now: Long, modifie
         }
         data.bands?.let { bands ->
             Spacer(Modifier.height(14.dp))
-            ScaleBar(bands, data.marker ?: 0.0)
+            LevelMeter(bands, data.marker ?: 0.0)
         }
         if (data.days.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
@@ -238,41 +235,6 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
                         drawText(t, topLeft = Offset(x(i) - t.size.width / 2, size.height - t.size.height))
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScaleBar(bands: List<Band>, value: Double, edges: Boolean = false) {
-    val c = Nimbus.colors
-    val idx = bands.indexOfLast { value >= it.from }.coerceAtLeast(0)
-    val start = bands[idx].from
-    val end = bands.getOrNull(idx + 1)?.from ?: (start * 1.5 + 1)
-    val within = ((value - start) / (end - start)).coerceIn(0.0, 1.0).toFloat()
-    val position = (idx + within) / bands.size
-    Column {
-        Canvas(Modifier.fillMaxWidth().height(18.dp)) {
-            val gap = 3.dp.toPx()
-            val w = (size.width - gap * (bands.size - 1)) / bands.size
-            bands.forEachIndexed { i, b ->
-                drawRoundRect(b.color, Offset(i * (w + gap), 7.dp.toPx()), Size(w, 5.dp.toPx()), CornerRadius(3.dp.toPx()))
-            }
-            val mx = (size.width * position).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
-            drawCircle(c.surface, 8.dp.toPx(), Offset(mx, size.height / 2))
-            drawCircle(c.text, 5.dp.toPx(), Offset(mx, size.height / 2))
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            bands.forEachIndexed { i, b ->
-                Text(
-                    if (edges) b.from.roundToInt().toString() else b.label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (i == idx) c.text else c.textSecondary,
-                    textAlign = if (edges) TextAlign.Start else TextAlign.Center,
-                    maxLines = 1,
-                )
             }
         }
     }
@@ -457,7 +419,7 @@ private fun PollutantBars(air: app.nimbus.domain.AirQuality) {
                 Text("${v.roundToInt()} \u00b5g/m\u00b3 \u00b7 ${bands[level].label}", style = MaterialTheme.typography.bodyMedium, color = c.text)
             }
             Spacer(Modifier.height(4.dp))
-            ScaleBar(bands, v, edges = true)
+            LevelMeter(bands, v, edges = true)
         }
     }
 }
@@ -485,7 +447,7 @@ private fun PollenBars(pollen: Map<String, Double>, northern: Boolean) {
                 Text("${v.roundToInt()} grains/m\u00b3 \u00b7 ${POLLEN_LEVELS[level]}", style = MaterialTheme.typography.bodyMedium, color = c.text)
             }
             Spacer(Modifier.height(4.dp))
-            ScaleBar(bands, v, edges = true)
+            LevelMeter(bands, v, edges = true)
         }
     }
 }

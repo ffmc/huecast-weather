@@ -1,5 +1,7 @@
 package app.nimbus.domain
 
+import app.nimbus.ui.theme.Tokens
+
 /** Y positions for temperature lines on one shared scale, centred between [top] and [bottom]. */
 fun lineYs(lines: List<List<Double>>, top: Float, bottom: Float, minRange: Double): List<List<Float>> {
     val all = lines.flatten()
@@ -10,11 +12,29 @@ fun lineYs(lines: List<List<Double>>, top: Float, bottom: Float, minRange: Doubl
     return lines.map { line -> line.map { ((top + bottom) / 2 - (it - mid) * perDegree).toFloat() } }
 }
 
+/** One piece of a curve: its two control points and its end. */
+class Segment(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val x: Float, val y: Float)
+
+/** A smooth curve that is flat at every peak and dip, so it never passes the values it joins. */
+fun smoothSegments(xs: List<Float>, ys: List<Float>): List<Segment> {
+    val steps = (1 until xs.size).map { (ys[it] - ys[it - 1]) / (xs[it] - xs[it - 1]) }
+    val slopes = xs.indices.map { i ->
+        val before = steps.getOrNull(i - 1) ?: return@map steps.getOrElse(i) { 0f }
+        val after = steps.getOrNull(i) ?: return@map before
+        if (before * after <= 0) 0f else 2 * before * after / (before + after)
+    }
+    return (1 until xs.size).map { i ->
+        val third = (xs[i] - xs[i - 1]) / 3
+        Segment(xs[i - 1] + third, ys[i - 1] + slopes[i - 1] * third, xs[i] - third, ys[i] - slopes[i] * third, xs[i], ys[i])
+    }
+}
+
 /** Fixed linear rain scale, so equal bar heights always mean equal amounts. */
 object RainScale {
-    const val HOUR_MAX = 8.0
-    const val DAY_MAX = 20.0
+    const val HOUR_MAX = Tokens.Chart.rainHourMax.toDouble()
+    const val DAY_MAX = Tokens.Chart.rainDayMax.toDouble()
     fun fraction(mm: Double, max: Double): Float = (mm / max).coerceIn(0.0, 1.0).toFloat()
-    /** Bar height in the unit of [area]; the minimum only keeps a trace visible, so light amounts still differ. */
-    fun barHeight(mm: Double, max: Double, area: Float, unit: Float): Float = maxOf(2 * unit, fraction(mm, max) * area)
+    /** Bar height in the unit of [area], leaving [label] free above a full bar. The minimum only keeps a trace visible. */
+    fun barHeight(mm: Double, max: Double, area: Float, unit: Float, label: Float = 0f): Float =
+        maxOf(Tokens.Chart.barMinHeight * unit, fraction(mm, max) * (area - label))
 }

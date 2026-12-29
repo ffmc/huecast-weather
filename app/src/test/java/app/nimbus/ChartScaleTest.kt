@@ -2,7 +2,9 @@ package app.nimbus
 
 import app.nimbus.domain.RainScale
 import app.nimbus.domain.lineYs
+import app.nimbus.domain.smoothSegments
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChartScaleTest {
@@ -30,4 +32,19 @@ class ChartScaleTest {
         assertEquals(0.3f, RainScale.fraction(2.4, RainScale.HOUR_MAX), 0.001f)
         assertEquals(1f, RainScale.fraction(12.0, RainScale.HOUR_MAX), 0f)
     }
+
+    @Test fun curveNeverPassesItsValues() {
+        val ys = listOf(18f, 22f, 18f, 18f, 30f)
+        val segments = smoothSegments(listOf(0f, 1f, 2f, 3f, 4f), ys)
+        assertEquals(4, segments.size)
+        segments.forEachIndexed { i, s ->
+            val range = minOf(ys[i], ys[i + 1])..maxOf(ys[i], ys[i + 1])
+            assertTrue("segment $i", s.y1 in range && s.y2 in range)
+        }
+    }
+
+    @Test fun onePointHasNoCurve() = assertEquals(0, smoothSegments(listOf(0f), listOf(5f)).size)
+
+    @Test fun heavyRainLeavesRoomForItsNumber() =
+        assertEquals(60f, RainScale.barHeight(40.0, RainScale.HOUR_MAX, 76f, 1f, 16f), 0.01f)
 }
