@@ -182,12 +182,7 @@ fun SettingsScreen(
             "Nimbus 1.0", close,
             help = "Forecasts, air quality and city search by Open-Meteo.com (CC BY 4.0). " +
                 "Alerts by MeteoAlarm (EUMETNET) and the US National Weather Service.",
-        ) {
-            Text(
-                "Made in Porto by Francisco Cardoso.\n© 2026 Francisco Cardoso. All rights reserved.",
-                style = NimbusType.body, color = Nimbus.colors.text,
-            )
-        }
+        ) {}
         null -> {}
     }
 }
