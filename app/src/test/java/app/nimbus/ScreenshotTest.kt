@@ -30,7 +30,9 @@ import app.nimbus.ui.components.DetailSheetContent
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusTheme
 import app.nimbus.ui.theme.WeatherPalette
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -225,40 +227,50 @@ class ScreenshotTest {
     @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
     @Test fun sheetMoon() = sheet(HomeCard.Moon)
 
-    @Test fun settingsDark() {
+    private fun settings(dark: Boolean = true) {
         compose.setContent {
-            NimbusTheme(true) {
+            NimbusTheme(dark) {
                 app.nimbus.ui.settings.SettingsScreen(
-                    app.nimbus.data.Settings(), {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+                    app.nimbus.data.Settings(widgetPlaceId = "porto"), {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+                    savedPlaces = listOf(app.nimbus.domain.Place("porto", "Porto", "Porto", country = "Portugal", latitude = 41.15, longitude = -8.61)),
                 )
             }
         }
+    }
+
+    @Test fun settingsDark() {
+        settings()
         shoot("settings_dark")
     }
 
-    @Test fun settingsAppearanceDark() = settingsPage("Appearance", "settings_appearance_dark")
+    @Test fun settingsLight() {
+        settings(dark = false)
+        shoot("settings_light")
+    }
 
-    @Test fun settingsHomeScreenDark() = settingsPage("Home screen", "settings_home_dark")
-    @Test fun settingsForecastDark() = settingsPage("Forecast model", "settings_forecast_dark")
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test fun settingsThemeSheetDark() {
+        settings()
+        compose.onNodeWithText("Theme").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("screenshots/settings_theme_sheet_dark.png")
+    }
 
-    @Test fun settingsWidgetsDark() = settingsPage(
-        "Widgets", "settings_widgets_dark", app.nimbus.data.Settings(widgetPlaceId = "porto"),
-        listOf(app.nimbus.domain.Place("porto", "Porto", "Porto", country = "Portugal", latitude = 41.15, longitude = -8.61)),
-    )
+    @Test fun settingsHomeCardsDark() {
+        settings()
+        compose.onNodeWithText("Home cards").performClick()
+        shoot("settings_home_cards_dark")
+    }
+
+    @Test fun settingsGlanceDark() {
+        settings()
+        compose.onNodeWithText("Nimbus Glance").performClick()
+        shoot("settings_glance_dark")
+    }
 
     @Test fun outlookConfigLight() {
         compose.setContent { NimbusTheme(false) { app.nimbus.widget.OutlookConfig(setOf(app.nimbus.domain.Signal.Drop), app.nimbus.domain.GlanceChart.Auto, UnitSystem.Metric, {}, {}) {} } }
         shoot("outlook_config_light")
-    }
-
-    private fun settingsPage(row: String, name: String, settings: app.nimbus.data.Settings = app.nimbus.data.Settings(), places: List<app.nimbus.domain.Place> = emptyList()) {
-        compose.setContent {
-            NimbusTheme(true) {
-                app.nimbus.ui.settings.SettingsScreen(settings, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, savedPlaces = places)
-            }
-        }
-        compose.onNodeWithText(row).performClick()
-        shoot(name)
     }
 
     private fun controls(dark: Boolean) {

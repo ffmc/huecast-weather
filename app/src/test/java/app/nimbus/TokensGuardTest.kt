@@ -19,7 +19,6 @@ class TokensGuardTest {
         "LocationsScreen.kt",
         "OutlookWidget.kt",
         "PrecipGraph.kt",
-        "SettingsScreen.kt",
         "WeatherPage.kt",
         "WeatherWidgets.kt",
     )

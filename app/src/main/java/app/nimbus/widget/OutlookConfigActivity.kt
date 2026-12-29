@@ -12,22 +12,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import app.nimbus.data.Settings
@@ -36,9 +30,12 @@ import app.nimbus.domain.GlanceChart
 import app.nimbus.domain.Signal
 import app.nimbus.domain.UnitSystem
 import app.nimbus.graph
+import app.nimbus.ui.components.PrimaryButton
 import app.nimbus.ui.settings.GlanceOptions
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusTheme
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
 import kotlinx.coroutines.launch
 
 /** Shown when a Nimbus Glance widget is added or edited: which alerts and chart it shows. */
@@ -89,19 +86,17 @@ internal fun OutlookConfig(
 ) {
     val c = Nimbus.colors
     Column(
-        Modifier.fillMaxSize().background(c.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxSize().background(c.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Tokens.Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.xxl),
     ) {
-        Text("Nimbus Glance", style = MaterialTheme.typography.titleLarge, color = c.text)
-        Text(
-            "Choose what to show. You can change this later in the app, in Settings > Widgets. The choice applies to every Nimbus Glance widget.",
-            style = MaterialTheme.typography.bodyMedium, color = c.textSecondary,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+            Text("Nimbus Glance", style = NimbusType.title, color = c.text)
+            Text(
+                "Choose what to show. You can change this later in the app, in Settings, under Nimbus Glance. The choice applies to every Nimbus Glance widget.",
+                style = NimbusType.body, color = c.textSecondary,
+            )
+        }
         GlanceOptions(hidden, chart, units, onHidden, onChart)
-        Button(
-            onClick = onDone,
-            colors = ButtonDefaults.buttonColors(containerColor = c.text, contentColor = c.surface),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("Done") }
+        PrimaryButton("Done", onDone, Modifier.fillMaxWidth())
     }
 }

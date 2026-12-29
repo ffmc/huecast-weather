@@ -8,6 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,11 +20,15 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
 import app.nimbus.data.Settings
 import app.nimbus.data.SettingsStore
+import app.nimbus.domain.ForecastModel
 import app.nimbus.domain.GlanceChart
+import app.nimbus.domain.HomeCard
 import app.nimbus.domain.Place
 import app.nimbus.domain.Signal
 import app.nimbus.domain.Summary
@@ -34,9 +43,11 @@ import app.nimbus.ui.theme.NimbusTheme
 import app.nimbus.widget.OutlookConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -104,29 +115,92 @@ class HideAndSettingsTest {
         assertEquals(null, store.chosenWidgetPlace())
     }
 
-    @Test fun widgetCityCanBeChosen() {
-        val porto = Place("porto", "Porto", latitude = 41.15, longitude = -8.61)
-        var saved: String? = null
+    private val porto = Place("porto", "Porto", latitude = 41.15, longitude = -8.61)
+    private var shown = Settings()
+
+    private fun settings(start: Settings = Settings(), places: List<Place> = listOf(porto)) {
+        shown = start
         compose.setContent {
-            var s by remember { mutableStateOf(Settings()) }
+            var s by remember { mutableStateOf(start) }
+            fun set(new: Settings) { s = new; shown = new }
             NimbusTheme(true) {
-                SettingsScreen(s, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, savedPlaces = listOf(porto), onWidgetPlace = { s = s.copy(widgetPlaceId = it); saved = it })
+                SettingsScreen(
+                    s, onBack = {}, onUnits = { set(s.copy(units = it)) }, onTheme = {}, onTempPalette = {},
+                    onCardOrder = { set(s.copy(cardOrder = it)) }, onCardHidden = { _, _ -> }, onRefresh = {}, onAlerts = {},
+                    onForecastModel = { set(s.copy(forecastModel = it)) }, savedPlaces = places,
+                    onWidgetPlace = { set(s.copy(widgetPlaceId = it)) },
+                )
             }
         }
-        compose.onNodeWithText("Widgets").performClick()
-        compose.onNodeWithText("Porto").performClick()
-        assertEquals("porto", saved)
-        compose.onNodeWithText("Current location").performClick()
-        assertEquals(null, saved)
     }
 
-    @Test fun settingsPagesOpenAndGoBack() {
-        compose.setContent { NimbusTheme(true) { SettingsScreen(Settings(), {}, {}, {}, {}, {}, { _, _ -> }, {}, {}) } }
-        compose.onNodeWithText("Temperature colours", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithText("Appearance").performClick()
-        compose.onNodeWithText("Temperature colours", ignoreCase = true).assertExists()
+    private fun option(text: String) = compose.onNode(hasText(text) and isSelectable())
+
+    @Test fun mainListShowsCurrentValues() {
+        settings(Settings(widgetPlaceId = porto.id))
+        listOf("Porto", "30 min", "Best match", "14 of 14", "5 alerts, auto chart").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+    }
+
+    @Test fun unitsChangeInTheRow() {
+        settings()
+        compose.onNodeWithText("Imperial").performClick()
+        assertEquals(UnitSystem.Imperial, shown.units)
+    }
+
+    @Test fun choosingAModelClosesTheSheet() {
+        settings()
+        compose.onNodeWithText("Weather model").performClick()
+        option("ECMWF").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Forecasts still come from", substring = true).assertDoesNotExist()
+        assertEquals(ForecastModel.Ecmwf, shown.forecastModel)
+        compose.onNodeWithText("ECMWF").assertExists()
+    }
+
+    @Test fun widgetCityCanBeChosen() {
+        settings()
+        compose.onNodeWithText("City").performClick()
+        option("Porto").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals("porto", shown.widgetPlaceId)
+        compose.onNodeWithText("City").performClick()
+        option("Current location").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(null, shown.widgetPlaceId)
+    }
+
+    @Config(qualifiers = "w400dp-h800dp-xxhdpi")
+    @Test fun lastOfThirtyCitiesCanBeChosen() {
+        settings(places = (1..30).map { porto.copy(id = "city$it", name = "City $it") })
+        compose.onNodeWithText("City").performScrollTo().performClick()
+        option("City 30").performScrollTo().assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals("city30", shown.widgetPlaceId)
+    }
+
+    @Test fun homeCardMovesDownWithoutDragging() {
+        settings()
+        compose.onNodeWithText("Home cards").performClick()
+        val actions = compose.onNodeWithContentDescription("Reorder Next hour")
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { actions.first { it.label == "Move down" }.action() }
+        assertEquals(listOf(HomeCard.Hourly, HomeCard.NextHour), shown.cardOrder.take(2))
+    }
+
+    @Test fun longValueStaysClearOfTheName() {
+        RuntimeEnvironment.setFontScale(2f)
+        val long = porto.copy(id = "famalicao", name = "Vila Nova de Famalicão")
+        settings(Settings(widgetPlaceId = long.id), listOf(long))
+        val name = compose.onNodeWithText("City", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText(long.name, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$value overlaps $name", value.left >= name.right)
+    }
+
+    @Test fun backFromAPageReturnsToTheList() {
+        settings()
+        compose.onNodeWithText("Units").assertExists()
+        compose.onNodeWithText("Nimbus Glance").performClick()
+        compose.onNodeWithText("Units").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Notifications").assertExists()
+        compose.onNodeWithText("Units").assertExists()
     }
 
     @Test fun oldGreyChoiceIsIgnored() = runBlocking {
