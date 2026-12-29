@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,6 +63,7 @@ import app.nimbus.graph
 import app.nimbus.ui.icons.WeatherIconPainter
 import app.nimbus.ui.theme.GlanceTone
 import app.nimbus.ui.theme.Tokens
+import kotlin.math.ceil
 
 private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
     Tokens.Widget.glance.getValue(signal.name.lowercase()).let { (light, night) -> if (dark) night else light }
@@ -72,18 +72,26 @@ private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
 internal fun glanceBarHeight(mm: Double, area: Float): Float = RainScale.barHeight(mm, RainScale.HOUR_MAX, area, 1f)
 
 /** Colours, font scale and text measuring for one drawing of the widget. */
-private class Draw(val m: WidgetModel, val tone: GlanceTone, val dark: Boolean, val fs: Float) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+private class Draw(val m: WidgetModel, val tone: GlanceTone, dark: Boolean, val fs: Float) {
+    fun width(text: String, size: Int, medium: Boolean = false) = ceil(textWidth(text, fs, size, medium)).toInt() + 2
 
-    fun width(text: String, size: Int, medium: Boolean = false): Float {
-        paint.typeface = Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
-        paint.textSize = size * fs
-        return paint.measureText(text) + 2
+    /** How many lines [text] takes in [room], or null if one of its words is too wide. */
+    fun lines(text: String, size: Int, room: Int, medium: Boolean = false): Int? {
+        var lines = 0
+        var line = ""
+        for (word in text.split(' ')) {
+            if (width(word, size, medium) > room) return null
+            val longer = "$line $word".trim()
+            if (lines > 0 && width(longer, size, medium) <= room) line = longer else {
+                line = word
+                lines++
+            }
+        }
+        return lines
     }
 
-    fun fits(text: String, size: Int, room: Int, medium: Boolean = false) = width(text, size, medium) <= room
-
-    fun fit(text: String, room: Int, sizes: IntProgression, medium: Boolean = false) = sizes.firstOrNull { fits(text, it, room, medium) } ?: sizes.last
+    /** Height of [lines] lines, with the space Android leaves above the first and below the last. */
+    fun height(size: Int, lines: Int = 1) = ceil((lines * 1.172f + 0.156f) * size * fs).toInt()
 
     fun style(size: Int, soft: Boolean = false, medium: Boolean = false) = TextStyle(
         color = color(soft),
@@ -93,11 +101,13 @@ private class Draw(val m: WidgetModel, val tone: GlanceTone, val dark: Boolean, 
 
     fun color(soft: Boolean = false) = (if (soft) tone.soft else tone.text).let { ColorProvider(Color(it), Color(it)) }
 
-    val temp = m.units.temp(m.temperature)
+    val shape = TempShape(m, WeatherIconPainter(WeatherIconPainter.style(m.iconSet, if (dark) WeatherIconPainter.Surface.Widget else WeatherIconPainter.Surface.Light)))
     val feels = (m.feelsLike ?: m.hours.firstOrNull()?.feelsLike)?.let { "feels ${m.units.temp(it)}" }
 }
 
 private fun OutlookLine.full() = "$lead $rest".trim()
+/** Keeps "km/h" on one line. */
+private fun String.unbroken() = replace("/", "\u2060/\u2060")
 private fun OutlookLine.compact() = "$short $rest".trim()
 
 /** Says what is coming in the next 12 hours; the background colour shows which kind. */
@@ -128,32 +138,21 @@ class OutlookWidget : GlanceAppWidget() {
         val back = SkyBackground.solid((size.width.value * 2).toInt().coerceAtLeast(2), (size.height.value * 2).toInt().coerceAtLeast(2), 48f, tone.back)
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(back), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
-            val low = size.height.value < 100
-            Box(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (low) 6.dp else 12.dp), contentAlignment = Alignment.CenterStart) {
+            // Below 72 dp the usual padding would leave no room for both the temperature and the headline.
+            val padding = ((size.height.value - 48 * config.fontScale) / 2).toInt().coerceIn(4, Tokens.Widget.paddingVertical)
+            Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = padding.dp), contentAlignment = Alignment.CenterStart) {
                 if (model == null) {
                     val ink = ColorProvider(Color(tone.text), Color(tone.text))
                     Text("Open Nimbus to set up", style = TextStyle(color = ink, fontSize = Tokens.Widget.valueSize.sp), maxLines = 2)
                 } else {
                     val d = Draw(model, tone, dark, config.fontScale.coerceIn(1f, 1.6f))
-                    val w = (size.width.value - 32).toInt()
-                    val h = (size.height.value - if (low) 12 else 24).toInt()
-                    when {
-                        w >= 180 && h < 104 * d.fs -> Strip(d, w, h)
-                        w >= 230 * d.fs -> Wide(d, w, h)
-                        h < 80 * d.fs -> Cell(d, w, h)
-                        else -> Small(d, w, h)
-                    }
+                    val w = size.width.value.toInt() - 2 * Tokens.Widget.paddingHorizontal
+                    val h = size.height.value.toInt() - 2 * padding
+                    if (h < LeftSize.Tiny.temp.sc(d.fs) + d.height(Tokens.Widget.headlineSizes[2]) + d.height(Tokens.Widget.valueSize)) Low(d, w, h) else Stack(d, w, h)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Sky(d: Draw, size: Int) {
-    val surface = if (d.dark) WeatherIconPainter.Surface.Widget else WeatherIconPainter.Surface.Light
-    val bitmap = WeatherIconPainter(WeatherIconPainter.style(d.m.iconSet, surface)).bitmap(size * 3, d.m.condition, d.m.isDay)
-    Image(ImageProvider(bitmap), contentDescription = d.m.condition.label, modifier = GlanceModifier.size(size.dp))
 }
 
 @Composable
@@ -161,165 +160,203 @@ private fun Mark(d: Draw, res: Int, size: Int, label: String? = null) {
     Image(ImageProvider(res), contentDescription = label, colorFilter = ColorFilter.tint(d.color()), modifier = GlanceModifier.size(size.dp))
 }
 
+private const val WARNING = 12
+private const val WARNING_GAP = 4
+
+/** The temperature, its icon and the mark of a warning in force. */
 @Composable
-private fun Temperature(d: Draw, size: Int, feels: Boolean) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(d.temp, style = d.style(size), maxLines = 1)
-        if (feels && d.feels != null) Text(d.feels, style = d.style(13, soft = true), maxLines = 1, modifier = GlanceModifier.padding(start = 5.dp, bottom = if (size > 28) 5.dp else 3.dp))
+private fun Now(d: Draw, size: LeftSize, room: Int, modifier: GlanceModifier = GlanceModifier) {
+    val warned = d.m.outlook.warning != null
+    Row(modifier) {
+        TempLine(d.m, size, room - if (warned) WARNING + WARNING_GAP else 0, d.fs, d.shape, d.color())
+        if (warned) {
+            Spacer(GlanceModifier.width(WARNING_GAP.dp))
+            Box(GlanceModifier.height(size.temp.sc(d.fs).dp), contentAlignment = Alignment.Center) { Mark(d, R.drawable.ic_stat_alert, WARNING, "Weather warning") }
+        }
     }
 }
 
-private fun feelsWidth(d: Draw) = d.feels?.let { d.width(it, 13) + 5 } ?: 0f
-
-/** One row high: icon, temperature and up to two lines. */
 @Composable
-private fun Strip(d: Draw, w: Int, h: Int) {
-    val o = d.m.outlook
-    val tempSize = if (h < 40 * d.fs) 26 else 32
-    val warnWidth = if (o.warning != null) 22 else 0
-    val base = 34 + 8 + d.width(d.temp, tempSize) + warnWidth + 12
-    val beside = (w - base - feelsWidth(d)).toInt()
-    val feels = beside >= 150 * d.fs && o.lines.all { d.fits(it.compact(), 14, beside, medium = true) }
-    val room = (w - base - if (feels) feelsWidth(d) else 0f).toInt()
-    val main = o.lines[0]
-    val split = main.rest.isNotEmpty() && !d.fits(main.compact(), 14, room, medium = true)
-    val top = if (split) main.short else if (d.fits(main.full(), 16, room, medium = true)) main.full() else main.compact()
-    val under = if (split) main.rest else o.lines.getOrNull(1)?.let { l -> listOf(l.full(), l.compact()).firstOrNull { d.fits(it, 13, room) } ?: l.short }
+private fun nowWidth(d: Draw, size: LeftSize) = ceil(d.shape.width * spToDp(size.font)).toInt() + 1 + if (d.m.outlook.warning != null) WARNING + WARNING_GAP else 0
+
+private const val BESIDE_GAP = 12
+
+/** One row high: the headline beside the temperature, or below it where it is too narrow for that. */
+@Composable
+private fun Low(d: Draw, w: Int, h: Int) {
+    val now = nowWidth(d, LeftSize.Tiny)
+    val (main, second) = d.m.outlook.lines.let { it[0] to it.getOrNull(1) }
+    val room = w - now - BESIDE_GAP
+    val small = Tokens.Widget.valueSize
+    // Only what [Stack] still has room for, so that nothing leaves when the widget grows into it.
+    val under = second?.takeIf { d.lines(main.compact(), Tokens.Widget.headlineSizes[2], w, medium = true) == 1 && d.lines(it.compact(), small, w) == 1 }?.let { l -> listOf(l.full(), l.compact(), l.short).firstOrNull { d.width(it, small) <= room } }
+    val sizes = Tokens.Widget.headlineSizes.drop(1)
+    fun fits(text: String, size: Int, space: Int) = d.lines(text, size, room, medium = true)?.let { it <= 3 && d.height(size, it) <= space } == true
+    val withSecond = if (under == null) null else sizes.firstOrNull { fits(main.compact(), it, h - d.height(small)) }
+    val beside = withSecond ?: sizes.firstOrNull { fits(main.compact(), it, h) }
+    val below = listOf(main.compact(), main.short).firstOrNull { text ->
+        d.lines(text, sizes.last(), w, medium = true)?.let { it == 1 || LeftSize.Tiny.temp.sc(d.fs) + d.height(sizes.last(), it) <= h } == true
+    }
+    if (beside == null && (below != null || !fits(main.short, sizes.last(), h))) {
+        // Layered, so that only the empty space around the two texts overlaps when they barely fit.
+        Now(d, LeftSize.Tiny, w, GlanceModifier.fillMaxSize())
+        Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+            Text((below ?: main.short).unbroken(), style = d.style(sizes.last(), medium = true), maxLines = if (below != null) 6 else 1)
+        }
+        return
+    }
+    val size = beside ?: sizes.last()
+    val text = if (beside == null) main.short else if (d.width(main.full(), size, medium = true) <= room) main.full() else main.compact()
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Sky(d, 34)
-        Spacer(GlanceModifier.width(8.dp))
-        Temperature(d, tempSize, feels)
-        if (o.warning != null) {
-            Spacer(GlanceModifier.width(6.dp))
-            Mark(d, R.drawable.ic_stat_alert, 16, "Weather warning")
-        }
-        Spacer(GlanceModifier.width(12.dp))
+        Now(d, LeftSize.Tiny, w)
+        Spacer(GlanceModifier.width(BESIDE_GAP.dp))
         Column(GlanceModifier.defaultWeight()) {
-            Text(top, style = d.style(d.fit(top, room, 17 downTo 12, medium = true), medium = true), maxLines = 1)
-            if (under != null && h >= 40 * d.fs) Text(under, style = d.style(d.fit(under, room, 14 downTo 12), soft = !split), maxLines = 1)
+            Text(text.unbroken(), style = d.style(size, medium = true), maxLines = 3)
+            if (withSecond != null) Text(under!!, style = d.style(small, soft = true), maxLines = 1)
         }
     }
 }
 
-/** Two by one: temperature and the headline on one line. */
-@Composable
-private fun Cell(d: Draw, w: Int, h: Int) {
-    val tempSize = if (h < 50 * d.fs) 18 else 22
-    val largest = ((h / d.fs - tempSize * 1.2f) / 1.25f).toInt().coerceIn(11, 16)
-    val o = d.m.outlook
-    val text = o.lines[0].let { if (d.fits(it.compact(), 11, w, medium = true)) it.compact() else it.short }
-    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Temperature(d, tempSize, feels = d.width(d.temp, tempSize) + feelsWidth(d) + 50 <= w)
-            Spacer(GlanceModifier.defaultWeight())
-            if (o.warning != null) {
-                Mark(d, R.drawable.ic_stat_alert, 14, "Weather warning")
-                Spacer(GlanceModifier.width(4.dp))
-            }
-            Sky(d, 22)
+/** What a larger widget adds, in order; see [Plan]. */
+private enum class Part { Headline16, Second, Headline19, Rain, Wind, Temperature, Humidity, HighLow, Headline24, Chart, Amount }
+
+/** The parts of a widget of [w] by [h] dp: the longest start of [Part] that fits, so a larger widget only ever adds. */
+private class Plan(private val d: Draw, private val w: Int, h: Int) {
+    private val o = d.m.outlook
+    private val main = o.lines[0]
+    private val second = o.lines.getOrNull(1)
+    private val numbers = numbers(d.m)
+    private val steps = Tokens.Widget.headlineSizes
+    private val small = Tokens.Widget.valueSize
+    private val secondLines = second?.let { d.lines(it.compact(), small, w) }
+    val parts: List<Part>
+    /** Height left over, which goes to the chart and the gaps. */
+    val spare: Int
+
+    init {
+        val all = Part.entries
+        val n = (all.size downTo 0).firstOrNull { height(all.take(it)) <= h } ?: 0
+        parts = all.take(n)
+        spare = h - height(parts)
+    }
+
+    val temperature = if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny
+    val headline: Int = headline(parts)
+    val headlineText = d.lines(main.compact(), headline, w, medium = true).let { lines ->
+        if (lines == null || spare < 0) main.short else if (d.lines(main.full(), headline, w, medium = true) == lines) main.full() else main.compact()
+    }
+    val secondText = second?.takeIf { Part.Second in parts && secondLines != null }?.let { l -> if (d.lines(l.full(), small, w) == secondLines) l.full() else l.compact() }
+    val metrics = rows(parts)
+    val chart = Part.Chart in parts && o.hours.size >= 4
+
+    /** The largest step so far that takes at most two lines; the smallest may take more. */
+    private fun headline(parts: List<Part>): Int =
+        steps.dropWhile { it > wanted(parts) }.firstOrNull { (d.lines(main.compact(), it, w, medium = true) ?: 9) <= 2 } ?: steps.last()
+
+    private fun wanted(parts: List<Part>) = steps[if (Part.Headline24 in parts) 0 else if (Part.Headline19 in parts) 1 else if (Part.Headline16 in parts) 2 else 3]
+
+    /** Rows of numbers. The high and low stay together where a row has room for both. */
+    private fun rows(parts: List<Part>): List<List<Number>> {
+        val shown = numbers.filter { it.part in parts }.map { if (Part.Amount in parts && it.width(d) <= w) it else it.copy(extra = "") }
+        val groups = shown.groupBy { it.part }.values.flatMap { if (rowWidth(d, it) <= w) listOf(it) else it.chunked(1) }
+        val rows = mutableListOf<List<Number>>()
+        for (group in groups) {
+            val longer = rows.lastOrNull().orEmpty() + group
+            if (rows.isNotEmpty() && rowWidth(d, longer) <= w) rows[rows.lastIndex] = longer else rows += group
         }
-        Text(text, style = d.style(d.fit(text, w, largest downTo 11, medium = true), medium = true), maxLines = 1)
+        return rows
+    }
+
+    private fun height(parts: List<Part>): Int {
+        val size = headline(parts)
+        val lines = d.lines(main.compact(), size, w, medium = true) ?: d.lines(main.short, size, w, medium = true) ?: 1
+        val wanted = wanted(parts)
+        return (if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny).temp.sc(d.fs) +
+            // At a size that would take more than two lines the text is drawn smaller, but costs the same as in a wider widget.
+            maxOf(d.height(size, lines), d.height(wanted, minOf(d.lines(main.compact(), wanted, w, medium = true) ?: 2, 2))) +
+            (if (Part.Second in parts && second != null) d.height(small, secondLines ?: 3) else 0) +
+            rows(parts).size * NUMBER_ROW.sc(d.fs) +
+            if (Part.Chart in parts) MIN_GLANCE_CHART.sc(d.fs) + CHART_GAP else 0
     }
 }
 
-/** Square or narrow: temperature, one headline over two lines, and rain and wind when they fit. */
-@Composable
-private fun Small(d: Draw, w: Int, h: Int) {
-    val o = d.m.outlook
-    val main = o.lines[0]
-    val second = o.lines.getOrNull(1)
-    val tempSize = if (h < 110 * d.fs || w < 100) 26 else 32
-    val iconSize = if (w < 100) 24 else 30
-    val warn = o.warning != null
-    val used = d.width(d.temp, tempSize) + iconSize + 6 + if (warn) 20 else 0
-    var left = h - (tempSize * 1.2f * d.fs).toInt()
-    val lead = d.fit(main.short, w, 19 downTo 13, medium = true)
-    left -= (lead * 2.4f * d.fs).toInt() + 4
-    val numbers = left >= 22 * d.fs
-    if (numbers) left -= (22 * d.fs).toInt()
-    val more = second != null && left >= 44 * d.fs
-    Column(GlanceModifier.fillMaxSize()) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Temperature(d, tempSize, feels = used + feelsWidth(d) <= w)
-            Spacer(GlanceModifier.defaultWeight())
-            if (warn) {
-                Mark(d, R.drawable.ic_stat_alert, 16, "Weather warning")
-                Spacer(GlanceModifier.width(4.dp))
-            }
-            Sky(d, iconSize)
-        }
-        Spacer(GlanceModifier.defaultWeight())
-        Text(main.short, style = d.style(lead, medium = true), maxLines = 1)
-        if (main.rest.isNotEmpty()) Text(main.rest, style = d.style(d.fit(main.rest, w, lead downTo 12, medium = true), medium = true), maxLines = 1)
-        if (more) {
-            Spacer(GlanceModifier.height(6.dp))
-            Text(second!!.compact(), style = d.style(14, soft = true), maxLines = 2)
-        }
-        Spacer(GlanceModifier.defaultWeight())
-        if (numbers) Numbers(d, w)
-    }
-}
+private const val NUMBER_ROW = 22
+private const val NUMBER_GAP = 8
+private const val MAX_NUMBER_GAP = 14
+private const val LOW_GAP = 6
+private const val MIN_GLANCE_CHART = 90
+private const val MAX_GLANCE_CHART = 210
+private const val CHART_GAP = 12
 
-/** Two rows or more: place, both lines, rain and wind, and the chart when there is height for it. */
+/** Temperature and place, the headline, the second line, the chart and the numbers, as far as they fit. */
 @Composable
-private fun Wide(d: Draw, w: Int, h: Int) {
-    val o = d.m.outlook
-    val main = o.lines[0]
-    val second = o.lines.getOrNull(1)
-    val headSize = d.fit(main.full(), w, 24 downTo 16, medium = true)
-    val subSize = second?.let { d.fit(it.full(), w, 16 downTo 13) } ?: 0
-    val tempSize = if (h >= 130 * d.fs) 34 else 26
-    val fixed = ((tempSize + headSize + subSize) * 1.25f * d.fs).toInt() + (24 * d.fs).toInt() + 4
-    val chart = (h - fixed - 32).coerceAtMost(210)
-    val withChart = chart >= 90 && o.hours.size >= 4
+private fun Stack(d: Draw, w: Int, h: Int) {
+    val plan = Plan(d, w, h)
     val rainChart = when (d.m.glanceChart) {
-        GlanceChart.Auto -> o.rough
+        GlanceChart.Auto -> d.m.outlook.rough
         GlanceChart.Rain -> true
         GlanceChart.Temperature -> false
     }
-    val place = d.m.bundle.place
-    val until = o.warning?.until?.let { "until $it" }?.takeIf {
-        d.width(place.name, 14, medium = true) + d.width(it, 13) + d.width(d.temp, tempSize) + feelsWidth(d) + 90 <= w
-    }
     Column(GlanceModifier.fillMaxSize()) {
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                if (place.isCurrentLocation) {
-                    Mark(d, R.drawable.ic_near_me, 12, "Current location")
-                    Spacer(GlanceModifier.width(5.dp))
-                }
-                Text(place.name, style = d.style(14, medium = true), maxLines = 1)
-                if (o.warning != null) {
-                    Spacer(GlanceModifier.width(8.dp))
-                    Mark(d, R.drawable.ic_stat_alert, 14, "Weather warning")
-                    Spacer(GlanceModifier.width(3.dp))
-                    if (until != null) Text(until, style = d.style(13, soft = true), maxLines = 1)
-                }
-            }
-            Sky(d, if (tempSize > 26) 32 else 26)
-            Spacer(GlanceModifier.width(6.dp))
-            Temperature(d, tempSize, feels = true)
-        }
-        if (withChart) Spacer(GlanceModifier.height(12.dp)) else Spacer(GlanceModifier.defaultWeight())
-        Text(main.full(), style = d.style(headSize, medium = true), maxLines = 1)
-        if (second != null) Text(second.full(), style = d.style(subSize), maxLines = 1, modifier = GlanceModifier.padding(top = 2.dp))
+        Header(d, w, plan.temperature)
         Spacer(GlanceModifier.defaultWeight())
-        if (withChart) {
-            val painter = ChartPainter(d, w, chart)
-            Image(ImageProvider(if (rainChart) painter.rain() else painter.temperature()), contentDescription = "${if (rainChart) "Rain and gusts" else "Temperature"} for the next 12 hours", contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxWidth().height(chart.dp))
+        Text(plan.headlineText.unbroken(), style = d.style(plan.headline, medium = true), maxLines = 6)
+        if (plan.secondText != null) Text(plan.secondText.unbroken(), style = d.style(Tokens.Widget.valueSize, soft = true), maxLines = 6)
+        Spacer(GlanceModifier.defaultWeight())
+        if (plan.chart) {
+            val height = (MIN_GLANCE_CHART.sc(d.fs) + plan.spare).coerceAtMost(MAX_GLANCE_CHART.sc(d.fs))
+            val painter = ChartPainter(d, w, height)
+            Image(ImageProvider(if (rainChart) painter.rain() else painter.temperature()), contentDescription = "${if (rainChart) "Rain and gusts" else "Temperature"} for the next 12 hours", contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxWidth().height(height.dp))
             Spacer(GlanceModifier.defaultWeight())
         }
-        Numbers(d, w)
+        // A number too wide for the widget keeps its row empty in the plan, because a wider widget shows it.
+        Column { plan.metrics.forEach { row -> if (rowWidth(d, row) <= w) Numbers(d, row, w) } }
     }
 }
 
-/** [low] follows the value behind its own icon. */
-private class Metric(val icon: Int, val name: String, val value: String, val extra: String = "", val low: String? = null)
-
-/** Rain over the next 12 hours, wind and humidity now, and today's high and low, as many as fit from the left. */
+/** The temperature on the left and the place on the right, then feels like and the end of a warning when there is room. */
 @Composable
-private fun Numbers(d: Draw, w: Int) {
-    val m = d.m
+private fun Header(d: Draw, w: Int, largest: LeftSize) {
+    val place = d.m.bundle.place
+    val size = if (nowWidth(d, largest) <= w) largest else LeftSize.Tiny
+    val value = Tokens.Widget.valueSize
+    val note = Tokens.Widget.metricSize
+    val pin = if (place.isCurrentLocation) WARNING + 5 else 0
+    // Decided at the smallest temperature, so a taller widget with a larger one keeps the same things.
+    var room = w - nowWidth(d, LeftSize.Low)
+    val name = d.width(place.name, value, medium = true)
+    val withPlace = room >= BESIDE_GAP + pin + minOf(name, 40)
+    room -= BESIDE_GAP + pin + name
+    val feels = d.feels?.takeIf { withPlace && d.width(it, note) + 8 <= room }
+    if (feels != null) room -= d.width(feels, note) + 8
+    val until = d.m.outlook.warning?.until?.let { "until $it" }?.takeIf { feels != null && d.width(it, note) + 6 <= room }
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Now(d, size, w)
+        if (until != null) Text(until, style = d.style(note, soft = true), maxLines = 1, modifier = GlanceModifier.padding(start = 4.dp))
+        if (feels != null) Text(feels, style = d.style(note, soft = true), maxLines = 1, modifier = GlanceModifier.padding(start = 8.dp))
+        if (withPlace) {
+            Spacer(GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.width(BESIDE_GAP.dp))
+            if (place.isCurrentLocation) {
+                Mark(d, R.drawable.ic_near_me, 12, "Current location")
+                Spacer(GlanceModifier.width(5.dp))
+            }
+            Text(place.name, style = d.style(value, medium = true), maxLines = 1)
+        }
+    }
+}
+
+/** A number behind its icon; [extra] follows it in the supporting colour. */
+private data class Number(val part: Part, val icon: Int, val name: String, val value: String, val unit: String = "", val extra: String = "") {
+    fun width(d: Draw) = 16 + 4 + d.width(value, Tokens.Widget.valueSize, medium = true) +
+        listOf(unit, extra).filter { it.isNotEmpty() }.sumOf { d.width(it, Tokens.Widget.valueSize) + 4 }
+}
+
+private fun rowWidth(d: Draw, row: List<Number>, gap: Int = NUMBER_GAP) =
+    row.sumOf { it.width(d) } + row.indices.drop(1).sumOf { if (row[it].part == row[it - 1].part) LOW_GAP else gap }
+
+/** Rain over the next 12 hours, wind and humidity now, and today's high and low. */
+private fun numbers(m: WidgetModel): List<Number> {
     val o = m.outlook
     val current = m.bundle.current
     val hour = m.hours.firstOrNull()?.takeIf { m.stale }
@@ -327,50 +364,31 @@ private fun Numbers(d: Draw, w: Int) {
     val chance = o.rainChance?.let { "$it%" }
     val steady = m.units.windValue(hour?.windSpeed ?: current.windSpeed)
     val gust = m.units.windValue(hour?.windGust ?: current.windGust)
-    val wind = if (gust > steady) "$steady–$gust" else "$steady"
-    val size = if (w < 340) 15 else 16
-
-    fun metrics(amounts: Boolean, wind: String, unit: String = "") = listOfNotNull(
-        Metric(R.drawable.ic_rain, "Rain", chance ?: amount, if (amounts && chance != null) amount else ""),
-        Metric(R.drawable.ic_wind, "Wind", wind, unit),
-        Metric(R.drawable.ic_humidity, "Humidity", "${hour?.humidity ?: current.humidity}%"),
-        m.today?.let { Metric(R.drawable.ic_high, "High", m.units.temp(it.tempMax), low = m.units.temp(it.tempMin)) },
+    return listOfNotNull(
+        Number(Part.Rain, R.drawable.ic_rain, "Chance of rain", chance ?: amount, extra = if (chance != null) amount else ""),
+        Number(Part.Wind, R.drawable.ic_wind, "Wind", if (gust > steady) "$steady–$gust" else "$steady", unit = m.units.windUnit),
+        Number(Part.Humidity, R.drawable.ic_humidity, "Humidity", "${hour?.humidity ?: current.humidity}%"),
+        m.today?.let { Number(Part.HighLow, R.drawable.ic_high, "High", m.units.temp(it.tempMax)) },
+        m.today?.let { Number(Part.HighLow, R.drawable.ic_low, "Low", m.units.temp(it.tempMin)) },
     )
-    fun width(x: Metric) = (if (x.low != null) 15f else 22f) + d.width(x.value, size, medium = true) +
-        (if (x.extra.isNotEmpty()) d.width(x.extra, size) + 5 else 0f) + if (x.low != null) d.width(x.low, size, medium = true) + 19 else 0f
-    fun fitting(list: List<Metric>) = list.indices.reversed().map { list.take(it + 1) }.firstOrNull { l -> l.sumOf { width(it).toDouble() } + TIGHT_GAP * (l.size - 1) <= w }.orEmpty()
+}
 
-    // The rain amount, then the wind unit, make way when that lets all four in. Otherwise rain and wind keep their details.
-    val all = listOf(metrics(true, wind, m.units.windUnit), metrics(false, wind, m.units.windUnit), metrics(false, wind))
-    val shown = all.map(::fitting).firstOrNull { it.size == 4 } ?: listOf(
-        metrics(true, wind, m.units.windUnit),
-        metrics(true, wind),
-        metrics(false, wind),
-        metrics(false, "$steady"),
-    ).map(::fitting).let { sets -> sets.firstOrNull { it.size >= 3 } ?: sets.firstOrNull { it.size >= 2 } ?: sets.last() }
-    val spare = w - shown.sumOf { width(it).toDouble() }
-    val gap = if (shown.size > 1) (spare / (shown.size - 1)).toInt().coerceIn(TIGHT_GAP, METRIC_GAP) else 0
-    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        shown.forEachIndexed { i, x ->
-            // Glance caps a Row at 10 children, so each metric gets its own.
-            Row(GlanceModifier.padding(start = if (i > 0) gap.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                Mark(d, x.icon, if (x.low != null) 14 else 17, x.name)
-                Spacer(GlanceModifier.width(if (x.low != null) 1.dp else 5.dp))
+@Composable
+private fun Numbers(d: Draw, row: List<Number>, w: Int) {
+    val size = Tokens.Widget.valueSize
+    val gap = (MAX_NUMBER_GAP downTo NUMBER_GAP).first { it == NUMBER_GAP || rowWidth(d, row, it) <= w }
+    Row(GlanceModifier.fillMaxWidth().height(NUMBER_ROW.sc(d.fs).dp), verticalAlignment = Alignment.CenterVertically) {
+        row.forEachIndexed { i, x ->
+            // Glance caps a Row at 10 children, so each number gets its own.
+            Row(GlanceModifier.padding(start = (if (i == 0) 0 else if (x.part == row[i - 1].part) LOW_GAP else gap).dp), verticalAlignment = Alignment.CenterVertically) {
+                Mark(d, x.icon, 16, x.name)
+                Spacer(GlanceModifier.width(4.dp))
                 Text(x.value, style = d.style(size, medium = true), maxLines = 1)
-                if (x.extra.isNotEmpty()) Text(x.extra, style = d.style(size, soft = true), maxLines = 1, modifier = GlanceModifier.padding(start = 5.dp))
-                if (x.low != null) {
-                    Spacer(GlanceModifier.width(4.dp))
-                    Mark(d, R.drawable.ic_low, 14, "Low")
-                    Spacer(GlanceModifier.width(1.dp))
-                    Text(x.low, style = d.style(size, medium = true), maxLines = 1)
-                }
+                listOf(x.unit, x.extra).filter { it.isNotEmpty() }.forEach { Text(it, style = d.style(size, soft = true), maxLines = 1, modifier = GlanceModifier.padding(start = 4.dp)) }
             }
         }
     }
 }
-
-private const val METRIC_GAP = 14
-private const val TIGHT_GAP = 7
 
 /** Draws the chart for the next 12 hours: rain bars over a line of gusts, or a line of temperatures. */
 private class ChartPainter(private val d: Draw, private val widthDp: Int, private val heightDp: Int) {
