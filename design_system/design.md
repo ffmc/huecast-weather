@@ -290,7 +290,7 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 ## Components
 
-**Card.** The container for all content on a page. Cards are never nested.
+**Card.** The container for all content on a page. Cards are never nested. On a page the background is slightly see-through, so the sky behind it shows: 95% in dark, 90% in light, with the light border also at 90%. Sheets are solid.
 
 **Section label.** Names a group, in capitals, above or at the top of a card.
 
@@ -312,7 +312,7 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Search field.** One per screen, at the top of the city list.
 
-**Tile.** A small card with one measure: section label, value, visual and a short note. Tapping it opens the `detail` sheet.
+**Tile.** A small card with one measure: section label, value, visual and a short note. Its height grows with the phone's font size, so the note is never cut off. Tiles sit two to a row, or one to a row above 150% font size. Tapping it opens the `detail` sheet.
 
 **Fact row.** A label and value inside a detail sheet, separated by dividers.
 
@@ -376,5 +376,6 @@ These rules apply to every chart, in the app and on widgets.
 - Use a light sky behind widget text; a new sky must keep white at 4.5:1 or better.
 - Stretch a rain chart to fit its highest bar.
 - Put a card inside a card, or add a shadow to one.
-- Use emoji as icons, coloured side bars on cards, blur, glows or bouncing motion.
+- Use emoji as icons, except country flags in city search, where they tell apart cities with the same name.
+- Use coloured side bars on cards, blur, glows or bouncing motion.
 - Add a colour, size or component without adding it here first.

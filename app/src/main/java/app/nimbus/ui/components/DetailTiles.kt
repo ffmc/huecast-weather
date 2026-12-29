@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import app.nimbus.domain.HomeCard
@@ -149,7 +150,8 @@ private fun PollenTile(pollen: Map<String, Double>, modifier: Modifier) {
     }
 }
 
-private val TILE_HEIGHT = 160.dp
+/** Grows with the phone's font size, so notes are not cut off. */
+private val tileHeight @Composable get() = 160.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
 @Composable
 private fun Tile(
@@ -163,7 +165,7 @@ private fun Tile(
     visual: (@Composable () -> Unit)? = null,
 ) {
     val c = Nimbus.colors
-    NimbusCard(modifier.height(TILE_HEIGHT), padding = Tokens.Space.lg) {
+    NimbusCard(modifier.height(tileHeight), padding = Tokens.Space.lg) {
         SectionLabel(title)
         Spacer(Modifier.height(Tokens.Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +180,7 @@ private fun Tile(
             visual()
             Spacer(Modifier.height(Tokens.Space.xs))
         }
-        Text(note, style = NimbusType.small, color = c.textSecondary, maxLines = 2)
+        Text(note, style = NimbusType.small, color = c.textSecondary, maxLines = 3)
     }
 }
 
@@ -223,7 +225,7 @@ private fun Flower(level: Int, modifier: Modifier) {
 @Composable
 private fun WindTile(speed: Double, gust: Double, direction: Int, u: UnitFormatter, modifier: Modifier) {
     val c = Nimbus.colors
-    NimbusCard(modifier.height(TILE_HEIGHT), padding = Tokens.Space.lg) {
+    NimbusCard(modifier.height(tileHeight), padding = Tokens.Space.lg) {
         SectionLabel("Wind")
         Spacer(Modifier.height(Tokens.Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +242,7 @@ private fun WindTile(speed: Double, gust: Double, direction: Int, u: UnitFormatt
             "From ${UnitFormatter.direction(direction)} · gusts ${u.wind(gust)}",
             style = NimbusType.small,
             color = c.textSecondary,
-            maxLines = 2,
+            maxLines = 3,
         )
     }
 }

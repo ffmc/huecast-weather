@@ -121,13 +121,15 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
         }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth()) {
+            // Three-hour cells at both ends centre the other labels under their time.
             listOf(0, 6, 12, 18).forEach { h ->
                 Text(
                     time.hour(dayStart + h * 3600L),
-                    style = NimbusType.axis, color = c.textSecondary, modifier = Modifier.weight(1f),
-                    textAlign = if (h == 0) TextAlign.Start else TextAlign.Center,
+                    style = NimbusType.axis, color = c.textSecondary, modifier = Modifier.weight(if (h == 0) 3f else 6f),
+                    textAlign = if (h == 0) TextAlign.Start else TextAlign.Center, maxLines = 1, softWrap = false,
                 )
             }
+            Spacer(Modifier.weight(3f))
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -46,6 +46,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -158,7 +159,7 @@ fun WeatherPage(
 
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(if (LocalDensity.current.fontScale > PAIRED_TILES_MAX_FONT) 1 else 2),
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Tokens.Space.lg, end = Tokens.Space.lg, bottom = Tokens.Space.xxl),
@@ -254,6 +255,9 @@ fun WeatherPage(
     openTile?.let { DetailSheet(it, bundle, now, onDismiss = { openTile = null }) }
     if (showAlerts) AlertsSheet(bundle.alerts, time, now, onDismiss = { showAlerts = false })
 }
+
+/** Above this font size half a row is too narrow for a tile's value and unit. */
+private const val PAIRED_TILES_MAX_FONT = 1.5f
 
 private fun cardKey(card: HomeCard) = "card-${card.name}"
 
