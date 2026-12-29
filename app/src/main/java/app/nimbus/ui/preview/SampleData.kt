@@ -8,6 +8,7 @@ import app.nimbus.domain.HourPoint
 import app.nimbus.domain.MinutePoint
 import app.nimbus.domain.Place
 import app.nimbus.domain.Severity
+import app.nimbus.domain.StripHour
 import app.nimbus.domain.WeatherAlert
 import app.nimbus.domain.WeatherBundle
 import kotlin.math.PI
@@ -62,6 +63,15 @@ object SampleData {
                 humidity = 60 + pop * 3 / 10,
             )
         }
+        val rainAt = mapOf(5 to 8..16, 6 to 1..13, 7 to 15..20)
+        val stripHours = daily.flatMapIndexed { i, d ->
+            List(24) { h ->
+                val t = d.date + h * 3600L
+                val warmth = (1 + sin((h - 9) / 24.0 * 2 * PI)) / 2
+                val mm = hourly.firstOrNull { it.time == t }?.precipitation?.takeIf { d.precipProbability >= 50 } ?: if (h in (rainAt[i] ?: IntRange.EMPTY)) 0.8 else 0.0
+                StripHour(t, d.tempMin + (d.tempMax - d.tempMin) * warmth, mm)
+            }
+        }
         return WeatherBundle(
             place = place,
             fetchedAt = NOW - 120,
@@ -89,6 +99,7 @@ object SampleData {
             ),
             alertsSupported = true,
             yesterdayTemp = 10.0,
+            stripHours = stripHours,
         )
     }
 
@@ -100,6 +111,7 @@ object SampleData {
             minutely = base.minutely.map { it.copy(precipitation = 0.0) },
             hourly = base.hourly.map { it.copy(weatherCode = if (it.weatherCode >= 51) 2 else it.weatherCode, precipitation = 0.0, precipProbability = 0, temperature = it.temperature - 12) },
             daily = base.daily.map { it.copy(tempMin = it.tempMin - 12, tempMax = it.tempMax - 12) },
+            stripHours = base.stripHours.map { it.copy(temperature = it.temperature - 12, precipitation = 0.0) },
             alerts = emptyList(),
         )
     }

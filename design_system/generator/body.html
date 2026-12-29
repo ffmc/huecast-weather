@@ -4,7 +4,7 @@
 <section id="type"><h2>Typography</h2><p class="intro">Inter in the app, the phone's font on widgets. Two weights, thirteen styles.</p>{{TYPE}}</section>
 <section id="layout"><h2>Layout</h2><p class="intro">Space between groups is always larger than the space inside them.</p>{{SPACE}}</section>
 <section id="elevation"><h2>Elevation &amp; Depth</h2><p class="intro">Flat, with borders. One shadow, for a row being dragged.</p>{{ELEV}}<h3>Motion</h3>{{MOTION}}</section>
-<section id="shapes"><h2>Shapes</h2><p class="intro">A pill is a control, a rounded card is a container, and small corners are labels.</p>{{RADIUS}}</section>
+<section id="shapes"><h2>Shapes</h2><p class="intro">A round end is a control, a rounded card is a container, and small corners are labels.</p>{{RADIUS}}</section>
 <section id="components"><h2>Components</h2><p class="intro">These lists are closed. Anything new is added to <code>design.md</code> first.</p><div class="g2">
 <div><h3>Switch</h3><div class="card rows"><!--sw--></div></div>
 <div><h3>Segmented: inline, full, icon</h3><div class="card"><div class="row"><span class="g">Units</span><span class="seg"><button class="on">Metric</button><button>Imperial</button></span></div><span class="seg full"><button class="on">System</button><button>Light</button><button>Dark</button></span><div class="row"><span class="g">Daily view</span><span class="seg ic"><button class="on" aria-label="List"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button><button aria-label="Lines"><svg viewBox="0 0 16 16"><path d="M1 11l4-5 4 3 6-6"/></svg></button></span></div></div></div>
@@ -13,7 +13,7 @@
 <div><h3>Settings row: value, pressed, switch</h3><div class="card rows" id="srows"></div></div>
 <div><h3>Reorder row: default, dragging</h3><div class="card rows" id="order"></div></div>
 <div><h3>Buttons</h3><div class="flex"><span class="btn">Done</span><span class="btn p">Pressed</span><button class="btn" disabled>Disabled</button><button class="ib" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div></div>
-<div><h3>Pills</h3><div class="flex"><span class="pill"><svg viewBox="0 0 24 24"><path d="M12 3L1 21h22zM11 10h2v5h-2zm0 6h2v2h-2z" fill-rule="evenodd"/></svg>Warning</span><span class="pill" style="--k:var(--data-rain)"><svg viewBox="0 0 16 16"><path d="M8 1s5 6 5 9a5 5 0 01-10 0c0-3 5-9 5-9z"/></svg>Next hour</span></div></div>
+<div><h3>Signs</h3><div class="flex"><span class="sign"><i><svg viewBox="0 0 24 24"><path d="M12 3L1 21h22zM11 10h2v5h-2zm0 6h2v2h-2z" fill-rule="evenodd"/></svg></i>Rain</span><span class="sign" style="--k:var(--data-rain);--m:var(--color-surface)"><i><svg viewBox="0 0 16 16"><path d="M8 1s5 6 5 9a5 5 0 01-10 0c0-3 5-9 5-9z"/></svg></i>Rain in 15 min</span></div></div>
 <div><h3>Search field: empty, typing</h3><div class="sf"><span>Search for a city</span></div><div class="sf" style="margin-top:8px">Porto</div></div>
 <div><h3>Tile</h3><div class="card tl" style="max-width:180px"><p class="sl">Humidity</p><b>82%</b><div id="mt"></div><p class="sm">Very humid</p></div></div>
 </div></section>
@@ -25,7 +25,7 @@
 <div class="card"><p class="sl">Rain bars, widget on a sky</p><div id="c5" style="background:linear-gradient(135deg,#3A4A63,#63758C);border-radius:var(--radius-card);padding:12px"></div></div>
 <div class="card"><p class="sl">Rain bars, glance</p><div id="c6" style="background:#14427A;border-radius:var(--radius-card);padding:12px"></div></div>
 <div class="card"><p class="sl">Meter: levels</p><div id="m1"></div></div>
-<div class="card"><p class="sl">Meter: range and fill</p><div id="m2"></div></div>
+<div class="card"><p class="sl">Meter: fill</p><div id="m2"></div></div>
 </div><h3>Chart tokens</h3>{{CHARTTOK}}</section>
 <section id="widgets"><h2>Widgets on weather backgrounds</h2><p class="intro">Nimbus Hourly. All text is white; colour is only in icons, bars and temperature lines. The widget looks the same in light and dark mode.</p><div class="g2" id="wg"></div></section>
 <section id="settings"><h2>Settings</h2><p class="intro">One list that shows every current value. Longer choices open a sheet; only Home cards and Nimbus Glance open a page.</p><div class="g2">

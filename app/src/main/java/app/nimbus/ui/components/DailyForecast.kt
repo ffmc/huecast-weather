@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +48,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -53,9 +58,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.nimbus.R
 import app.nimbus.domain.DayPoint
+import app.nimbus.domain.TempStrip
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.domain.lineYs
+import app.nimbus.domain.tempStrip
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.Nimbus
@@ -63,19 +70,19 @@ import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
 
-/** Five- or ten-day forecast: range bars on a shared scale, with tap-to-expand details. */
+/** Five- or ten-day forecast: a temperature strip for each day, with tap-to-expand details. */
 @Composable
 fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val f = LocalFormats.current
     val time = f.time(bundle)
     val days = bundle.daily.take(if (tenDays) 10 else 5)
     if (days.isEmpty()) return
-    val lo = days.minOf { it.tempMin }
-    val hi = days.maxOf { it.tempMax }
     var expanded by rememberSaveable(bundle.place.id) { mutableIntStateOf(-1) }
     var line by rememberSaveable { mutableStateOf(false) }
     val labels = days.map { time.relativeDay(it.date + 12 * 3600, now) }
     val columns = dayColumns(days, labels)
+    val strips = remember(bundle.stripHours, days) { days.map { tempStrip(it.date, bundle.stripHours) } }
+    val hasStrips = strips.any { !it.empty }
     NimbusCard(modifier, padding = 0.dp) {
         Row(
             Modifier.fillMaxWidth().padding(start = Tokens.Space.lg, end = Tokens.Space.md, top = Tokens.Space.xs),
@@ -88,16 +95,18 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
             )
         }
         if (line) DayLines(days, bundle.current.temperature, now, time)
-        else days.forEachIndexed { i, day ->
+        else StripRow(columns, Modifier.padding(horizontal = 18.dp).padding(top = Tokens.Space.xs).offset(y = Tokens.Space.sm)) {
+            BoxWithConstraints(it) { if (hasStrips && maxWidth >= Tokens.Size.iconSm * 4) DayPartIcons(Modifier.fillMaxWidth()) }
+        }
+        if (!line) days.forEachIndexed { i, day ->
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.border)
             DayRow(
                 day = day,
                 label = labels[i],
                 columns = columns,
                 dayNumber = time.dayOfMonth(day.date + 12 * 3600),
-                lo = lo,
-                hi = hi,
-                currentTemp = if (i == 0) bundle.current.temperature else null,
+                strip = strips[i],
+                now = ((now - day.date) / 86_400f).takeIf { it in 0f..1f },
                 expanded = expanded == i,
                 onClick = { expanded = if (expanded == i) -1 else i },
             )
@@ -120,13 +129,23 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
     }
 }
 
-/** Column widths that hold the widest text of the days shown. At large fonts the rain chance goes [below] the icon. */
-private class DayColumns(val day: Dp, val chance: Dp, val low: Dp, val high: Dp, val below: Boolean)
+/** Column widths that hold the widest text of the days shown, so the strip gets the rest. */
+private class DayColumns(val day: Dp, val icon: Dp, val low: Dp, val high: Dp)
 
-private const val CHANCE_BESIDE_MAX_FONT = 1.3f
-private val MIN_RANGE = 32.dp
+private val MIN_STRIP = 32.dp
+private val CHEVRON = 12.dp
 
 private fun chance(day: DayPoint) = if (day.precipProbability >= 10) "${day.precipProbability}%" else ""
+
+/** Leaves the space of every column but the strip's empty, so [content] lines up with the strips below it. */
+@Composable
+private fun StripRow(columns: DayColumns, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+    Row(modifier.fillMaxWidth()) {
+        Spacer(Modifier.width(columns.day + columns.icon + columns.low + Tokens.Space.sm))
+        content(Modifier.weight(1f))
+        Spacer(Modifier.width(Tokens.Space.sm + columns.high + CHEVRON + Tokens.Space.xs))
+    }
+}
 
 @Composable
 private fun dayColumns(days: List<DayPoint>, labels: List<String>): DayColumns {
@@ -136,11 +155,10 @@ private fun dayColumns(days: List<DayPoint>, labels: List<String>): DayColumns {
     val main = MaterialTheme.typography.bodyLarge
     fun widest(texts: List<String>, style: TextStyle) = with(density) { texts.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() + 1.dp }
     return DayColumns(
-        day = maxOf(56.dp, widest(labels, main) + Tokens.Space.sm),
-        chance = widest(days.map(::chance), MaterialTheme.typography.labelMedium).let { if (density.fontScale > CHANCE_BESIDE_MAX_FONT) it else maxOf(42.dp, it + Tokens.Space.xs) },
-        low = maxOf(38.dp, widest(days.map { units.temp(it.tempMin) }, main)),
-        high = maxOf(34.dp, widest(days.map { units.temp(it.tempMax) }, main)),
-        below = density.fontScale > CHANCE_BESIDE_MAX_FONT,
+        day = widest(labels, main) + Tokens.Space.xs,
+        icon = maxOf(Tokens.Size.weatherIconLg, widest(days.map(::chance), MaterialTheme.typography.labelMedium)),
+        low = widest(days.map { units.temp(it.tempMin) }, main) + Tokens.Space.xs,
+        high = widest(days.map { units.temp(it.tempMax) }, main),
     )
 }
 
@@ -150,9 +168,8 @@ private fun DayRow(
     label: String,
     columns: DayColumns,
     dayNumber: Int,
-    lo: Double,
-    hi: Double,
-    currentTemp: Double?,
+    strip: TempStrip,
+    now: Float?,
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
@@ -163,46 +180,46 @@ private fun DayRow(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = Tokens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(columns.day)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = c.text, maxLines = 1)
             Text("$dayNumber", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
-        @Composable
-        fun Chance() = Text(
-            chance(day),
-            style = MaterialTheme.typography.labelMedium,
-            color = c.rain,
-            modifier = Modifier.width(columns.chance),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val chanceStyle = MaterialTheme.typography.labelMedium
+        val chanceHeight = with(LocalDensity.current) { chanceStyle.lineHeight.toDp() }
+        Column(
+            Modifier.width(columns.icon).heightIn(min = Tokens.Size.weatherIconLg + chanceHeight),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             WeatherIcon(day.condition, isDay = true, modifier = Modifier.size(Tokens.Size.weatherIconLg), animated = false)
-            if (columns.below) Chance()
+            if (chance(day).isNotEmpty()) Text(chance(day), style = chanceStyle, color = c.rain, maxLines = 1)
         }
-        if (!columns.below) Chance()
+        val low = units.temp(day.tempMin)
         Text(
-            units.temp(day.tempMin),
+            low,
             style = MaterialTheme.typography.bodyLarge,
             color = c.textSecondary,
-            modifier = Modifier.width(columns.low),
+            modifier = Modifier.width(columns.low).semantics { contentDescription = "Low $low" },
             textAlign = TextAlign.End,
             maxLines = 1,
         )
-        BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            if (maxWidth >= MIN_RANGE) RangeMeter(day.tempMin, day.tempMax, lo, hi, currentTemp, Modifier.fillMaxWidth())
+        BoxWithConstraints(Modifier.weight(1f).padding(horizontal = Tokens.Space.sm)) {
+            if (maxWidth >= MIN_STRIP && !strip.empty) TemperatureStrip(strip, now, Modifier.fillMaxWidth())
         }
+        val high = units.temp(day.tempMax)
         Text(
-            units.temp(day.tempMax),
+            high,
             style = MaterialTheme.typography.bodyLarge,
             color = c.text,
-            modifier = Modifier.width(columns.high),
+            modifier = Modifier.width(columns.high).semantics { contentDescription = "High $high" },
+            textAlign = TextAlign.End,
             maxLines = 1,
         )
-        Canvas(Modifier.size(12.dp).graphicsLayer { rotationZ = chevron }) {
+        Spacer(Modifier.width(Tokens.Space.xs))
+        Canvas(Modifier.size(CHEVRON).graphicsLayer { rotationZ = chevron }) {
             val w = size.width
             val stroke = 1.6.dp.toPx()
             drawLine(c.textSecondary, Offset(w * 0.15f, w * 0.35f), Offset(w * 0.5f, w * 0.7f), stroke)

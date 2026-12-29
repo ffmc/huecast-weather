@@ -34,7 +34,7 @@ class WeatherRepository(
         return locks.getOrPut(key) { Mutex() }.withLock {
             val now = System.currentTimeMillis() / 1000
             val cached = cached(place, model)
-            if (!force && cached != null && now - cached.fetchedAt < 15 * 60 && cached.sameSpot(place) && cached.air?.hourly?.isEmpty() != true) {
+            if (!force && cached != null && now - cached.fetchedAt < 15 * 60 && cached.sameSpot(place) && cached.air?.hourly?.isEmpty() != true && cached.stripHours.isNotEmpty()) {
                 return@withLock cached.copy(place = place)
             }
             fetch(place, now, model).also { save(key, it) }
@@ -59,6 +59,7 @@ class WeatherRepository(
             daily = forecast.daily,
             yesterdayTemp = forecast.yesterdayTemp,
             past = forecast.past,
+            stripHours = forecast.stripHours,
             air = air.await(),
             alerts = alertList.orEmpty(),
             alertsSupported = supported && alertList != null,

@@ -2,6 +2,7 @@ package app.nimbus
 
 import app.nimbus.data.AlertsApi
 import app.nimbus.data.AppJson
+import app.nimbus.domain.Hazard
 import app.nimbus.domain.Place
 import app.nimbus.domain.Severity
 import okhttp3.OkHttpClient
@@ -52,6 +53,15 @@ class AlertsParsingTest {
         assertEquals(listOf("pt-1"), alerts.map { it.id })
         assertEquals("Rain", alerts[0].event)
         assertEquals(Severity.Moderate, alerts[0].severity)
+    }
+
+    @Test fun meteoAlarmSkipsGreenAndReadsTheType() {
+        fun entry(id: String, level: String, type: String) = """{"uuid":"$id","alert":{"identifier":"$id","info":[{"language":"en","event":"Orange Warning",
+            "expires":"2026-12-20T21:00:00+00:00","area":[{"areaDesc":"Attica"}],
+            "parameter":[{"valueName":"awareness_level","value":"$level"},{"valueName":"awareness_type","value":"$type"}]}]}}"""
+        val body = """{"warnings":[${entry("a", "1; green; Minor", "4; Fog")},${entry("b", "3; Orange; Severe", "10; Rain")},${entry("c", "3; Orange; Severe", "3; Thunderstorm")}]}"""
+        val alerts = api.parseMeteoAlarm(body, Place("g", "Athens", region = "Attica", countryCode = "GR", latitude = 38.0, longitude = 23.7), now = 1797760800L)
+        assertEquals(listOf(Hazard.Rain, Hazard.Storm), alerts.map { it.hazard })
     }
 
     @Test fun coverage() {

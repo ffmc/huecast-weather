@@ -1,12 +1,5 @@
 package app.nimbus.widget
 
-import kotlin.math.roundToInt
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
-import app.nimbus.domain.IconSet
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -26,33 +19,38 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
-import androidx.glance.ColorFilter
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
-import androidx.glance.currentState
 import androidx.glance.GlanceModifier
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.background
 import androidx.glance.appwidget.provideContent
 import androidx.glance.color.ColorProvider
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -75,25 +73,32 @@ import app.nimbus.MainActivity
 import app.nimbus.R
 import app.nimbus.domain.Condition
 import app.nimbus.domain.DayPoint
-import app.nimbus.domain.europeanAqiLabel
 import app.nimbus.domain.GlanceChart
 import app.nimbus.domain.HourPoint
+import app.nimbus.domain.IconSet
 import app.nimbus.domain.Outlook
 import app.nimbus.domain.RainScale
 import app.nimbus.domain.Signal
 import app.nimbus.domain.TempPalette
+import app.nimbus.domain.TempStrip
 import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherBundle
+import app.nimbus.domain.europeanAqiLabel
 import app.nimbus.domain.lineYs
+import app.nimbus.domain.runs
 import app.nimbus.domain.smoothSegments
+import app.nimbus.domain.tempStrip
 import app.nimbus.graph
+import app.nimbus.ui.components.DAY_PARTS
+import app.nimbus.ui.components.stripStops
 import app.nimbus.ui.icons.WeatherIconPainter
 import app.nimbus.ui.theme.DarkNimbus
 import app.nimbus.ui.theme.LightNimbus
 import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -133,7 +138,7 @@ object WidgetData {
         val place = g.settings.chosenWidgetPlace() ?: g.settings.lastLocation.first() ?: g.settings.savedPlaces.first().firstOrNull() ?: return null
         val now = System.currentTimeMillis() / 1000
         val cached = g.repository.cached(place)
-        val bundle = if (fetch && (cached == null || now - cached.fetchedAt > 60 * 60)) {
+        val bundle = if (fetch && (cached == null || now - cached.fetchedAt > 60 * 60 || cached.stripHours.isEmpty())) {
             withTimeoutOrNull(20_000) { runCatching { g.repository.weather(place) }.getOrNull() } ?: cached
         } else cached
         bundle ?: return null
@@ -172,7 +177,7 @@ private object Ink {
     val precip get() = if (plain) mode.rain.toArgb() else Tokens.Widget.rainOnSky
     val precipText get() = if (plain) mode.rain.toArgb() else main
     val sun get() = mode.sun.toArgb()
-    /** Chart rules, dividers and the empty part of a range bar. */
+    /** Chart rules, dividers and the hours of a strip without a forecast. */
     val rule get() = if (plain) mode.border.toArgb() else ColorUtils.setAlphaComponent(main, 0x55)
 }
 
@@ -210,24 +215,44 @@ private fun croppedIcon(condition: Condition, isDay: Boolean, painter: WeatherIc
     return Bitmap.createBitmap(bmp, x, y, drawn.maxOf { it % px } - x + 1, drawn.last() / px - y + 1)
 }
 
-/** Temperature range bar as a bitmap: Glance cannot draw gradients itself. */
-private fun rangeBar(min: Double, max: Double, lo: Double, hi: Double, palette: TempPalette): ImageProvider {
-    val w = 360
-    val h = 14
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+/** The app's temperature strip as a bitmap: Glance cannot draw gradients itself. */
+private fun stripImage(strip: TempStrip, widthDp: Int, palette: TempPalette): ImageProvider {
+    val k = 3f
+    val w = widthDp * k
+    val h = Tokens.Chart.meter * k
+    val top = (STRIP_HEIGHT * k - h) / 2
+    val bmp = Bitmap.createBitmap(w.toInt(), (STRIP_HEIGHT * k).toInt(), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    p.color = Ink.rule
-    c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, p)
-    val span = (hi - lo).coerceAtLeast(1.0)
-    val x0 = ((min - lo) / span * w).toFloat()
-    val x1 = maxOf(((max - lo) / span * w).toFloat(), x0 + h)
-    p.alpha = 0xFF // opaque, so the gradient isn't faded by the track's alpha
-    p.shader = LinearGradient(
-        x0, 0f, x1, 0f,
-        WeatherPalette.temperature(min, palette).toArgb(), WeatherPalette.temperature(max, palette).toArgb(), Shader.TileMode.CLAMP,
+    val hour = w / 24
+    strip.rain.forEach {
+        val y = top + h + Tokens.Space.xxs.value * k
+        p.color = Ink.bar
+        c.drawRoundRect(RectF(it.first * hour, y, (it.last + 1) * hour, y + RAIN_LINE * k), k, k, p)
+    }
+    val half = Tokens.Chart.stripGap * k / 2
+    val end = h / 2
+    val inner = Tokens.Chart.stripInnerRadius * k
+    c.clipPath(
+        Path().apply {
+            for (i in 0..3) {
+                val left = if (i == 0) end else inner
+                val right = if (i == 3) end else inner
+                addRoundRect(
+                    RectF(i * 6 * hour + if (i > 0) half else 0f, top, (i + 1) * 6 * hour - if (i < 3) half else 0f, top + h),
+                    floatArrayOf(left, left, right, right, right, right, left, left), Path.Direction.CW,
+                )
+            }
+        },
     )
-    c.drawRoundRect(RectF(x0, 0f, x1, h.toFloat()), h / 2f, h / 2f, p)
+    val temps = strip.softened()
+    val stops = stripStops(temps, null, palette)
+    val gradient = LinearGradient(0f, 0f, w, 0f, stops.map { it.second.toArgb() }.toIntArray(), stops.map { it.first }.toFloatArray(), Shader.TileMode.CLAMP)
+    temps.indices.groupBy { temps[it] != null }.forEach { (known, hours) ->
+        p.color = if (known) Ink.main else Ink.rule
+        p.shader = if (known) gradient else null
+        hours.runs().forEach { c.drawRect(it.first * hour, top, (it.last + 1) * hour, top + h, p) }
+    }
     return ImageProvider(bmp)
 }
 
@@ -429,6 +454,10 @@ private const val DAY_BAR = 34
 private const val BAR_PADDING = 6
 private const val WIDE_DAY_BAR = 72 + 2 * BAR_PADDING
 private const val DAYS_GAP = 8
+/** The strip with room for its rain line, and as much above it to keep it level with the text. */
+private const val STRIP_HEIGHT = 14
+private const val RAIN_LINE = 2
+private const val PARTS_ROW = 14
 private const val DAY_LANE = 48
 private const val DAY_LANE_GAP = 10
 /** For the three-column layout, where the chart may be lower. */
@@ -649,7 +678,8 @@ private fun fit(steps: List<Step>, height: Int, lines: TodayLines): Fit {
     return fit
 }
 
-private fun daysHeight(days: Int, fs: TextScale) = if (days > 0) DAYS_GAP + days * DAY_ROW.sc(fs) else 0
+/** [parts] is the row of icons above the strips. Choosing the days always counts it, so a wider widget that gains it keeps its days. Large fonts have no room for it. */
+private fun daysHeight(days: Int, fs: TextScale, parts: Boolean = true) = if (days > 0) DAYS_GAP + (if (parts && fs.rows <= LARGE) PARTS_ROW else 0) + days * DAY_ROW.sc(fs) else 0
 
 /** Today's metrics below the temperature, evenly spaced. Spare height goes above them [besideChart], to keep the last row level with the chart's, and below them otherwise. */
 @Composable
@@ -958,13 +988,23 @@ private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, p
     }
     val labels = if (room >= withDate) dated else names
     val labelWidth = wide(labels)
+    val strips = days.map { tempStrip(it.date, m.bundle.stripHours) }
+    val barStart = labelWidth + DAY_ICON + 6 + columns.sumOf { it.width } + degrees + BAR_PADDING
+    val barWidth = width - barStart - BAR_PADDING - degrees
+    val showParts = fs.rows <= LARGE && barWidth >= 4 * DAY_MARK && strips.any { !it.empty }
 }
 
 @Composable
 private fun DayRows(m: WidgetModel, c: DayColumns) {
     val rowH = DAY_ROW.sc(LocalFs.current)
-    val lo = c.days.minOfOrNull { it.tempMin } ?: 0.0
-    val hi = c.days.maxOfOrNull { it.tempMax } ?: 0.0
+    if (c.showParts) Row(GlanceModifier.fillMaxWidth().height(PARTS_ROW.dp)) {
+        Spacer(GlanceModifier.width(c.barStart.dp))
+        Row(GlanceModifier.width(c.barWidth.dp)) {
+            DAY_PARTS.forEach { (icon, name) ->
+                Box(GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) { MeasureIcon(icon, W.secondary, name, DAY_MARK) }
+            }
+        }
+    }
     // Glance caps a Column at 10 children, so the day rows get their own.
     Column(GlanceModifier.fillMaxWidth()) {
         c.days.forEachIndexed { i, d ->
@@ -996,11 +1036,12 @@ private fun DayRows(m: WidgetModel, c: DayColumns) {
                     maxLines = 1,
                 )
                 if (!c.showBar) Spacer(GlanceModifier.width(DAY_GAP.dp))
-                if (c.showBar) Image(
-                    rangeBar(d.tempMin, d.tempMax, lo, hi, m.palette),
+                if (c.showBar && c.strips[i].empty) Spacer(GlanceModifier.defaultWeight())
+                else if (c.showBar) Image(
+                    stripImage(c.strips[i], c.barWidth, m.palette),
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.defaultWeight().height(Tokens.Chart.meter.dp).padding(horizontal = BAR_PADDING.dp),
+                    modifier = GlanceModifier.defaultWeight().height(STRIP_HEIGHT.dp).padding(horizontal = BAR_PADDING.dp),
                 )
                 Text(
                     m.units.temp(d.tempMax),
@@ -1042,7 +1083,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int) {
     val fit = fit(if (large) largeFontSteps else hourlySteps, height, lines)
     val days = DayColumns(m, m.days.take(fit.days), width, fs)
     val withDays = days.days.size >= 2 && days.fits
-    val top = if (withDays) height - daysHeight(days.days.size, fs) else height
+    val top = if (withDays) height - daysHeight(days.days.size, fs, days.showParts) else height
     val beside = width - left - GAP - GUTTER
     Column(GlanceModifier.fillMaxSize()) {
         if (beside < 2 * column || !withAmount && width < HOURS_FROM) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit, besideChart = false)
@@ -1112,7 +1153,7 @@ private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lin
         }
         return
     }
-    val block = if (withDays) height - daysHeight(days.days.size, fs) else height
+    val block = if (withDays) height - daysHeight(days.days.size, fs, days.showParts) else height
     Column(GlanceModifier.fillMaxSize()) {
         CurrentColumn(m, GlanceModifier.fillMaxWidth().height(block.dp), block, lines, listed, besideChart = false)
         if (withDays) {

@@ -92,7 +92,7 @@ class HideAndSettingsTest {
     @Test fun warningPillOpensAlerts() {
         page()
         compose.onNodeWithText("Yellow rain warning", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Warning").performClick()
+        compose.onNodeWithContentDescription("Rain, moderate warning").performClick()
         compose.onAllNodesWithText("Yellow rain warning", substring = true).onFirst().assertExists()
     }
 

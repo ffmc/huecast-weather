@@ -2,14 +2,18 @@ package app.nimbus.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -23,11 +27,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.nimbus.R
+import app.nimbus.domain.TempPalette
+import app.nimbus.domain.TempStrip
+import app.nimbus.domain.runs
 import app.nimbus.domain.smoothSegments
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.Nimbus
@@ -136,23 +146,83 @@ fun LevelMeter(bands: List<Band>, value: Double, edges: Boolean = false) {
     }
 }
 
-/** A day's low and high on the week's range, coloured by temperature. */
+/** One day's temperatures in four blocks of six hours, with a line below the wet hours. [now] is how much of the day has passed. */
 @Composable
-fun RangeMeter(min: Double, max: Double, lo: Double, hi: Double, current: Double?, modifier: Modifier = Modifier) {
+fun TemperatureStrip(strip: TempStrip, now: Float?, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
     val palette = LocalTempPalette.current
-    Canvas(modifier.height(METER_HEIGHT)) {
-        val h = Tokens.Chart.meter.dp.toPx()
-        val span = (hi - lo).coerceAtLeast(1.0)
-        fun x(t: Double) = ((t - lo) / span * size.width).toFloat()
-        track(Brush.linearGradient(listOf(c.border, c.border)), 0f, size.width)
-        val width = maxOf(x(max) - x(min), h)
-        val from = x(min).coerceAtMost(size.width - width)
-        track(
-            Brush.horizontalGradient(listOf(WeatherPalette.temperature(min, palette), WeatherPalette.temperature(max, palette)), from, from + width),
-            from, width,
-        )
-        if (current != null) marker(x(current.coerceIn(min, max)), c)
+    val gap = Tokens.Space.xxs
+    val line = Tokens.Chart.line.dp
+    Canvas(modifier.height(Tokens.Chart.strip.dp + (gap + line) * 2)) {
+        val h = Tokens.Chart.strip.dp.toPx()
+        val top = (size.height - h) / 2
+        val hour = size.width / 24
+        val end = CornerRadius(h / 2)
+        val inner = CornerRadius(Tokens.Chart.stripInnerRadius.dp.toPx())
+        val blocks = Path().apply {
+            val half = Tokens.Chart.stripGap.dp.toPx() / 2
+            for (i in 0..3) {
+                val left = if (i == 0) end else inner
+                val right = if (i == 3) end else inner
+                addRoundRect(
+                    RoundRect(
+                        i * 6 * hour + if (i > 0) half else 0f, top, (i + 1) * 6 * hour - if (i < 3) half else 0f, top + h,
+                        topLeftCornerRadius = left, topRightCornerRadius = right, bottomRightCornerRadius = right, bottomLeftCornerRadius = left,
+                    ),
+                )
+            }
+        }
+        clipPath(blocks) {
+            drawRect(c.border, Offset(0f, top), Size(size.width, h))
+            val temps = strip.softened()
+            val brush = Brush.horizontalGradient(*stripStops(temps, now, palette), startX = 0f, endX = size.width)
+            temps.indices.filter { temps[it] != null }.runs().forEach {
+                val at = Offset(it.first * hour, top)
+                val run = Size((it.last - it.first + 1) * hour, h)
+                drawRect(c.surface, at, run)
+                drawRect(brush, at, run)
+            }
+        }
+        strip.rain.forEach {
+            val thick = line.toPx()
+            drawRoundRect(
+                c.rain, Offset(it.first * hour, top + h + gap.toPx()), Size((it.last - it.first + 1) * hour, thick), CornerRadius(thick / 2),
+            )
+        }
+        if (now != null) marker(now * size.width, c)
+    }
+}
+
+private const val FADE_HOURS = 3f
+
+/** The strip's colours every half hour, dimmed before [now]. */
+internal fun stripStops(temps: List<Double?>, now: Float?, palette: TempPalette): Array<Pair<Float, Color>> =
+    (0..48).mapNotNull { i ->
+        val hour = i / 2f
+        val a = temps.getOrNull((hour - 0.5f).toInt().coerceIn(0, 23))
+        val b = temps.getOrNull((hour + 0.5f).toInt().coerceIn(0, 23))
+        val temp = if (a != null && b != null) (a + b) / 2 else a ?: b ?: return@mapNotNull null
+        val shown = if (now == null) 1f else (1 - (now * 24 - hour) / FADE_HOURS).coerceIn(0f, 1f)
+        val past = Tokens.Chart.stripPastOpacity
+        hour / 24 to WeatherPalette.temperature(temp, palette).copy(alpha = past + (1 - past) * shown)
+    }.toTypedArray()
+
+internal val DAY_PARTS = listOf(
+    R.drawable.ic_part_night to "Night",
+    R.drawable.ic_part_morning to "Morning",
+    R.drawable.ic_part_afternoon to "Afternoon",
+    R.drawable.ic_part_evening to "Evening",
+)
+
+/** An icon for each of a [TemperatureStrip]'s blocks. */
+@Composable
+fun DayPartIcons(modifier: Modifier = Modifier) {
+    Row(modifier) {
+        DAY_PARTS.forEach { (icon, name) ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = name, tint = Nimbus.colors.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm))
+            }
+        }
     }
 }
 

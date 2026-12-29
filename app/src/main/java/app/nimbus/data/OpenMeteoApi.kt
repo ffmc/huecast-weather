@@ -9,6 +9,7 @@ import app.nimbus.domain.ForecastModel
 import app.nimbus.domain.HourPoint
 import app.nimbus.domain.MinutePoint
 import app.nimbus.domain.Place
+import app.nimbus.domain.StripHour
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -25,6 +26,7 @@ data class Forecast(
     val daily: List<DayPoint>,
     val yesterdayTemp: Double? = null,
     val past: List<HourPoint> = emptyList(),
+    val stripHours: List<StripHour> = emptyList(),
 )
 
 class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
@@ -37,7 +39,7 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
             .addQueryParameter("timezone", "auto")
             .addQueryParameter("timeformat", "unixtime")
             .addQueryParameter("forecast_days", "10")
-            .addQueryParameter("forecast_hours", "49")
+            .addQueryParameter("forecast_hours", "241")
             .addQueryParameter("past_hours", "24")
             .addQueryParameter("forecast_minutely_15", "9")
             .addQueryParameter("current", CURRENT)
@@ -121,6 +123,8 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
     }
 }
 
+private const val HOURS_AHEAD = 48
+
 // ---- DTOs ----
 
 @Serializable
@@ -178,7 +182,9 @@ private class ForecastDto(
                     visibility = h.visibility.at(i),
                     windGust = h.windGust.at(i + 1),
                 )
-            }.let { all -> all.filter { it.time >= hourStart } },
+            }.let { all -> all.filter { it.time >= hourStart }.take(HOURS_AHEAD) },
+            stripHours = h?.time.orEmpty().withIndex().filter { (i, _) -> h!!.temperature.at(i, Double.NaN).isFinite() && h.temperature.at(i + 1, Double.NaN).isFinite() }
+                .map { (i, t) -> StripHour(t, h!!.temperature.at(i), h.precipitation.at(i + 1)) },
             past = h?.time.orEmpty().indices.filter { h!!.time!![it] < hourStart }.map { i ->
                 HourPoint(
                     time = h!!.time!![i],
