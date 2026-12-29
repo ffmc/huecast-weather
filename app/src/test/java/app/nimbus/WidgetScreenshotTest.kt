@@ -49,10 +49,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Wraps a Nimbus widget so it renders a fixed model instead of loading data. */
-private class Fixed(private val inner: GlanceAppWidget, private val model: WidgetModel) : GlanceAppWidget() {
+private class Fixed(private val inner: GlanceAppWidget, private val model: WidgetModel, private val swapped: Boolean) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { if (inner is OutlookWidget) inner.Frame(model) else (inner as NimbusWidget).Frame(model) }
+        provideContent { if (inner is OutlookWidget) inner.Frame(model) else (inner as NimbusWidget).Frame(model, swapped) }
     }
 }
 
@@ -88,8 +88,8 @@ class Shown(val root: View, val fontScale: Float) {
 private fun View.tree(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).tree() } else emptyList()
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-internal suspend fun compose(context: Context, inner: GlanceAppWidget, model: WidgetModel, w: Int, h: Int): RemoteViews =
-    Fixed(inner, model).compose(context, size = DpSize(w.dp, h.dp))
+internal suspend fun compose(context: Context, inner: GlanceAppWidget, model: WidgetModel, w: Int, h: Int, swapped: Boolean = false): RemoteViews =
+    Fixed(inner, model, swapped).compose(context, size = DpSize(w.dp, h.dp))
 
 /** Puts [views] in [frame] at the widget's exact size. */
 internal fun layOut(context: Context, views: RemoteViews, w: Int, h: Int, frame: FrameLayout): View {
@@ -113,14 +113,14 @@ fun widgetViews(widget: GlanceAppWidget, w: Int, h: Int, fontScale: Float = 1f, 
     widgetViews(widget, listOf(w to h), fontScale, daily, SampleData.rainy()).single()
 
 /** Many sizes at once, because Glance waits 200 ms before each drawing. */
-internal fun widgetViews(widget: GlanceAppWidget, sizes: List<Pair<Int, Int>>, fontScale: Float, daily: Boolean, bundle: WeatherBundle): List<Shown> {
+internal fun widgetViews(widget: GlanceAppWidget, sizes: List<Pair<Int, Int>>, fontScale: Float, daily: Boolean, bundle: WeatherBundle, swapped: Boolean = false): List<Shown> {
     RuntimeEnvironment.setFontScale(fontScale)
     val context = ApplicationProvider.getApplicationContext<Context>()
     val model = widgetModel(bundle)
     return sizes.chunked(40).flatMap { some ->
         // The bitmaps are outside the Java heap, so nothing else makes it collect them.
         System.gc()
-        runBlocking { some.map { (w, h) -> async { compose(context, if (daily) DailyWidget() else widget, model, w, h) } }.awaitAll() }.zip(some) { views, (w, h) ->
+        runBlocking { some.map { (w, h) -> async { compose(context, if (daily) DailyWidget() else widget, model, w, h, swapped) } }.awaitAll() }.zip(some) { views, (w, h) ->
             Shown(layOut(context, views, w, h, FrameLayout(context)), fontScale).also { shown ->
                 // A sweep keeps hundreds of these, so the drawings must go.
                 shown.root.tree().filterIsInstance<ImageView>().forEach { it.setImageDrawable(null) }
@@ -155,7 +155,7 @@ internal fun wetAndWindy() = ahead(rain = true, gust = 55.0)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xxhdpi")
 class WidgetScreenshotTest {
-    internal fun widget(name: String, inner: GlanceAppWidget, w: Int, h: Int, dark: Boolean, palette: app.nimbus.domain.TempPalette = app.nimbus.domain.TempPalette.Current, daily: Boolean = false, fontScale: Float = 1f, bundle: WeatherBundle = SampleData.rainy(), system: UnitSystem = UnitSystem.Metric, iconSet: app.nimbus.domain.IconSet = app.nimbus.domain.IconSet.Soft, plain: Boolean = false, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto) {
+    internal fun widget(name: String, inner: GlanceAppWidget, w: Int, h: Int, dark: Boolean, palette: app.nimbus.domain.TempPalette = app.nimbus.domain.TempPalette.Current, daily: Boolean = false, fontScale: Float = 1f, bundle: WeatherBundle = SampleData.rainy(), system: UnitSystem = UnitSystem.Metric, iconSet: app.nimbus.domain.IconSet = app.nimbus.domain.IconSet.Soft, plain: Boolean = false, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto, swapped: Boolean = false) {
         RuntimeEnvironment.setFontScale(fontScale)
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -170,12 +170,14 @@ class WidgetScreenshotTest {
             )
             setPadding(pad, pad, pad, pad)
         }
-        layOut(context, runBlocking { compose(context, if (daily) DailyWidget() else inner, model, w, h) }, w, h, frame)
+        layOut(context, runBlocking { compose(context, if (daily) DailyWidget() else inner, model, w, h, swapped) }, w, h, frame)
         val bmp = android.graphics.Bitmap.createBitmap(frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888)
         frame.draw(android.graphics.Canvas(bmp))
         bmp.captureRoboImage("screenshots/$name.png")
     }
 
+    @Test fun widgetSwappedDark() = widget("widget_swapped_dark", NimbusWidget(), 360, 170, true, swapped = true)
+    @Test fun widgetDailySwappedDark() = widget("widget_daily_swapped_dark", NimbusWidget(), 360, 170, true, daily = true, swapped = true)
     @Test fun widgetPlainDark() = widget("widget_plain_dark", NimbusWidget(), 360, 170, true, plain = true)
     @Test fun widgetPlainLight() = widget("widget_plain_light", NimbusWidget(), 360, 170, false, plain = true)
     @Test fun widgetPlainLightLarge() = widget("widget_plain_light_large", NimbusWidget(), 360, 380, false, plain = true)

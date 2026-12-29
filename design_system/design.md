@@ -385,9 +385,11 @@ These rules apply to every chart, in the app and on widgets.
 - The blocks are named once, above the first day, by small outline icons centred on them: moon, sunrise, sun and sunset. They are always `textSecondary`, so they do not look like the coloured weather icons, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
 - The low is on the left of the strip in `textSecondary`, the high on the right in `textPrimary`. The rain chance sits under the weather icon.
 - `app`: the strip leaves when less than 32 dp is free.
-- `widget`: `chart.meter` high, without the marker or dimmed hours. The rain line follows the rain bars' colours on a sky. The icons above it are 12 dp and show from 48 dp of strip; choosing how many days fit always counts their row, so widening a widget never removes a day. Above 130% font size they leave, to keep the day rows. The rain chance stays beside the weather icon.
+- `widget`: `chart.meter` high, without the marker or dimmed hours. The rain line follows the rain bars' colours on a sky. The icons above it are 12 dp, midway between the line above and the first strip, and show from 48 dp of strip; choosing how many days fit always counts their row, so widening a widget never removes a day. Above 130% font size they leave, to keep the day rows. The rain chance stays beside the weather icon.
 
 ### Widgets
+
+**Touch.** A touch on a widget opens the app. On Nimbus Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
 
 **Resizing.** A widget is the same widget at every size. Making it larger only adds; making it smaller only takes away.
 - **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.
