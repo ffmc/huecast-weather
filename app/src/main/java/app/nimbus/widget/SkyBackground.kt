@@ -20,7 +20,7 @@ object SkyBackground {
     fun bitmap(w: Int, h: Int, corner: Float, condition: Condition, isDay: Boolean): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val (from, to) = WeatherPalette.skyGradient(condition, isDay).let { it.first.toArgb() to it.second.toArgb() }
+        val (from, to) = WeatherPalette.widgetSky(condition, isDay).let { it.first.toArgb() to it.second.toArgb() }
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), from, to, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)

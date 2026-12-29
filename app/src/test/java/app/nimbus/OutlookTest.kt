@@ -8,8 +8,10 @@ import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherAlert
 import app.nimbus.domain.WeatherBundle
+import app.nimbus.domain.level
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.preview.SampleData.NOW
+import app.nimbus.widget.glanceBarHeight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -146,6 +148,13 @@ class OutlookTest {
         assertEquals(true, outlook(bundle(rain = 12..13), hidden = hidden).rough)
         assertEquals(true, outlook(bundle(gust = mapOf(14..16 to 55.0)), hidden = hidden).rough)
         assertEquals(false, outlook(bundle(temp = { if (it in 14..17) 34.0 else 29.0 })).rough)
+    }
+
+    @Test fun lightRainIsVisibleInTheGlanceChart() {
+        assertEquals(100 * level(0.5), glanceBarHeight(0.5, 100f), 0.01f)
+        assertEquals(14.3f, glanceBarHeight(0.5, 100f), 0.1f)
+        assertEquals(38.8f, glanceBarHeight(2.0, 100f), 0.1f)
+        assertEquals(100f, glanceBarHeight(16.0, 100f), 0.01f)
     }
 
     @Test fun noHoursLeft() = assertEquals("No forecast yet", text(bundle().copy(hourly = emptyList()), NOW + 100 * h).first())

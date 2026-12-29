@@ -3,8 +3,15 @@ package app.nimbus
 import android.app.Application
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Rect
+import android.util.DisplayMetrics
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.RemoteViews
+import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -29,6 +36,8 @@ import app.nimbus.widget.NimbusWidget
 import app.nimbus.widget.OutlookWidget
 import app.nimbus.widget.WidgetModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,29 +46,107 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
+/** Wraps a Nimbus widget so it renders a fixed model instead of loading data. */
+private class Fixed(private val inner: GlanceAppWidget, private val model: WidgetModel) : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent { if (inner is OutlookWidget) inner.Frame(model) else (inner as NimbusWidget).Frame(model) }
+    }
+}
+
+/** What one widget shows at one size. */
+class Shown(val root: View, val fontScale: Float) {
+    private val views: List<View> = root.tree()
+    val texts: List<TextView> = views.filterIsInstance<TextView>()
+    val iconViews: List<ImageView> = views.filterIsInstance<ImageView>().filter { it.contentDescription != null }
+    val icons: List<String> = iconViews.map { it.contentDescription.toString() }
+    private val display = DisplayMetrics().apply { setTo(root.resources.displayMetrics) }
+
+    /** A text size in px, at the font size this was drawn with. */
+    fun px(sp: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), display)
+
+    /** Position in the widget, in px. */
+    fun bounds(v: View) = Rect(0, 0, v.width, v.height).also { (root as ViewGroup).offsetDescendantRectToMyCoords(v, it) }
+
+    /** The texts in the smallest group around [icon] that has any. */
+    fun textsBeside(icon: ImageView): List<TextView> =
+        generateSequence(icon.parent as? View) { it.parent as? View }.map { it.tree().filterIsInstance<TextView>() }.first { it.isNotEmpty() }
+    fun beside(icon: ImageView): String = textsBeside(icon).joinToString(" ") { it.text }
+}
+
+private fun View.tree(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).tree() } else emptyList()
+
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+private suspend fun compose(context: Context, inner: GlanceAppWidget, model: WidgetModel, w: Int, h: Int): RemoteViews =
+    Fixed(inner, model).compose(context, size = DpSize(w.dp, h.dp))
+
+/** Puts [views] in [frame] at the widget's exact size. */
+private fun layOut(context: Context, views: RemoteViews, w: Int, h: Int, frame: FrameLayout): View {
+    val density = context.resources.displayMetrics.density
+    val child = views.apply(context, frame)
+    frame.addView(child, FrameLayout.LayoutParams((w * density).toInt(), (h * density).toInt()))
+    val spec = { px: Int -> View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY) }
+    val fw = (w * density).toInt() + frame.paddingLeft + frame.paddingRight
+    val fh = (h * density).toInt() + frame.paddingTop + frame.paddingBottom
+    frame.measure(spec(fw), spec(fh))
+    frame.layout(0, 0, fw, fh)
+    return child
+}
+
+internal fun widgetModel(bundle: WeatherBundle, system: UnitSystem = UnitSystem.Metric, palette: app.nimbus.domain.TempPalette = app.nimbus.domain.TempPalette.Current, iconSet: app.nimbus.domain.IconSet = app.nimbus.domain.IconSet.Soft, plain: Boolean = false, light: Boolean = false, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto) = WidgetModel(
+    bundle, SampleData.NOW + 60, UnitFormatter(system),
+    TimeFormat(bundle.utcOffsetSeconds, true, Locale.UK), palette, iconSet, plain, light, glanceChart = chart,
+)
+
+fun widgetViews(widget: GlanceAppWidget, w: Int, h: Int, fontScale: Float = 1f, daily: Boolean = false): Shown =
+    widgetViews(widget, listOf(w to h), fontScale, daily, SampleData.rainy()).single()
+
+/** Many sizes at once, because Glance waits 200 ms before each drawing. */
+internal fun widgetViews(widget: GlanceAppWidget, sizes: List<Pair<Int, Int>>, fontScale: Float, daily: Boolean, bundle: WeatherBundle): List<Shown> {
+    RuntimeEnvironment.setFontScale(fontScale)
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val model = widgetModel(bundle)
+    return sizes.chunked(40).flatMap { some ->
+        runBlocking { some.map { (w, h) -> async { compose(context, if (daily) DailyWidget() else widget, model, w, h) } }.awaitAll() }.zip(some) { views, (w, h) ->
+            Shown(layOut(context, views, w, h, FrameLayout(context)), fontScale).also { shown ->
+                // A sweep keeps hundreds of these, so the drawings must go.
+                shown.root.tree().filterIsInstance<ImageView>().forEach { it.setImageDrawable(null) }
+            }
+        }
+    }
+}
+
+/** Overcast morning with rain, gusts, heat, a drop or a warning ahead, as asked. */
+internal fun ahead(rain: Boolean = false, gust: Double = 34.0, peak: Double = 18.0, evening: Double = 13.0, warning: Boolean = false): WeatherBundle {
+    val b = SampleData.rainy()
+    val mm = mapOf(2 to 0.6, 3 to 0.9, 4 to 0.5, 5 to 0.3, 6 to 0.1)
+    return b.copy(
+        current = b.current.copy(windGust = 34.0),
+        minutely = b.minutely.map { it.copy(precipitation = 0.0) },
+        hourly = b.hourly.mapIndexed { i, h ->
+            val wet = if (rain) mm[i] ?: 0.0 else 0.0
+            h.copy(
+                precipitation = wet, precipProbability = if (wet > 0) 85 else 10, weatherCode = if (wet > 0) 61 else 3,
+                temperature = if (i in 3..7) peak else if (i > 7) evening else 14.0,
+                windGust = if (i in 4..7) gust - (i - 5) * (i - 5) else minOf(gust, 34.0) - i % 4,
+            )
+        },
+        alerts = if (warning) listOf(b.alerts.first().copy(event = "Orange wind warning", severity = app.nimbus.domain.Severity.Severe, onset = SampleData.NOW + 2 * 3600, expires = SampleData.NOW + 20 * 3600)) else emptyList(),
+    )
+}
+
+internal fun wetAndWindy() = ahead(rain = true, gust = 55.0)
+
 /** Renders the widgets with sample data, next to the screens of [ScreenshotTest]. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xxhdpi")
 class WidgetScreenshotTest {
-    /** Wraps a Nimbus widget so it renders a fixed model instead of loading data. */
-    private class Fixed(private val inner: GlanceAppWidget, private val model: WidgetModel) : GlanceAppWidget() {
-        override val sizeMode = SizeMode.Exact
-        override suspend fun provideGlance(context: Context, id: GlanceId) {
-            provideContent { if (inner is OutlookWidget) inner.Frame(model) else (inner as NimbusWidget).Frame(model) }
-        }
-    }
-
-    @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-    private fun widget(name: String, inner: GlanceAppWidget, w: Int, h: Int, dark: Boolean, palette: app.nimbus.domain.TempPalette = app.nimbus.domain.TempPalette.Current, daily: Boolean = false, fontScale: Float = 1f, bundle: WeatherBundle = SampleData.rainy(), system: UnitSystem = UnitSystem.Metric, iconSet: app.nimbus.domain.IconSet = app.nimbus.domain.IconSet.Soft, plain: Boolean = false, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto) {
+    internal fun widget(name: String, inner: GlanceAppWidget, w: Int, h: Int, dark: Boolean, palette: app.nimbus.domain.TempPalette = app.nimbus.domain.TempPalette.Current, daily: Boolean = false, fontScale: Float = 1f, bundle: WeatherBundle = SampleData.rainy(), system: UnitSystem = UnitSystem.Metric, iconSet: app.nimbus.domain.IconSet = app.nimbus.domain.IconSet.Soft, plain: Boolean = false, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto) {
         RuntimeEnvironment.setFontScale(fontScale)
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val model = WidgetModel(
-            bundle, SampleData.NOW + 60, UnitFormatter(system),
-            TimeFormat(bundle.utcOffsetSeconds, true, Locale.UK), palette, iconSet, plain, plain && !dark, glanceChart = chart,
-        )
-        val views = runBlocking { Fixed(if (daily) DailyWidget() else inner, model).compose(context, size = DpSize(w.dp, h.dp)) }
+        val model = widgetModel(bundle, system, palette, iconSet, plain, plain && !dark, chart)
         val density = context.resources.displayMetrics.density
         val pad = (20 * density).toInt()
         val frame = FrameLayout(context).apply {
@@ -70,14 +157,8 @@ class WidgetScreenshotTest {
             )
             setPadding(pad, pad, pad, pad)
         }
-        val child = views.apply(context, frame)
-        frame.addView(child, FrameLayout.LayoutParams((w * density).toInt(), (h * density).toInt()))
-        val spec = { px: Int -> View.MeasureSpec.makeMeasureSpec(px, View.MeasureSpec.EXACTLY) }
-        val fw = (w * density).toInt() + 2 * pad
-        val fh = (h * density).toInt() + 2 * pad
-        frame.measure(spec(fw), spec(fh))
-        frame.layout(0, 0, fw, fh)
-        val bmp = android.graphics.Bitmap.createBitmap(fw, fh, android.graphics.Bitmap.Config.ARGB_8888)
+        layOut(context, runBlocking { compose(context, if (daily) DailyWidget() else inner, model, w, h) }, w, h, frame)
+        val bmp = android.graphics.Bitmap.createBitmap(frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888)
         frame.draw(android.graphics.Canvas(bmp))
         bmp.captureRoboImage("screenshots/$name.png")
     }
@@ -135,29 +216,8 @@ class WidgetScreenshotTest {
     @Test fun widgetLargeNarrowDark() = widget("widget_large_narrow_dark", NimbusWidget(), 290, 380, true)
     @Test fun widgetLargeDark() = widget("widget_large_dark", NimbusWidget(), 360, 380, true)
 
-    /** Overcast morning with rain, gusts, heat, a drop or a warning ahead, as asked. */
-    private fun ahead(rain: Boolean = false, gust: Double = 34.0, peak: Double = 18.0, evening: Double = 13.0, warning: Boolean = false): WeatherBundle {
-        val b = SampleData.rainy()
-        val mm = mapOf(2 to 0.6, 3 to 0.9, 4 to 0.5, 5 to 0.3, 6 to 0.1)
-        return b.copy(
-            current = b.current.copy(windGust = 34.0),
-            minutely = b.minutely.map { it.copy(precipitation = 0.0) },
-            hourly = b.hourly.mapIndexed { i, h ->
-                val wet = if (rain) mm[i] ?: 0.0 else 0.0
-                h.copy(
-                    precipitation = wet, precipProbability = if (wet > 0) 85 else 10, weatherCode = if (wet > 0) 61 else 3,
-                    temperature = if (i in 3..7) peak else if (i > 7) evening else 14.0,
-                    windGust = if (i in 4..7) gust - (i - 5) * (i - 5) else minOf(gust, 34.0) - i % 4,
-                )
-            },
-            alerts = if (warning) listOf(b.alerts.first().copy(event = "Orange wind warning", severity = app.nimbus.domain.Severity.Severe, onset = SampleData.NOW + 2 * 3600, expires = SampleData.NOW + 20 * 3600)) else emptyList(),
-        )
-    }
-
     private fun outlook(name: String, w: Int, h: Int, dark: Boolean, bundle: WeatherBundle, fontScale: Float = 1f, system: UnitSystem = UnitSystem.Metric, chart: app.nimbus.domain.GlanceChart = app.nimbus.domain.GlanceChart.Auto) =
         widget("outlook_$name", OutlookWidget(), w, h, dark, bundle = bundle, fontScale = fontScale, system = system, chart = chart)
-
-    private fun wetAndWindy() = ahead(rain = true, gust = 55.0)
 
     @Test fun outlookMediumRainDark() = outlook("medium_rain_dark", 360, 170, true, wetAndWindy())
     @Test fun outlookMediumRainLight() = outlook("medium_rain_light", 360, 170, false, wetAndWindy())

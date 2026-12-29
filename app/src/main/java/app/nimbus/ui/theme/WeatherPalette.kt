@@ -12,7 +12,7 @@ val LocalTempPalette = compositionLocalOf { TempPalette.Current }
 /** Colours that carry weather meaning. Shared by the app UI and the widget bitmaps. */
 object WeatherPalette {
 
-    /** Two-stop gradient for the current weather, shared by the widget background and the top of the app. */
+    /** Two-stop gradient for the current weather, for the top of the app and widget nights. */
     fun skyGradient(c: Condition, day: Boolean): Pair<Color, Color> = if (day) when (c) {
         Condition.Clear, Condition.MostlyClear -> Color(0xFF2A6CC8) to Color(0xFF5B9FE4)
         Condition.PartlyCloudy -> Color(0xFF3A76C0) to Color(0xFF6BA2D6)
@@ -32,7 +32,24 @@ object WeatherPalette {
         else -> Color(0xFF111A2B) to Color(0xFF34435A)
     }
 
-    /** The gradient behind the header: the widget's colours, washed out in light mode so dark text stays readable. */
+    /** The widget background: by day deeper than [skyGradient], because small white text sits directly on it. */
+    fun widgetSky(c: Condition, day: Boolean): Pair<Color, Color> {
+        if (!day) return skyGradient(c, false)
+        val name = when (c) {
+            Condition.Clear, Condition.MostlyClear -> "clear"
+            Condition.PartlyCloudy -> "partlyCloudy"
+            Condition.Cloudy -> "cloudy"
+            Condition.Fog -> "fog"
+            Condition.Snow, Condition.HeavySnow -> "snow"
+            Condition.Drizzle, Condition.Rain, Condition.FreezingRain, Condition.Sleet -> "rain"
+            Condition.HeavyRain -> "heavyRain"
+            Condition.Thunderstorm -> "thunderstorm"
+        }
+        val (from, to) = Tokens.Widget.daySky.getValue(name)
+        return Color(from) to Color(to)
+    }
+
+    /** The gradient behind the header: [skyGradient], washed out in light mode so dark text stays readable. */
     fun appSky(c: Condition, day: Boolean, dark: Boolean): Pair<Color, Color> {
         val (from, to) = skyGradient(c, day)
         val mix = { x: Color -> if (dark) lerp(x, Color.Black, 0.35f) else lerp(x, Color.White, 0.72f) }

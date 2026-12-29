@@ -1,6 +1,7 @@
 package app.nimbus.domain
 
 import app.nimbus.ui.theme.Tokens
+import kotlin.math.ln
 
 /** Y positions for temperature lines on one shared scale, centred between [top] and [bottom]. */
 fun lineYs(lines: List<List<Double>>, top: Float, bottom: Float, minRange: Double): List<List<Float>> {
@@ -28,6 +29,9 @@ fun smoothSegments(xs: List<Float>, ys: List<Float>): List<Segment> {
         Segment(xs[i - 1] + third, ys[i - 1] + slopes[i - 1] * third, xs[i] - third, ys[i] - slopes[i] * third, xs[i], ys[i])
     }
 }
+
+/** Maps mm/h onto 0..1 with a log curve so light rain is visible but heavy rain still fits. */
+fun level(mmPerHour: Double): Float = (ln(1 + mmPerHour) / ln(1 + 16.0)).toFloat().coerceIn(0f, 1f)
 
 /** Fixed linear rain scale, so equal bar heights always mean equal amounts. */
 object RainScale {
