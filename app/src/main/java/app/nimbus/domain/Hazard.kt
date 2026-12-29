@@ -45,6 +45,8 @@ fun hazardOfType(type: String, event: String): Hazard? = when (type.substringBef
     else -> null
 }
 
+fun WeatherAlert.hazardOrName(): Hazard = hazard ?: hazardOf(event)
+
 fun List<WeatherAlert>.current(now: Long) = filter { it.expires == null || it.expires > now }
 
 fun Severity.ordinalRank() = if (this == Severity.Unknown) -1 else ordinal

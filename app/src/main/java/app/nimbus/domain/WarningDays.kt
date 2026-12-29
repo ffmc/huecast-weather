@@ -17,7 +17,7 @@ data class WarningDay(val start: Long, val hazards: List<HazardDay>)
 // US feeds can give only the message's expiry, which may come before the warning starts.
 private fun WeatherAlert.period() = LevelPeriod(severity, onset, expires?.takeIf { onset == null || it > onset })
 
-private fun List<WeatherAlert>.byHazard(now: Long) = current(now).groupBy { it.hazard ?: hazardOf(it.event) }
+private fun List<WeatherAlert>.byHazard(now: Long) = current(now).groupBy { it.hazardOrName() }
 
 /** Unbroken stretches of one level, in time order. Where levels overlap, the most serious one counts. */
 fun hazardPeriods(alerts: List<WeatherAlert>, now: Long): Map<Hazard, List<LevelPeriod>> =
