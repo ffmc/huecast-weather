@@ -186,7 +186,7 @@ class ScreenshotTest {
             }
         }
         shoot("daily_list_dark")
-        compose.onNodeWithContentDescription("Switch between list and line view").performClick()
+        compose.onNodeWithContentDescription("Show as lines").performClick()
         compose.waitForIdle()
         shoot("daily_line_dark")
     }
@@ -195,7 +195,7 @@ class ScreenshotTest {
         compose.setContent {
             NimbusTheme(true) {
                 CompositionLocalProvider(LocalFormats provides formats) {
-                    androidx.compose.foundation.layout.Box(Modifier.background(Nimbus.colors.surface)) {
+                    androidx.compose.foundation.layout.Box(Modifier.background(Nimbus.colors.surface).padding(horizontal = app.nimbus.ui.theme.Tokens.Space.xl)) {
                         DetailSheetContent(card, bundle, SampleData.NOW)
                     }
                 }

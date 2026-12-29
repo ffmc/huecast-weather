@@ -12,14 +12,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import app.nimbus.domain.lineYs
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -33,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,10 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import app.nimbus.R
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +54,8 @@ import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.NimbusType
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.WeatherPalette
 
@@ -78,11 +72,14 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
     var line by rememberSaveable { mutableStateOf(false) }
     NimbusCard(modifier, padding = 0.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().padding(start = Tokens.Space.lg, end = Tokens.Space.md, top = Tokens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionLabel("Next ${days.size} days", Modifier.weight(1f))
-            ViewPill(R.drawable.ic_view_list, R.drawable.ic_view_line, second = line, onChange = { line = it }, description = "Switch between list and line view")
+            IconSegmented(
+                listOf(R.drawable.ic_view_list to "Show as list", R.drawable.ic_view_line to "Show as lines"),
+                selected = if (line) 1 else 0, onSelect = { line = it == 1 },
+            )
         }
         if (line) DayLines(days, bundle.current.temperature, now, time)
         else days.forEachIndexed { i, day ->
@@ -109,7 +106,7 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
         Text(
             if (tenDays) "Show 5 days" else "Show 10 days",
             style = MaterialTheme.typography.labelLarge,
-            color = Nimbus.colors.rain,
+            color = Nimbus.colors.text,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { onTenDays(!tenDays) }.padding(vertical = 14.dp),
         )
@@ -141,7 +138,7 @@ private fun DayRow(
             Text(label, style = MaterialTheme.typography.bodyLarge, color = c.text)
             Text("$dayNumber", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
-        WeatherIcon(day.condition, isDay = true, modifier = Modifier.size(30.dp), animated = false)
+        WeatherIcon(day.condition, isDay = true, modifier = Modifier.size(Tokens.Size.weatherIconLg), animated = false)
         Text(
             if (day.precipProbability >= 10) "${day.precipProbability}%" else "",
             style = MaterialTheme.typography.labelMedium,
@@ -156,7 +153,7 @@ private fun DayRow(
             modifier = Modifier.width(38.dp),
             textAlign = TextAlign.End,
         )
-        RangeBar(day.tempMin, day.tempMax, lo, hi, currentTemp, Modifier.weight(1f).height(20.dp).padding(horizontal = 10.dp))
+        RangeMeter(day.tempMin, day.tempMax, lo, hi, currentTemp, Modifier.weight(1f).padding(horizontal = 10.dp))
         Text(
             units.temp(day.tempMax),
             style = MaterialTheme.typography.bodyLarge,
@@ -172,34 +169,6 @@ private fun DayRow(
     }
 }
 
-/** A min–max bar placed on the week's overall range, coloured by temperature. */
-@Composable
-fun RangeBar(min: Double, max: Double, lo: Double, hi: Double, current: Double?, modifier: Modifier = Modifier) {
-    val c = Nimbus.colors
-    val palette = LocalTempPalette.current
-    Canvas(modifier) {
-        val h = 6.dp.toPx()
-        val y = (size.height - h) / 2
-        val span = (hi - lo).coerceAtLeast(1.0)
-        fun x(t: Double) = ((t - lo) / span * size.width).toFloat()
-        drawRoundRect(c.border, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
-        val x0 = x(min)
-        val x1 = maxOf(x(max), x0 + h)
-        drawRoundRect(
-            Brush.horizontalGradient(
-                listOf(WeatherPalette.temperature(min, palette), WeatherPalette.temperature(max, palette)),
-                startX = x0, endX = x1,
-            ),
-            Offset(x0, y), Size(x1 - x0, h), CornerRadius(h / 2),
-        )
-        if (current != null) {
-            val cx = x(current.coerceIn(min, max))
-            drawCircle(c.surface, h * 0.9f, Offset(cx, size.height / 2))
-            drawCircle(c.text, h * 0.55f, Offset(cx, size.height / 2))
-        }
-    }
-}
-
 @Composable
 private fun DayDetails(day: DayPoint, units: UnitFormatter, sunrise: String, sunset: String) {
     val c = Nimbus.colors
@@ -207,9 +176,7 @@ private fun DayDetails(day: DayPoint, units: UnitFormatter, sunrise: String, sun
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .padding(bottom = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .padding(vertical = 4.dp),
+            .padding(top = Tokens.Space.xs, bottom = Tokens.Space.lg),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         listOf(
@@ -228,6 +195,7 @@ private fun DayDetails(day: DayPoint, units: UnitFormatter, sunrise: String, sun
 }
 
 private val DAY_COLUMN = 84.dp
+private val DAY_CURVE_HEIGHT = 58.dp
 
 /** Called with true while a finger is on a sideways-scrolling chart, so the home pager does not also take the swipe. */
 val LocalPagerLock = androidx.compose.runtime.compositionLocalOf<(Boolean) -> Unit> { {} }
@@ -243,12 +211,17 @@ private fun DayLines(days: List<DayPoint>, currentTemp: Double, now: Long, time:
     val density = LocalDensity.current
     val larger = (density.fontScale - 1f).coerceAtLeast(0f)
     val column = DAY_COLUMN * (1f + larger)
-    val height = 226.dp + (40 * larger).dp
-    val dayStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.text)
-    val numberStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 11.sp, color = c.textSecondary)
-    val highStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.text)
+    val dayStyle = NimbusType.smallStrong.copy(color = c.text)
+    val numberStyle = NimbusType.small.copy(color = c.textSecondary)
+    val highStyle = NimbusType.label.copy(color = c.text)
     val lowStyle = highStyle.copy(color = c.textSecondary)
-    val popStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.rain)
+    val popStyle = NimbusType.small.copy(color = c.rain)
+    fun heightOf(style: androidx.compose.ui.text.TextStyle) = with(density) { measurer.measure("0", style).size.height.toDp() }
+    val iconSize = Tokens.Size.weatherIconLg
+    val iconTop = 6.dp + heightOf(dayStyle) + heightOf(numberStyle) + 6.dp
+    val curveTop = iconTop + iconSize + Tokens.Space.xs + heightOf(highStyle) + Tokens.Chart.dotGap.dp
+    val curveBottom = curveTop + DAY_CURVE_HEIGHT
+    val height = curveBottom + Tokens.Chart.dotGap.dp + heightOf(lowStyle) + 6.dp + heightOf(popStyle) + Tokens.Space.sm
     val highs = days.map { units.tempValue(it.tempMax).toDouble() }
     val lows = days.map { units.tempValue(it.tempMin).toDouble() }
     val minRange = if (units.system == app.nimbus.domain.UnitSystem.Imperial) 9.0 else 5.0
@@ -267,40 +240,22 @@ private fun DayLines(days: List<DayPoint>, currentTemp: Double, now: Long, time:
                 }
             }
             .horizontalScroll(rememberScrollState())
-            .padding(bottom = 12.dp),
+            .padding(bottom = Tokens.Space.md),
     ) {
         Canvas(Modifier.width(column * days.size + 12.dp).height(height)) {
             val col = column.toPx()
             translate(left = 6.dp.toPx()) {
-                val iconSize = 30.dp.toPx()
-                val top = 100.dp.toPx() + 30.dp.toPx() * larger
-                val bottom = 158.dp.toPx() + 40.dp.toPx() * larger
-                val ys = lineYs(listOf(highs, lows), top, bottom, minRange)
+                val icon = iconSize.toPx()
+                val ys = lineYs(listOf(highs, lows), curveTop.toPx(), curveBottom.toPx(), minRange)
                 listOf(ys[0] to days.map { it.tempMax }, ys[1] to days.map { it.tempMin }).forEachIndexed { line, (y, temps) ->
                     val pts = y.mapIndexed { i, v -> Offset(i * col + col / 2, v) }
-                    val path = Path().apply {
-                        moveTo(pts[0].x, pts[0].y)
-                        for (i in 1 until pts.size) {
-                            val p0 = pts.getOrElse(i - 2) { pts[i - 1] }
-                            val p1 = pts[i - 1]
-                            val p2 = pts[i]
-                            val p3 = pts.getOrElse(i + 1) { p2 }
-                            cubicTo(
-                                p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6,
-                                p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6,
-                                p2.x, p2.y,
-                            )
-                        }
-                    }
                     val colors = temps.map { WeatherPalette.temperature(it, palette) }
-                    val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
-                    if (pts.size == 1) drawCircle(colors[0], 2.5.dp.toPx(), pts[0])
-                    else drawPath(path, Brush.horizontalGradient(colors, startX = pts.first().x, endX = pts.last().x), style = stroke)
+                    if (pts.size > 1) smoothLine(pts, Brush.horizontalGradient(colors, startX = pts.first().x, endX = pts.last().x))
                     pts.forEachIndexed { i, p ->
-                        drawCircle(c.surface, 4.dp.toPx(), p)
-                        drawCircle(colors[i], 2.5.dp.toPx(), p)
+                        chartDot(p, colors[i], c.surface)
                         val t = measurer.measure(units.temp(temps[i]), if (line == 0) highStyle else lowStyle)
-                        val ty = if (line == 0) p.y - t.size.height - 7.dp.toPx() else p.y + 7.dp.toPx()
+                        val gap = Tokens.Chart.dotGap.dp.toPx()
+                        val ty = if (line == 0) p.y - t.size.height - gap else p.y + gap
                         drawText(t, topLeft = Offset(p.x - t.size.width / 2, ty))
                     }
                 }
@@ -311,12 +266,12 @@ private fun DayLines(days: List<DayPoint>, currentTemp: Double, now: Long, time:
                     drawText(name, topLeft = Offset(cx - name.size.width / 2, 6.dp.toPx()))
                     val number = measurer.measure("${time.dayOfMonth(at)}", numberStyle)
                     drawText(number, topLeft = Offset(cx - number.size.width / 2, 6.dp.toPx() + name.size.height))
-                    translate(cx - iconSize / 2, 50.dp.toPx()) {
-                        drawIntoCanvas { icons.draw(it.nativeCanvas, iconSize, iconSize, day.condition, true) }
+                    translate(cx - icon / 2, iconTop.toPx()) {
+                        drawIntoCanvas { icons.draw(it.nativeCanvas, icon, icon, day.condition, true) }
                     }
                     if (day.precipProbability >= 10) {
                         val pop = measurer.measure("${day.precipProbability}%", popStyle)
-                        drawText(pop, topLeft = Offset(cx - pop.size.width / 2, height.toPx() - pop.size.height - 8.dp.toPx()))
+                        drawText(pop, topLeft = Offset(cx - pop.size.width / 2, height.toPx() - pop.size.height - Tokens.Space.sm.toPx()))
                     }
                     if (i > 0) drawLine(c.border, Offset(i * col, 6.dp.toPx()), Offset(i * col, height.toPx() - 8.dp.toPx()), 1.dp.toPx())
                 }

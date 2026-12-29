@@ -64,7 +64,7 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
     val length = sun.lengthSeconds
     val before = yesterday.lengthSeconds
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+    Column(modifier.fillMaxWidth()) {
         SectionLabel("Sun")
         Spacer(Modifier.height(4.dp))
         Text(
@@ -195,7 +195,7 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
     val dark = if (c.isDark) Color(0xFF3A4252) else Color(0xFFD5DAE3)
     val lit = if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+    Column(modifier.fillMaxWidth()) {
         SectionLabel("Moon")
         Spacer(Modifier.height(4.dp))
         Text(phase.name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, lineHeight = 42.sp), color = c.text)
