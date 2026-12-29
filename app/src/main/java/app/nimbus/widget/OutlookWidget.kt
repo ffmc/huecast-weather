@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -52,37 +53,26 @@ import androidx.glance.text.TextStyle
 import app.nimbus.MainActivity
 import app.nimbus.R
 import app.nimbus.domain.GlanceChart
-import app.nimbus.domain.Intensity
 import app.nimbus.domain.Outlook
 import app.nimbus.domain.OutlookLine
+import app.nimbus.domain.RainScale
 import app.nimbus.domain.Signal
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.lineYs
+import app.nimbus.domain.smoothSegments
 import app.nimbus.graph
 import app.nimbus.ui.icons.WeatherIconPainter
+import app.nimbus.ui.theme.GlanceTone
+import app.nimbus.ui.theme.Tokens
 
-private class Tone(val back: Int, val text: Int, val soft: Int)
+private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
+    Tokens.Widget.glance.getValue(signal.name.lowercase()).let { (light, night) -> if (dark) night else light }
 
-private fun tone(back: Long, text: Long, soft: Long) = Tone(back.toInt(), text.toInt(), soft.toInt())
-
-private fun toneFor(signal: Signal, dark: Boolean): Tone = if (dark) when (signal) {
-    Signal.Warning -> tone(0xFF8E1B22, 0xFFFFFFFF, 0xFFF7D0D0)
-    Signal.Gusts -> tone(0xFF6B4F08, 0xFFFFFFFF, 0xFFF0DFB6)
-    Signal.Rain -> tone(0xFF14427A, 0xFFFFFFFF, 0xFFC3D9F3)
-    Signal.Heat -> tone(0xFF9A3F10, 0xFFFFFFFF, 0xFFFAD8C4)
-    Signal.Drop -> tone(0xFF4A2F7A, 0xFFFFFFFF, 0xFFDCCDF5)
-    Signal.Calm -> tone(0xFF1A212C, 0xFFFFFFFF, 0xFFB4C2D4)
-} else when (signal) {
-    Signal.Warning -> tone(0xFFF7B5B2, 0xFF4A0A0C, 0xFF6F2628)
-    Signal.Gusts -> tone(0xFFFBDF9A, 0xFF432E00, 0xFF674C10)
-    Signal.Rain -> tone(0xFFC4DEFB, 0xFF0B2D57, 0xFF2F527D)
-    Signal.Heat -> tone(0xFFFFC7A3, 0xFF4F1D00, 0xFF74391A)
-    Signal.Drop -> tone(0xFFDDCFFA, 0xFF2A1458, 0xFF503A80)
-    Signal.Calm -> tone(0xFFF1F4F9, 0xFF1B2433, 0xFF55647A)
-}
+/** Height of a rain bar in the Glance chart, where a full bar is [area] high. */
+internal fun glanceBarHeight(mm: Double, area: Float): Float = RainScale.barHeight(mm, RainScale.HOUR_MAX, area, 1f)
 
 /** Colours, font scale and text measuring for one drawing of the widget. */
-private class Draw(val m: WidgetModel, val tone: Tone, val dark: Boolean, val fs: Float) {
+private class Draw(val m: WidgetModel, val tone: GlanceTone, val dark: Boolean, val fs: Float) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun width(text: String, size: Int, medium: Boolean = false): Float {
@@ -142,7 +132,7 @@ class OutlookWidget : GlanceAppWidget() {
             Box(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (low) 6.dp else 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (model == null) {
                     val ink = ColorProvider(Color(tone.text), Color(tone.text))
-                    Text("Open Nimbus to set up", style = TextStyle(color = ink, fontSize = 14.sp), maxLines = 2)
+                    Text("Open Nimbus to set up", style = TextStyle(color = ink, fontSize = Tokens.Widget.valueSize.sp), maxLines = 2)
                 } else {
                     val d = Draw(model, tone, dark, config.fontScale.coerceIn(1f, 1.6f))
                     val w = (size.width.value - 32).toInt()
@@ -390,11 +380,11 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
     private val bmp = Bitmap.createBitmap((widthDp * k).toInt(), (heightDp * k).toInt(), Bitmap.Config.ARGB_8888)
     private val c = Canvas(bmp).apply { scale(k, k) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11 * d.fs }
+    private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = Tokens.Widget.axisSize * d.fs }
     private val label = 13 * d.fs
     private val col = widthDp / hours.size.toFloat()
     private val bottom = heightDp - label - 3
-    private val faint = (d.tone.text and 0xFFFFFF) or 0x59000000
+    private val faint = ColorUtils.setAlphaComponent(d.tone.text, 0x59)
 
     private fun x(time: Long) = (time - hours.first().start) / 3600f * col
 
@@ -408,7 +398,7 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
     private fun dot(x: Float, y: Float) {
         p.style = Paint.Style.FILL
         p.color = d.tone.text
-        c.drawCircle(x.coerceIn(3.5f, widthDp - 3.5f), y, 3.5f, p)
+        c.drawCircle(x.coerceIn(Tokens.Chart.dot, widthDp - Tokens.Chart.dot), y, Tokens.Chart.dot, p)
     }
 
     /** A smooth line, thicker where [strong] says so. */
@@ -416,20 +406,11 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
         p.color = d.tone.text
-        // Flat at every peak and dip, so the curve never passes the values it joins.
-        val slopes = ys.indices.map { i ->
-            if (i == 0) return@map (ys[1] - ys[0]) / (xs[1] - xs[0])
-            if (i == ys.lastIndex) return@map (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1])
-            val before = (ys[i] - ys[i - 1]) / (xs[i] - xs[i - 1])
-            val after = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i])
-            if (before * after <= 0) 0f else 2 * before * after / (before + after)
-        }
-        for (i in 1 until xs.size) {
-            val third = (xs[i] - xs[i - 1]) / 3
-            p.strokeWidth = if (strong(i - 1) || strong(i)) 4.5f else 2f
+        smoothSegments(xs, ys).forEachIndexed { i, s ->
+            p.strokeWidth = if (strong(i) || strong(i + 1)) 4.5f else Tokens.Chart.line
             c.drawPath(Path().apply {
-                moveTo(xs[i - 1], ys[i - 1])
-                cubicTo(xs[i - 1] + third, ys[i - 1] + slopes[i - 1] * third, xs[i] - third, ys[i] - slopes[i] * third, xs[i], ys[i])
+                moveTo(xs[i], ys[i])
+                cubicTo(s.x1, s.y1, s.x2, s.y2, s.x, s.y)
             }, p)
         }
         p.style = Paint.Style.FILL
@@ -460,13 +441,12 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
         val lane = if (wet) (bottom - top - 6) / 2 else bottom - top
         val area = lane - label - 2
         if (wet) {
-            val full = maxOf(Intensity.MODERATE, hours.maxOf { it.rain })
             val peak = hours.indices.maxBy { hours[it].rain }
             val base = top + lane
             hours.forEachIndexed { i, h ->
-                val height = maxOf((h.rain / full).toFloat() * area, 1.5f)
+                val height = glanceBarHeight(h.rain, area)
                 p.color = if (h.rain > 0) d.tone.text else faint
-                val r = minOf(3f, height / 2)
+                val r = minOf(Tokens.Chart.barRadius, height / 2)
                 c.drawRoundRect(RectF(i * col + 2, base - height, (i + 1) * col - 2, base), r, r, p)
                 if (i == peak) text(d.m.units.precip(h.rain), (i + 0.5f) * col, base - height - 3)
             }
@@ -486,7 +466,7 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
     fun temperature(): Bitmap {
         val temps = o.temps.filter { it.first <= hours.last().end }
         val values = temps.map { it.second }
-        val xs = temps.map { x(it.first).coerceIn(3.5f, widthDp - 3.5f) }
+        val xs = temps.map { x(it.first).coerceIn(Tokens.Chart.dot, widthDp - Tokens.Chart.dot) }
         val ys = lineYs(listOf(values), label + 8, bottom - label - 6, 5.0)[0]
         line(xs, ys) { false }
         val high = values.indices.maxBy { values[it] }
