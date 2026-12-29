@@ -64,7 +64,7 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.p
 ## Status
 - Done and verified: compiles (debug + release/R8), 331 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
 - NOT verified: it has never run on a real device or emulator (no KVM in the container). First on-device check is still to do: location permission flow, widget refresh, notifications, drag-to-reorder.
-- Public on GitHub (ffmc/nimbus-weather). `Nimbus.apk` in the repo root is the latest release build; `docs/screenshots/` is the curated gallery used by the README (app/screenshots is generated and git-ignored).
+- Public on GitHub (ffmc/nimbus-weather). `Nimbus.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
 
 ## Known limitations
 - Unless a saved city is chosen in Settings > Widgets, widgets use the last location from when the app was opened; they do not request background location.

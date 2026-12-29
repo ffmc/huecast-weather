@@ -77,11 +77,11 @@ class Shown(val root: View, val fontScale: Float) {
 private fun View.tree(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).tree() } else emptyList()
 
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-private suspend fun compose(context: Context, inner: GlanceAppWidget, model: WidgetModel, w: Int, h: Int): RemoteViews =
+internal suspend fun compose(context: Context, inner: GlanceAppWidget, model: WidgetModel, w: Int, h: Int): RemoteViews =
     Fixed(inner, model).compose(context, size = DpSize(w.dp, h.dp))
 
 /** Puts [views] in [frame] at the widget's exact size. */
-private fun layOut(context: Context, views: RemoteViews, w: Int, h: Int, frame: FrameLayout): View {
+internal fun layOut(context: Context, views: RemoteViews, w: Int, h: Int, frame: FrameLayout): View {
     val density = context.resources.displayMetrics.density
     val child = views.apply(context, frame)
     frame.addView(child, FrameLayout.LayoutParams((w * density).toInt(), (h * density).toInt()))

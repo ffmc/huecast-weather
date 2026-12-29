@@ -46,8 +46,8 @@ fun <T> ReorderList(
 ) {
     val shown = remember(items) { items.toMutableStateList() }
     val save by rememberUpdatedState(onReorder)
-    var dragging by remember { mutableStateOf<String?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember(items) { mutableStateOf<String?>(null) }
+    var offset by remember(items) { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val gap = with(LocalDensity.current) { spacing.toPx() }
     val shape = RoundedCornerShape(Tokens.Radius.card)
@@ -74,7 +74,7 @@ fun <T> ReorderList(
                     detectDragGestures(
                         onDragStart = { dragging = id; offset = 0f },
                         onDragEnd = { dragging = null; save(shown.toList()) },
-                        onDragCancel = { dragging = null },
+                        onDragCancel = { dragging = null; shown.clear(); shown.addAll(items) },
                         onDrag = { change, amount ->
                             change.consume()
                             offset += amount.y

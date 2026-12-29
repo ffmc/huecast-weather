@@ -1,14 +1,23 @@
 # Nimbus
 
-Made in Porto by Francisco Cardoso.
+**Know the weather in one glance.** Nimbus is an Android weather app built around clear charts, so you can see what it's like now and what's coming in a couple of seconds, from the app or from a widget on your Home Screen.
 
-A free, open-source Android weather app with Home Screen widgets and a minute-by-minute rain forecast. No account, no ads, no API key.
+It's free, with no account, no ads and no API key.
 
 <p>
-  <img src="docs/screenshots/home_rainy_dark.png" width="240" alt="Home screen, dark">
-  <img src="docs/screenshots/home_clear_day_light.png" width="240" alt="Home screen, light">
-  <img src="docs/screenshots/home_clear_night_dark.png" width="240" alt="Home screen, clear night">
+  <img src="docs/screenshots/home_rain_dark.png" width="200" alt="Home screen on a rainy day, dark mode">
+  <img src="docs/screenshots/home_rain_light.png" width="200" alt="The same rainy day in light mode">
+  <img src="docs/screenshots/home_sun_light.png" width="200" alt="Home screen on a clear day">
+  <img src="docs/screenshots/home_evening_dark.png" width="200" alt="Home screen on a clear evening">
 </p>
+
+## Made to be read quickly
+
+- **Colour means temperature.** Cold and warm have the same colours in the hourly curve, the daily bars and the widgets, so you see a warm afternoon before you read a number.
+- **Rain is easy to compare.** Hourly rain bars keep the same scale every day, so a tall bar always means heavy rain, and the exact amount is written above it.
+- **The week fits in one look.** Every day's low and high sit on a shared scale, which shows the warmest and coldest days straight away.
+- **The main point comes in words.** "Moderate rain starting in 15 min" or "3° warmer than yesterday" tells you what matters, and the chart shows the detail.
+- **Widgets stay familiar at any size.** A larger widget adds information and keeps everything else where it was.
 
 ## Features
 
@@ -24,49 +33,56 @@ A free, open-source Android weather app with Home Screen widgets and a minute-by
 - **Customisable:** four icon styles, several temperature colour palettes, metric or imperial units, and you can hide or reorder the home screen cards.
 
 <p>
-  <img src="docs/screenshots/home_scrolled_dark.png" width="240" alt="Daily forecast and detail cards">
-  <img src="docs/screenshots/daily_line_dark.png" width="240" alt="Daily forecast as a line chart">
-  <img src="docs/screenshots/sheet_precipitation_dark.png" width="240" alt="Precipitation details">
-  <img src="docs/screenshots/sheet_sun_dark.png" width="240" alt="Sun details">
+  <img src="docs/screenshots/daily_list.png" valign="top" width="405" alt="Next 5 days as a list with temperature range bars">
+  <img src="docs/screenshots/daily_lines.png" valign="top" width="405" alt="Next 5 days as lines of highs and lows">
 </p>
 
 <p>
-  <img src="docs/screenshots/sheet_airquality_dark.png" width="240" alt="Air quality details">
-  <img src="docs/screenshots/settings_appearance_dark.png" width="240" alt="Appearance settings">
-  <img src="docs/screenshots/settings_home_dark.png" width="240" alt="Home screen card settings">
+  <img src="docs/screenshots/sheet_precipitation.png" valign="top" width="266" alt="Precipitation details: hourly bars, chance and the next days">
+  <img src="docs/screenshots/sheet_sun.png" valign="top" width="266" alt="Sun details: day, twilight and golden hour on a strip">
+  <img src="docs/screenshots/sheet_airquality.png" valign="top" width="266" alt="Air quality details with a scale for each pollutant">
+</p>
+
+<p>
+  <img src="docs/screenshots/settings_dark.png" width="200" alt="Settings: one list with every current choice, dark mode">
+  <img src="docs/screenshots/settings_light.png" width="200" alt="Settings in light mode">
+  <img src="docs/screenshots/settings_theme_sheet_dark.png" width="200" alt="Choosing the theme in a sheet">
+  <img src="docs/screenshots/settings_home_cards_dark.png" width="200" alt="Showing, hiding and reordering the home screen cards">
 </p>
 
 ## Widgets
 
-Three resizable widgets, whose layouts adapt to their size.
+There are three widgets, and you can resize each one from a small tile to most of the screen.
 
-**Nimbus Hourly** shows the current weather and the next hours, plus a list of the coming days with rain and wind when large.
+**Nimbus Hourly** shows the current weather and the next hours, plus a list of the coming days with the chance of rain and wind when large, and humidity when there is room.
+
+<img src="docs/screenshots/hourly_sizes.png" width="820" alt="Nimbus Hourly at five sizes, from 2x2 to 4x4">
 
 **Nimbus Daily** shows the current weather and the coming days: a line of highs, a line of lows, and the chance of rain. Taller sizes add wind, humidity, air quality, sunrise, sunset and bars for the amount of rain.
 
-Widgets refresh every 30 minutes by default (30 min, 1 hour or 2 hours in Settings), and tapping one opens the app.
+<img src="docs/screenshots/daily_sizes.png" width="820" alt="Nimbus Daily at five sizes, from 2x2 to 4x4">
 
 **Nimbus Glance** says what is coming in the next 12 hours in one or two lines, and its background colour shows which kind: red for severe official warnings, amber for gusts from 50 km/h, blue for rain, orange for 32° or more, violet for a drop of 6° within 3 hours, and neutral when nothing is coming. It goes from 2x1 to 4x4, where it adds a chart: rain and wind when either is coming, temperature otherwise, or always the one you pick. You choose the alerts and the chart when you add it, and can change them later in Settings > Widgets.
 
+<img src="docs/screenshots/glance_sizes.png" width="820" alt="Nimbus Glance at five sizes, with rain and gusts coming">
+
+<p>
+  <img src="docs/screenshots/glance_warning.png" width="266" alt="Nimbus Glance in red for a severe warning">
+  <img src="docs/screenshots/glance_heat.png" width="266" alt="Nimbus Glance in orange for heat">
+  <img src="docs/screenshots/glance_calm.png" width="266" alt="Nimbus Glance when nothing is coming">
+</p>
+
+The background can follow the weather, or be plain dark or light:
+
+<p>
+  <img src="docs/screenshots/hourly_sky.png" width="266" alt="Widget with the weather background">
+  <img src="docs/screenshots/hourly_dark.png" width="266" alt="Widget with the plain dark background">
+  <img src="docs/screenshots/hourly_light.png" width="266" alt="Widget with the plain light background">
+</p>
+
+Widgets refresh every 30 minutes by default (30 min, 1 hour or 2 hours in Settings), and tapping one opens the app.
+
 Widgets show your current location (the last one the app saw), or your first saved city if location is off. You can pick a saved city for them instead in Settings > Widgets.
-
-<p>
-  <img src="docs/screenshots/widget_small_dark.png" width="150" alt="Small widget">
-  <img src="docs/screenshots/widget_medium_dark.png" width="330" alt="Nimbus Hourly">
-  <img src="docs/screenshots/widget_medium_daily_dark.png" width="330" alt="Nimbus Daily">
-</p>
-<p>
-  <img src="docs/screenshots/widget_large_dark.png" width="250" alt="Large widget, dark">
-  <img src="docs/screenshots/widget_daily_large_dark.png" width="250" alt="Nimbus Daily, large">
-  <img src="docs/screenshots/widget_large_light.png" width="250" alt="Large widget, light">
-  <img src="docs/screenshots/widget_plain_light.png" width="330" alt="Widget with the plain light background">
-</p>
-
-<p>
-  <img src="docs/screenshots/outlook_medium_rain_dark.png" width="330" alt="Nimbus Glance, rain coming">
-  <img src="docs/screenshots/outlook_large_rain_dark.png" width="250" alt="Nimbus Glance, large, rain and wind chart">
-  <img src="docs/screenshots/outlook_large_heat_light.png" width="250" alt="Nimbus Glance, large, temperature chart">
-</p>
 
 ## Install
 
@@ -123,7 +139,9 @@ Kotlin, Jetpack Compose and Glance, with hand-written dependency injection (no H
 - `data/` Open-Meteo and alerts clients, settings (DataStore), location, repository with file cache
 - `ui/` Compose screens (home pager, locations, settings) and components; charts are drawn on Canvas
 - `ui/icons/WeatherIconPainter.kt` the weather icons, drawn once and shared by the app (animated) and the widgets (bitmaps)
-- `widget/` Glance widget, WorkManager refresh and alert notifications
+- `widget/` Glance widgets, WorkManager refresh and alert notifications
+- `design_system/design.md` the design system: colours, text, spacing, controls, charts and widget rules. `design_system/generator/gen.py` turns it into the app's tokens and a style guide
+- `docs/screenshots/refresh.sh` rebuilds the pictures in this README
 
 ## License
 

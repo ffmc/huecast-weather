@@ -350,7 +350,7 @@ These rules apply to every chart, in the app and on widgets.
 
 **Next-hour chart.** This chart and Nimbus Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
 
-**Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. `range` places a day's low and high on the week's range. `fill` is a single value filling a track.
+**Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `range` places a day's low and high on the week's range. In the daily list it leaves when less than 32 dp is free, and above 130% font size the rain chance sits under the weather icon. `fill` is a single value filling a track.
 
 ### Widgets
 
