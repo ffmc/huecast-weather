@@ -346,9 +346,9 @@ These rules apply to every chart, in the app and on widgets.
 **Rain bars.** Bars use a fixed scale: `rainHourMax` mm for an hour, `rainDayMax` mm for a day. Equal heights always mean equal amounts. The amount, with its decimals, is above every wet bar.
 - `app`: guide lines at Moderate and Heavy, with names.
 - `widget`: no guide lines or names. On any sky the bars use the dark-mode `rain`, whatever the phone's mode; on a clear blue sky they use `rainOnSky`.
-- `glance`: same scale, in the widget's own text colour, with a number on the highest bar only.
+- `glance`: the next-hour chart's logarithmic scale, in the widget's own text colour, with a number on the highest bar only.
 
-**Next-hour chart.** An approved exception to the fixed scale. It uses a logarithmic scale, because it answers "when does it start?" and light rain has to be visible. It has guides at Light, Moderate and Heavy.
+**Next-hour chart.** This chart and Nimbus Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
 
 **Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. `range` places a day's low and high on the week's range. `fill` is a single value filling a track.
 
@@ -358,9 +358,11 @@ These rules apply to every chart, in the app and on widgets.
 - **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
 - **Nothing moves around.** The temperature comes first and its weather icon sits directly to its right, at every size. Metrics keep their order.
-- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, the low, the high/low bar and the high; the bar fills the width that is left. Rain amount and wind are not shown in day rows. If width runs out, the rain chance leaves.
+- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the high/low bar and the high, in fixed columns. The bar fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
-- **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes.
+- **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes, except that Nimbus Glance uses 8 dp above and below when it is less than 72 dp high.
+- **Even spacing.** Rows of metrics are at most 30 dp apart, times the font size. Nimbus Daily moves to its three-column layout as soon as the rows beside the chart would be further apart than that.
+- **Short headlines.** Where a headline does not fit complete, Nimbus Glance shows its one-word form, such as "Warning" or "Gusts".
 - **No leftovers.** A day list has at least two days, each with its icon, low and high, or it is not shown.
 - The phone's font size counts as a smaller widget: the same rules decide what leaves. No text is cut off.
 

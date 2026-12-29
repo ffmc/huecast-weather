@@ -98,6 +98,8 @@ data class DayPoint(
     val uvMax: Double,
     val windMax: Double,
     val windDirection: Int,
+    /** The day's mean, in percent; null when the forecast has none. */
+    val humidity: Int? = null,
 ) {
     val condition: Condition get() = Condition.fromWmo(weatherCode)
 }

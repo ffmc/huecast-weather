@@ -301,7 +301,7 @@ The sweep covers widths 110, 140, 170, 210, 250, 290, 330, 360, 400, 450 and hei
 
 - [ ] **Step 1: Merge the three worktree branches** into `design-system`. The only expected conflict is `PENDING`; keep every removal.
 - [ ] **Step 2: Assert the list is finished.** Delete `PENDING` and its second test. Run `*TokensGuardTest`. Expected: PASS.
-- [ ] **Step 3: Update `CLAUDE.md`:** add a "Design system" section pointing to `design.md`, the generator command and the guard. In the widget rules, limit "low values are greyed" to plain backgrounds, replace the rain tint rule with the one in `design.md`, and change the day row rules: rain chance only, no amount or wind, with a wider bar (user, 2026-12-29).
+- [ ] **Step 3: Update `CLAUDE.md`:** add a "Design system" section pointing to `design.md`, the generator command and the guard. In the widget rules, limit "low values are greyed" to plain backgrounds, replace the rain tint rule with the one in `design.md`, and change the day row rules to those in `design.md`: rain chance, wind, and humidity only where it fits (user, 2026-12-29).
 - [ ] **Step 4: Commit** `Document the design system`.
 
 ### Task 12: Final check

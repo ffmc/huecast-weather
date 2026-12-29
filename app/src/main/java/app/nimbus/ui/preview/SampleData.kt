@@ -57,8 +57,9 @@ object SampleData {
             DayPoint(
                 date = d, weatherCode = code, tempMin = temps.first, tempMax = temps.second,
                 precipProbability = pop, precipSum = if (pop >= 50) pop / 10.0 else 0.0,
-                sunrise = d + 7 * 3600 + 51 * 60 + i * 20, sunset = d + 17 * 3600 + 18 * 60 + i * 60,
+                sunrise = d + 7 * 3600 + 54 * 60 + i * 20, sunset = d + 17 * 3600 + 6 * 60 + i * 30,
                 uvMax = 2.0 + i % 3, windMax = 20.0 + i * 2, windDirection = 300,
+                humidity = 60 + pop * 3 / 10,
             )
         }
         return WeatherBundle(
