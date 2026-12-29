@@ -280,10 +280,11 @@ One column. The screen margin is `lg`, cards are `md` apart, and groups with a s
 
 Anything that can be tapped has a hit area of at least `size.hit`, even when it is drawn smaller.
 
-**Settings** is one list with three groups: App, Forecast and Widgets. Every row shows its current value.
+**Settings** is one list with four groups: App, Forecast, Widgets and Help. Every row shows its current value, except the one in Help, which has none.
 - On/off, or two short options: change it in the row.
 - One choice from a longer list: open a `choice` sheet.
 - Several things to arrange or switch: open a page. Only Home cards and Nimbus Glance do this.
+- Reference: Icons and colours opens a page of guide rows. It draws the app's own icons and colours, never pictures of them.
 - Explanations go in the sheet or page, not in the main list.
 - About is a single line at the bottom.
 
@@ -301,6 +302,7 @@ Anything that can be tapped has a hit area of at least `size.hit`, even when it 
 | Widgets | Background | Sheet: Weather, Plain |
 | Widgets | Refresh | Sheet: 30 min, 1 hour, 2 hours |
 | Widgets | Nimbus Glance | Page: alerts and chart |
+| Help | Icons and colours | Page: what each icon and colour means |
 
 **Widget layout** follows the rules in `CLAUDE.md`, "Widget layout rules". This file covers how widgets look, not what they show.
 
@@ -325,6 +327,8 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 **Select row.** For one choice from four or more, or for options that need an explanation or preview. The selected row has a tick inside a small sun. Other rows have no mark. Names stay in `textPrimary` whether selected or not. `preview` puts a palette bar or icons before the name.
 
 **Settings row.** Name on the left, current value or control on the right. `value` rows end in a chevron.
+
+**Guide row.** Explains one icon or colour on the Icons and colours page: the icon or a round swatch on the left, its name in `body`, and an optional line in `small`. It cannot be tapped. Icons that stand for two things share one row that names both.
 
 **Reorder row.** Used for home cards (`switch`) and the city list (`city`). The drag handle is always on the left. City rows can be swiped to remove, on `danger`. Screen readers get "Move up" and "Move down" actions.
 

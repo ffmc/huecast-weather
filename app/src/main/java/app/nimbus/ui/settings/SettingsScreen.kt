@@ -55,7 +55,7 @@ import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
 
-private enum class Page { HomeCards, Glance }
+private enum class Page { HomeCards, Glance, IconGuide }
 
 private enum class Sheet { Theme, Background, Palette, Icons, Model, City, WidgetBackground, Refresh, About }
 
@@ -94,6 +94,7 @@ fun SettingsScreen(
         Page.Glance -> SettingsFrame("Nimbus Glance", toList) {
             GlanceOptions(settings.hiddenSignals, settings.glanceChart, settings.units, onHiddenSignals, onGlanceChart)
         }
+        Page.IconGuide -> IconGuidePage(settings.units, toList)
         null -> SettingsFrame("Settings", onBack, scroll) {
             val city = savedPlaces.find { it.id == settings.widgetPlaceId }?.name ?: "Current location"
             Group("App") {
@@ -127,6 +128,7 @@ fun SettingsScreen(
                     { SettingsRow("Nimbus Glance", glanceValue(settings), { page = Page.Glance }) },
                 )
             }
+            Group("Help") { SettingsRow("Icons and colours", "", { page = Page.IconGuide }) }
             Text(
                 "Nimbus 1.0 · About and data sources",
                 style = NimbusType.small,

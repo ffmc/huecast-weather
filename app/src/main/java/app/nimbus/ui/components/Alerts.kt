@@ -69,7 +69,7 @@ fun WarningSign(pill: WarningPill, onClick: () -> Unit) = Sign(
 )
 
 @Composable
-private fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
+internal fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
     Hazard.Rain -> painterResource(R.drawable.ic_rain)
     Hazard.Wind -> painterResource(R.drawable.ic_wind)
     Hazard.Storm -> painterResource(R.drawable.ic_hazard_storm)
@@ -92,7 +92,7 @@ fun alertWindow(alert: WeatherAlert, time: TimeFormat, now: Long): String {
     }
 }
 
-private fun severityLabel(s: Severity) = when (s) {
+internal fun severityLabel(s: Severity) = when (s) {
     Severity.Extreme -> "Extreme"
     Severity.Severe -> "Severe"
     Severity.Moderate -> "Moderate"

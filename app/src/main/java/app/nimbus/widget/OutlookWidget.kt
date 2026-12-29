@@ -66,7 +66,7 @@ import app.nimbus.ui.theme.GlanceTone
 import app.nimbus.ui.theme.Tokens
 import kotlin.math.ceil
 
-private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
+internal fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
     Tokens.Widget.glance.getValue(signal.name.lowercase()).let { (light, night) -> if (dark) night else light }
 
 /** Height of a rain bar in the Glance chart, where a full bar is [area] high, on the scale of the next-hour chart. */

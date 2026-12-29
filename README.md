@@ -31,6 +31,7 @@ It's free, with no account, no ads and no API key.
 - **Dark and light mode** that follow the phone, or force either in Settings. The home screen and widgets can use a background that matches the weather, or a plain light/dark one.
 - **Choose the forecast model:** Best match (default), ECMWF, NOAA GFS, DWD ICON, Météo-France, UK Met Office or Canada GEM, all served by Open-Meteo. Handy when models disagree about your area.
 - **Customisable:** four icon styles, several temperature colour palettes, metric or imperial units, and you can hide or reorder the home screen cards.
+- **Icons and colours explained** on a page in Settings, drawn in the icon style, palette and units you chose.
 
 <p>
   <img src="docs/screenshots/daily_list.png" valign="top" width="405" alt="Next 5 days as a list with a temperature strip for each day">
