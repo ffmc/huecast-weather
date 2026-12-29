@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,9 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.nimbus.R
+import app.nimbus.domain.Hazard
 import app.nimbus.domain.Severity
 import app.nimbus.domain.TimeFormat
+import app.nimbus.domain.WarningPill
 import app.nimbus.domain.WeatherAlert
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
@@ -32,27 +40,46 @@ import app.nimbus.ui.theme.WeatherPalette
 
 private const val TINT = 0.15f
 
-/** A small chip that opens the warnings or brings back a closed card when tapped. It is drawn smaller than its tap area. */
+/** A small sign that opens the warnings or brings back a closed card when tapped. It is drawn smaller than its tap area. */
 @Composable
-fun PillChip(icon: Painter, label: String, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Sign(icon: Painter, label: String, color: Color, mark: Color, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
+    val shape = RoundedCornerShape(Tokens.Radius.sm)
     Box(
-        modifier.clip(CircleShape).clickable(onClickLabel = "Show", onClick = onClick).heightIn(min = Tokens.Size.hit),
+        modifier.clip(shape).clickable(onClickLabel = "Show", onClick = onClick).heightIn(min = Tokens.Size.hit),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier
-                .clip(CircleShape)
-                .background(color.copy(alpha = TINT))
-                .border(1.dp, color.copy(alpha = 0.45f), CircleShape)
-                .padding(horizontal = Tokens.Space.md, vertical = Tokens.Space.sm),
+            Modifier.clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(Tokens.Space.xs).padding(end = Tokens.Space.xs),
             horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(Tokens.Size.iconSm))
-            Text(label, style = NimbusType.label, color = c.text)
+            Box(Modifier.clip(RoundedCornerShape(Tokens.Space.xs)).background(color).padding(Tokens.Space.xs)) {
+                Icon(icon, contentDescription = null, tint = mark, modifier = Modifier.size(Tokens.Size.iconSm))
+            }
+            Text(label, style = NimbusType.label, color = c.text, maxLines = 1, modifier = Modifier.semantics { contentDescription = spoken })
         }
     }
+}
+
+@Composable
+fun WarningSign(pill: WarningPill, onClick: () -> Unit) = Sign(
+    hazardIcon(pill.hazard), pill.hazard.label, WeatherPalette.severity(pill.severity), Nimbus.colors.onSun,
+    "${pill.hazard.label}, ${severityLabel(pill.severity).lowercase()} warning", onClick,
+)
+
+@Composable
+private fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
+    Hazard.Rain -> painterResource(R.drawable.ic_rain)
+    Hazard.Wind -> painterResource(R.drawable.ic_wind)
+    Hazard.Storm -> painterResource(R.drawable.ic_hazard_storm)
+    Hazard.Coast, Hazard.Flood -> painterResource(R.drawable.ic_hazard_coast)
+    Hazard.Snow, Hazard.Ice -> painterResource(R.drawable.ic_hazard_snow)
+    Hazard.Cold -> painterResource(R.drawable.ic_low)
+    Hazard.Heat -> painterResource(R.drawable.ic_high)
+    Hazard.Fog, Hazard.Air -> painterResource(R.drawable.ic_hazard_fog)
+    Hazard.Fire -> painterResource(R.drawable.ic_hazard_fire)
+    Hazard.Other -> rememberVectorPainter(Icons.Filled.Warning)
 }
 
 fun alertWindow(alert: WeatherAlert, time: TimeFormat, now: Long): String {

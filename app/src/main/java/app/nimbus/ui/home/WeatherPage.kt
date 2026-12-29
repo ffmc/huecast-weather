@@ -5,6 +5,8 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,12 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -59,14 +59,17 @@ import app.nimbus.domain.HomeCard
 import app.nimbus.domain.Notable
 import app.nimbus.domain.Summary
 import app.nimbus.domain.WeatherBundle
+import app.nimbus.domain.current
+import app.nimbus.domain.warningPills
 import app.nimbus.ui.components.AlertsSheet
 import app.nimbus.ui.components.DailyCard
 import app.nimbus.ui.components.DetailSheet
 import app.nimbus.ui.components.DetailTile
-import app.nimbus.ui.components.PillChip
 import app.nimbus.ui.components.HourlyCard
 import app.nimbus.ui.components.LocalFormats
 import app.nimbus.ui.components.NextHourCard
+import app.nimbus.ui.components.Sign
+import app.nimbus.ui.components.WarningSign
 import app.nimbus.ui.components.hasSheet
 import app.nimbus.ui.components.hasTile
 import app.nimbus.ui.icons.WeatherIcon
@@ -79,7 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The scrolling forecast for one place. Stateless apart from scroll and sheet state. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WeatherPage(
     bundle: WeatherBundle,
@@ -179,33 +182,24 @@ fun WeatherPage(
                     )
                 }
             }
-            if (bundle.alerts.isNotEmpty()) {
-                item(key = "alerts", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.padding(horizontal = 4.dp)) {
-                        PillChip(
-                            rememberVectorPainter(Icons.Filled.Warning),
-                            if (bundle.alerts.size == 1) "Warning" else "${bundle.alerts.size} warnings",
-                            WeatherPalette.severity(bundle.alerts.first().severity),
-                            onClick = { showAlerts = true },
-                        )
+            val nextHourKey = "nexthour:${bundle.place.id}:${now / 10800}"
+            val closedNextHour = HomeCard.NextHour !in hiddenCards && nextHourKey in dismissedAlerts && Summary.hasNextHourPrecip(bundle, now)
+            val warnings = warningPills(bundle.alerts, now)
+            if (warnings.isNotEmpty() || closedNextHour) {
+                item(key = "signs", span = { GridItemSpan(maxLineSpan) }) {
+                    FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+                        warnings.forEach { WarningSign(it) { showAlerts = true } }
+                        if (closedNextHour) {
+                            val label = Summary.nextHourShort(bundle, now)
+                            Sign(painterResource(R.drawable.ic_rain), label, c.rain, c.surface, label, onClick = { onRestoreAlerts(listOf(nextHourKey)) })
+                        }
                     }
                 }
             }
-            val nextHourKey = "nexthour:${bundle.place.id}:${now / 10800}"
             order.forEach { card ->
                 if (card in hiddenCards) return@forEach
                 if (card == HomeCard.NextHour && !Summary.hasNextHourPrecip(bundle, now)) return@forEach
-                if (card == HomeCard.NextHour && nextHourKey in dismissedAlerts) {
-                    item(key = "nexthour-hidden", span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.padding(horizontal = 4.dp)) {
-                            PillChip(
-                                painterResource(R.drawable.ic_rain), Summary.nextHourShort(bundle, now), c.rain,
-                                onClick = { onRestoreAlerts(listOf(nextHourKey)) },
-                            )
-                        }
-                    }
-                    return@forEach
-                }
+                if (card == HomeCard.NextHour && nextHourKey in dismissedAlerts) return@forEach
                 if (!hasTile(card, bundle)) return@forEach
                 item(key = cardKey(card), span = { GridItemSpan(if (card.full) maxLineSpan else 1) }) {
                     val active = dragging == card
@@ -253,7 +247,7 @@ fun WeatherPage(
     }
 
     openTile?.let { DetailSheet(it, bundle, now, onDismiss = { openTile = null }) }
-    if (showAlerts) AlertsSheet(bundle.alerts, time, now, onDismiss = { showAlerts = false })
+    if (showAlerts) AlertsSheet(bundle.alerts.current(now), time, now, onDismiss = { showAlerts = false })
 }
 
 /** Above this font size half a row is too narrow for a tile's value and unit. */

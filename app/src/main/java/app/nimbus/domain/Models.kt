@@ -36,6 +36,8 @@ data class WeatherBundle(
     val alertsSupported: Boolean = false,
     val yesterdayTemp: Double? = null,
     val past: List<HourPoint> = emptyList(),
+    /** Every hour from yesterday to the last day. Kept apart from [hourly], which other code searches as the next two days. */
+    val stripHours: List<StripHour> = emptyList(),
 )
 
 @Serializable
@@ -133,4 +135,6 @@ data class WeatherAlert(
     val onset: Long? = null,
     val expires: Long? = null,
     val source: String,
+    /** Set where the source gives an official type; otherwise it is read from [event]. */
+    val hazard: Hazard? = null,
 )

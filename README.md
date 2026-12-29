@@ -13,7 +13,7 @@ It's free, with no account, no ads and no API key.
 
 ## Made to be read quickly
 
-- **Colour means temperature.** Cold and warm have the same colours in the hourly curve, the daily bars and the widgets, so you see a warm afternoon before you read a number.
+- **Colour means temperature.** Cold and warm have the same colours in the hourly curve, the daily strips and the widgets, so you see a warm afternoon before you read a number.
 - **Rain is easy to compare.** Hourly rain bars keep the same scale every day, so a tall bar always means heavy rain, and the exact amount is written above it.
 - **The week fits in one look.** Every day's low and high sit on a shared scale, which shows the warmest and coldest days straight away.
 - **The main point comes in words.** "Moderate rain starting in 15 min" or "3° warmer than yesterday" tells you what matters, and the chart shows the detail.
@@ -25,7 +25,7 @@ It's free, with no account, no ads and no API key.
 - **Saved cities.** Search for any city, save it, and swipe between places on the main screen. Reorder them by holding the handle and dragging, remove them by swiping.
 - **Next hour:** a graph of rain over the next 60 minutes.
 - **Next 24 hours:** weather icons, temperature curve, rain amount bars, chance of rain and wind for each hour.
-- **Next 5 or 10 days** as a list with temperature range bars, or as a scrollable line chart of highs and lows (switch with the pill in the card's corner).
+- **Next 5 or 10 days** as a list, where a strip shows how warm each part of the day is and when it rains, or as a scrollable line chart of highs and lows (switch with the pill in the card's corner).
 - **Severe weather alerts** (US via the National Weather Service, Europe via MeteoAlarm), with optional notifications.
 - **Detail cards** for wind, humidity, UV index, air quality, pollen, feels like, precipitation, pressure, visibility, sun and moon. Tap a card for a chart and more numbers.
 - **Dark and light mode** that follow the phone, or force either in Settings. The home screen and widgets can use a background that matches the weather, or a plain light/dark one.
@@ -33,7 +33,7 @@ It's free, with no account, no ads and no API key.
 - **Customisable:** four icon styles, several temperature colour palettes, metric or imperial units, and you can hide or reorder the home screen cards.
 
 <p>
-  <img src="docs/screenshots/daily_list.png" valign="top" width="405" alt="Next 5 days as a list with temperature range bars">
+  <img src="docs/screenshots/daily_list.png" valign="top" width="405" alt="Next 5 days as a list with a temperature strip for each day">
   <img src="docs/screenshots/daily_lines.png" valign="top" width="405" alt="Next 5 days as lines of highs and lows">
 </p>
 

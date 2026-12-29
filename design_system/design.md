@@ -121,6 +121,10 @@ chart:
   meter: 6
   meterMarker: 5
   meterMarkerGap: 8
+  strip: 8
+  stripGap: 1.5
+  stripInnerRadius: 1
+  stripPastOpacity: 0.35
   labelGap: 4
   rainHourMax: 8
   rainDayMax: 20
@@ -161,10 +165,10 @@ components:
     variants: [primary, icon]
     states: [default, pressed, disabled]
     tokens: { background: "{colors.textPrimary}", text: "{colors.surface}", icon: "{colors.textPrimary}", radius: "{radius.full}", type: "{typography.label}", hit: "{size.hit}" }
-  pill:
+  sign:
     variants: [warning, restore]
     states: [default, pressed]
-    tokens: { text: "{colors.textPrimary}", radius: "{radius.full}", type: "{typography.label}", hit: "{size.hit}" }
+    tokens: { background: "{colors.surface}", border: "{colors.border}", text: "{colors.textPrimary}", mark: "{colors.onSun}", restoreMark: "{colors.surface}", radius: "{radius.sm}", type: "{typography.label}", icon: "{size.icon.sm}", hit: "{size.hit}" }
   searchField:
     variants: [default]
     states: [empty, typing, searching]
@@ -190,9 +194,13 @@ components:
     states: [default]
     tokens: { line: "{data.rain}", rule: "{colors.border}", axis: "{typography.axis}" }
   meter:
-    variants: [levels, range, fill]
+    variants: [levels, fill]
     states: [default]
     tokens: { height: "{chart.meter}", marker: "{colors.textPrimary}", track: "{colors.border}" }
+  temperatureStrip:
+    variants: [app, widget]
+    states: [default]
+    tokens: { height: "{chart.strip}", radius: "{chart.barRadius}", gap: "{chart.stripGap}", innerRadius: "{chart.stripInnerRadius}", rain: "{data.rain}", marker: "{colors.textPrimary}", track: "{colors.border}", past: "{chart.stripPastOpacity}", partIcon: "{size.icon.sm}", partIconColor: "{colors.textSecondary}" }
 ---
 
 # Nimbus Design System
@@ -323,7 +331,11 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Button.** `primary` is filled with the text colour; one per screen at most. `icon` has no background and always has a spoken name.
 
-**Pill.** `warning` shows a triangle and label, tinted with the severity colour. `restore` brings back a dismissed card, tinted with `rain`. The tint is 15%, the border 45%.
+**Sign.** A card-coloured label with a small coloured square inside it that holds an icon. `warning` names the hazard, such as Rain or Wind, with the square in the severity colour and the icon always dark. `restore` brings back a closed card, with the square in `rain`.
+- Signs share one row under the current conditions and start a second row only when the first is full.
+- One sign per hazard, with its most serious level. Expired warnings and green "nothing expected" entries are not shown. The most serious comes first, then those in effect, then the soonest. `restore` is always last.
+- A sign can be tapped but uses the `sm` radius, because it looks like a sign and not a button. This is the one exception to "Shapes".
+- The short label leaves out the level. Screen readers hear it, and the warnings sheet shows it in words.
 
 **Search field.** One per screen, at the top of the city list.
 
@@ -350,7 +362,17 @@ These rules apply to every chart, in the app and on widgets.
 
 **Next-hour chart.** This chart and Nimbus Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
 
-**Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `range` places a day's low and high on the week's range. In the daily list it leaves when less than 32 dp is free, and above 130% font size the rain chance sits under the weather icon. `fill` is a single value filling a track.
+**Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `fill` is a single value filling a track.
+
+**Temperature strip.** One day in the app's daily list or in a widget's day rows, midnight to midnight, in four blocks of six hours: night, morning, afternoon and evening.
+- The four blocks read as one strip: only its two ends are round, and the gaps are thin.
+- Hours take the chosen temperature colours, each blended with the two hours on either side. Hours without a forecast show the track.
+- A line in `rain` below the strip covers the hours with at least 0.1 mm.
+- Today has the meter's marker at the current time, and the hours before it are dimmed, fading in over the last three hours.
+- The blocks are named once, above the first day, by small outline icons centred on them: moon, sunrise, sun and sunset. They are always `textSecondary`, so they do not look like the coloured weather icons, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
+- The low is on the left of the strip in `textSecondary`, the high on the right in `textPrimary`. The rain chance sits under the weather icon.
+- `app`: the strip leaves when less than 32 dp is free.
+- `widget`: `chart.meter` high, without the marker or dimmed hours. The rain line follows the rain bars' colours on a sky. The icons above it are 12 dp and show from 48 dp of strip; choosing how many days fit always counts their row, so widening a widget never removes a day. Above 130% font size they leave, to keep the day rows. The rain chance stays beside the weather icon.
 
 ### Widgets
 
@@ -358,7 +380,7 @@ These rules apply to every chart, in the app and on widgets.
 - **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
 - **Nothing moves around.** The temperature comes first and its weather icon sits directly to its right, at every size. Metrics keep their order.
-- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the high/low bar and the high, in fixed columns. The bar fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean. When space runs out, the date leaves after humidity and before wind. Nimbus Daily's rows show only the rain chance, because the chart that replaces them on wider sizes has no wind.
+- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the temperature strip and the high, in fixed columns. The strip fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean. When space runs out, the date leaves after humidity and before wind. Nimbus Daily's rows show only the rain chance, because the chart that replaces them on wider sizes has no wind.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
 - **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes, except that Nimbus Glance uses 8 dp above and below when it is less than 72 dp high, and less where the temperature and headline need it at large font sizes. Its smallest height is 60 dp.
 - **Even spacing.** Rows of metrics are at most 30 dp apart, times the font size. Nimbus Daily moves to its three-column layout as soon as it fits and the rows beside the chart would be further apart than that. Until it fits, spare height collects below the temperature.

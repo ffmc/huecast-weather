@@ -176,7 +176,55 @@ class ScreenshotTest {
         shoot("home_clear_day_light")
     }
 
-    @Config(qualifiers = "w400dp-h700dp-xxhdpi")
+    private fun signs(name: String, dark: Boolean) {
+        fun alert(event: String, severity: app.nimbus.domain.Severity) = app.nimbus.domain.WeatherAlert(event, event, severity = severity, source = "IPMA (Portugal)")
+        val b = SampleData.rainy().copy(
+            alerts = listOf(
+                alert("Red Coastal Event Warning", app.nimbus.domain.Severity.Extreme), alert("Orange Wind Warning", app.nimbus.domain.Severity.Severe),
+                alert("Orange Thunderstorm Warning", app.nimbus.domain.Severity.Severe), alert("Yellow Snow Warning", app.nimbus.domain.Severity.Moderate),
+                alert("Yellow Rain Warning", app.nimbus.domain.Severity.Moderate),
+            ),
+        )
+        compose.setContent {
+            NimbusTheme(dark) {
+                CompositionLocalProvider(LocalFormats provides formats) {
+                    androidx.compose.foundation.layout.Box(Modifier.background(Nimbus.colors.background)) {
+                        app.nimbus.ui.home.WeatherPage(
+                            b, SampleData.NOW, refreshing = false, error = null, onRefresh = {},
+                            dismissedAlerts = setOf("nexthour:${b.place.id}:${SampleData.NOW / 10800}"),
+                        )
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2000)
+        shoot(name)
+    }
+
+    @Test fun signsDark() = signs("signs_dark", dark = true)
+    @Test fun signsLight() = signs("signs_light", dark = false)
+
+    private fun dailyList(name: String, days: (List<app.nimbus.domain.StripHour>) -> List<app.nimbus.domain.StripHour> = { it }) {
+        val b = SampleData.rainy()
+        compose.setContent {
+            NimbusTheme(false) {
+                CompositionLocalProvider(LocalFormats provides formats) {
+                    androidx.compose.foundation.layout.Box(Modifier.background(Nimbus.colors.background).padding(16.dp)) {
+                        app.nimbus.ui.components.DailyCard(b.copy(stripHours = days(b.stripHours)), SampleData.NOW, tenDays = false, onTenDays = {})
+                    }
+                }
+            }
+        }
+        shoot(name)
+    }
+
+    @Config(qualifiers = "w360dp-h480dp-xxhdpi")
+    @Test fun dailyListNarrow() = dailyList("daily_list_narrow_light")
+
+    @Config(qualifiers = "w412dp-h480dp-xxhdpi")
+    @Test fun dailyListShortForecast() = dailyList("daily_list_short_light") { it.take(3 * 24 + 9) }
+
+    @Config(qualifiers = "w400dp-h760dp-xxhdpi")
     @Test fun dailyLineView() {
         compose.setContent {
             NimbusTheme(true) {

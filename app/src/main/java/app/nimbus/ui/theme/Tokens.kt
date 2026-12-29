@@ -174,6 +174,10 @@ object Tokens {
         const val meter = 6f
         const val meterMarker = 5f
         const val meterMarkerGap = 8f
+        const val strip = 8f
+        const val stripGap = 1.5f
+        const val stripInnerRadius = 1f
+        const val stripPastOpacity = 0.35f
         const val labelGap = 4f
         const val rainHourMax = 8f
         const val rainDayMax = 20f
