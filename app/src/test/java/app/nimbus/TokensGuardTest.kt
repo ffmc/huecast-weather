@@ -10,13 +10,8 @@ class TokensGuardTest {
     private val approved = setOf("Tokens.kt", "WeatherIconPainter.kt", "WeatherPalette.kt", "TempPalette.kt")
     private val pending = setOf(
         "AstroSheets.kt",
-        "DailyForecast.kt",
-        "DetailSheet.kt",
         "DetailTiles.kt",
-        "HourlyTimeline.kt",
         "OutlookWidget.kt",
-        "PrecipGraph.kt",
-        "WeatherPage.kt",
         "WeatherWidgets.kt",
     )
 

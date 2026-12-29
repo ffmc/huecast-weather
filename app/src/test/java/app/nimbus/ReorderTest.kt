@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -71,5 +73,17 @@ class ReorderTest {
         compose.onNodeWithTag("card-Wind").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Gusts now").assertIsDisplayed()
+    }
+
+    @Test fun dailyViewIsNamed() {
+        compose.setContent {
+            NimbusTheme(true) {
+                CompositionLocalProvider(LocalFormats provides Formats(UnitFormatter(UnitSystem.Metric), true)) {
+                    WeatherPage(SampleData.rainy(), SampleData.NOW, refreshing = false, error = null, onRefresh = {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Show as lines").performClick()
+        compose.onNodeWithContentDescription("Show as lines").assertIsSelected()
     }
 }
