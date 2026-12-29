@@ -286,6 +286,31 @@ class ScreenshotTest {
         shoot(name)
     }
 
+    private fun controls(dark: Boolean) {
+        compose.setContent {
+            NimbusTheme(dark) {
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(app.nimbus.ui.theme.Nimbus.colors.background).padding(16.dp)) {
+                    app.nimbus.ui.components.NimbusCard {
+                        app.nimbus.ui.components.SwitchRow("Severe weather alerts", true, {}, "Official warnings")
+                        app.nimbus.ui.components.SwitchRow("Strong gusts", false, {}, "50 km/h or more")
+                        app.nimbus.ui.components.SwitchRow("Not available", true, {}, "Disabled", enabled = false)
+                        app.nimbus.ui.components.Segmented(listOf("Metric" to 0, "Imperial" to 1), 0, {})
+                        app.nimbus.ui.components.Segmented(listOf("System" to 0, "Light" to 1, "Dark" to 2), 0, {}, full = true)
+                        app.nimbus.ui.components.IconSegmented(listOf(R.drawable.ic_view_list to "List", R.drawable.ic_view_line to "Lines"), 0, {})
+                        app.nimbus.ui.components.SelectRow("Best match", true, {}, "Picks the best model for your location")
+                        app.nimbus.ui.components.SelectRow("ECMWF", false, {}, "European centre, global, 10 days")
+                        app.nimbus.ui.components.SettingsRow("City", "Porto", {})
+                        app.nimbus.ui.components.PrimaryButton("Done", {})
+                    }
+                }
+            }
+        }
+        shoot("controls_" + if (dark) "dark" else "light")
+    }
+
+    @Test fun controlsDark() = controls(true)
+    @Test fun controlsLight() = controls(false)
+
     // ---- widgets ----
 
     /** Wraps a Nimbus widget so it renders a fixed model instead of loading data. */
