@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import androidx.glance.ColorFilter
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
@@ -83,10 +84,12 @@ import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.domain.lineYs
+import app.nimbus.domain.smoothSegments
 import app.nimbus.graph
 import app.nimbus.ui.icons.WeatherIconPainter
 import app.nimbus.ui.theme.DarkNimbus
 import app.nimbus.ui.theme.LightNimbus
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -149,7 +152,7 @@ object WidgetData {
 
 // ---- theme ----
 
-/** Text and mark colours: white over the sky and dark backgrounds, dark ink on the light plain background. */
+/** Text and mark colours: white on the weather sky and on dark, dark ink on the light plain background. */
 private object Ink {
     @Volatile var light = false
     /** The app's own surface behind the widget, instead of the sky. */
@@ -157,17 +160,17 @@ private object Ink {
     /** A clear daytime sky, nearly the same blue as the rain bars. */
     @Volatile var blueSky = false
 
-    val main get() = if (light) 0xFF1B2433.toInt() else 0xFFFFFFFF.toInt()
-    val secondary get() = if (light) 0xFF44546A.toInt() else 0xFFDCE6F2.toInt()
-    val tertiary get() = if (light) 0xFF66778E.toInt() else 0xFFB4C2D4.toInt()
-    private val rain get() = (if (light) LightNimbus else DarkNimbus).rain.toArgb()
-    /** The app's rain colour, or a lighter tint of it where the sky would swallow it. */
-    val bar get() = if (blueSky) 0xFFA8D4FF.toInt() else rain
-    /** For rain text and icons; the lighter tint over any sky, where the app's colour is hard to read. */
-    val precip get() = if (plain) rain else 0xFFA8D4FF.toInt()
-    val sun get() = if (light) 0xFFC77700.toInt() else 0xFFFFC857.toInt()
-    val faint get() = if (light) 0x1F000000 else 0x33FFFFFF
-    val guide get() = if (light) 0x55000000 else 0x55FFFFFF
+    private val mode get() = if (light) LightNimbus else DarkNimbus
+    val main get() = if (!plain) Tokens.Widget.inkSky else if (light) Tokens.Widget.inkLight else Tokens.Widget.inkDark
+    /** On a sky every text is white, because nothing fainter stays readable there. */
+    val secondary get() = if (!plain) Tokens.Widget.inkSky else if (light) Tokens.Widget.inkSecondaryLight else Tokens.Widget.inkSecondaryDark
+    val bar get() = if (blueSky) Tokens.Widget.rainOnSky else mode.rain.toArgb()
+    /** Rain icons. */
+    val precip get() = if (plain) mode.rain.toArgb() else Tokens.Widget.rainOnSky
+    val precipText get() = if (plain) mode.rain.toArgb() else main
+    val sun get() = mode.sun.toArgb()
+    /** Chart rules, dividers and the empty part of a range bar. */
+    val rule get() = if (plain) mode.border.toArgb() else ColorUtils.setAlphaComponent(main, 0x55)
 }
 
 private fun provider(argb: Int) = ColorProvider(Color(argb), Color(argb))
@@ -175,8 +178,8 @@ private fun provider(argb: Int) = ColorProvider(Color(argb), Color(argb))
 private object W {
     val text get() = provider(Ink.main)
     val secondary get() = provider(Ink.secondary)
-    val tertiary get() = provider(Ink.tertiary)
     val precip get() = provider(Ink.precip)
+    val precipText get() = provider(Ink.precipText)
 
     fun style(size: Int, color: androidx.glance.unit.ColorProvider = text, weight: FontWeight = FontWeight.Normal) =
         TextStyle(
@@ -211,12 +214,12 @@ private fun rangeBar(min: Double, max: Double, lo: Double, hi: Double, palette: 
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    p.color = 0x337F8794
+    p.color = Ink.rule
     c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f, p)
     val span = (hi - lo).coerceAtLeast(1.0)
     val x0 = ((min - lo) / span * w).toFloat()
     val x1 = maxOf(((max - lo) / span * w).toFloat(), x0 + h)
-    p.color = 0xFF000000.toInt() // opaque, so the gradient isn't faded by the track's alpha
+    p.alpha = 0xFF // opaque, so the gradient isn't faded by the track's alpha
     p.shader = LinearGradient(
         x0, 0f, x1, 0f,
         WeatherPalette.temperature(min, palette).toArgb(), WeatherPalette.temperature(max, palette).toArgb(), Shader.TileMode.CLAMP,
@@ -225,7 +228,6 @@ private fun rangeBar(min: Double, max: Double, lo: Double, hi: Double, palette: 
     return ImageProvider(bmp)
 }
 
-/** Height above the lane's bottom of a full bar, leaving room for the top guide label. */
 /** Rain bars, one per column, on a fixed scale where [full] mm fills the lane, each with its amount written above it. */
 private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, widthDp: Int, heightDp: Int, fontScale: Float): ImageProvider {
     val k = 3f
@@ -234,25 +236,26 @@ private fun rainBars(mm: List<Double>, labels: List<String>, full: Double, width
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    p.color = Ink.guide
-    c.drawRect(0f, h - 1f * k, w.toFloat(), h.toFloat(), p)
+    p.color = Ink.rule
+    c.drawRect(0f, h - Tokens.Chart.rule * k, w.toFloat(), h.toFloat(), p)
     val col = w.toFloat() / mm.size
-    val bw = minOf(22 * k, col - 8 * k)
+    val bw = minOf(Tokens.Chart.barMaxWidth * k, col - 8 * k)
     val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 11 * k * fontScale
+        textSize = Tokens.Widget.axisSize * k * fontScale
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
-    val area = h - text.textSize - 3 * k
+    val label = text.textSize + Tokens.Chart.labelGap * k
     mm.forEachIndexed { i, v ->
         val x = (i + 0.5f) * col
-        val top = if (v > 0) h - RainScale.barHeight(v, full, area, k) else h - 1 * k
+        val top = if (v > 0) h - RainScale.barHeight(v, full, h.toFloat(), k, label) else h - Tokens.Chart.rule * k
         if (v > 0) {
             p.color = Ink.bar
-            c.drawRoundRect(RectF(x - bw / 2, top, x + bw / 2, h.toFloat()), minOf(4 * k, (h - top) / 2), minOf(4 * k, (h - top) / 2), p)
+            val r = minOf(Tokens.Chart.barRadius * k, (h - top) / 2)
+            c.drawRoundRect(RectF(x - bw / 2, top, x + bw / 2, h.toFloat()), r, r, p)
         }
-        text.color = if (v > 0) Ink.main else Ink.tertiary
-        c.drawText(labels[i], x, top - 4 * k, text)
+        text.color = if (v > 0) Ink.main else Ink.secondary
+        c.drawText(labels[i], x, top - Tokens.Chart.labelGap * k, text)
     }
     return ImageProvider(bmp)
 }
@@ -286,10 +289,8 @@ private fun lineChart(
         c.restore()
     }
     if (axis) {
-        p.color = Ink.secondary
-        p.alpha = 90
-        c.drawRect(0f, h - k, w.toFloat(), h.toFloat(), p)
-        p.alpha = 255
+        p.color = Ink.rule
+        c.drawRect(0f, h - Tokens.Chart.rule * k, w.toFloat(), h.toFloat(), p)
     }
     if (numbersOnly) {
         val t = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -317,21 +318,13 @@ private fun lineChart(
         val y = ys[li]
         val path = Path().apply {
             moveTo(xs[0], y[0])
-            for (i in 1 until n) {
-                val i0 = maxOf(i - 2, 0)
-                val i3 = minOf(i + 1, n - 1)
-                cubicTo(
-                    xs[i - 1] + (xs[i] - xs[i0]) / 6, y[i - 1] + (y[i] - y[i0]) / 6,
-                    xs[i] - (xs[i3] - xs[i - 1]) / 6, y[i] - (y[i3] - y[i - 1]) / 6,
-                    xs[i], y[i],
-                )
-            }
+            smoothSegments(xs, y).forEach { cubicTo(it.x1, it.y1, it.x2, it.y2, it.x, it.y) }
         }
         val colors = temps[li].map { WeatherPalette.temperature(it, palette).toArgb() }
         // Each line is drawn on its own layer, so clearing around its dots leaves the other line alone.
         val layer = c.saveLayer(null, null)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 2.5f * k
+        p.strokeWidth = Tokens.Chart.line * k
         p.strokeCap = Paint.Cap.ROUND
         p.color = colors[0]
         if (n > 1) p.shader = LinearGradient(xs.first(), 0f, xs.last() + 1f, 0f, colors.toIntArray(), FloatArray(n) { (xs[it] - xs.first()) / (xs.last() - xs.first() + 1f) }, Shader.TileMode.CLAMP)
@@ -339,12 +332,12 @@ private fun lineChart(
         p.shader = null
         p.style = Paint.Style.FILL
         p.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        for (i in 0 until n) c.drawCircle(xs[i], y[i], 5f * k, p)
+        for (i in 0 until n) c.drawCircle(xs[i], y[i], Tokens.Chart.dotGap * k, p)
         p.xfermode = null
         t.color = if (li == 0) Ink.main else Ink.secondary
         for (i in 0 until n) {
             p.color = colors[i]
-            c.drawCircle(xs[i], y[i], 3f * k, p)
+            c.drawCircle(xs[i], y[i], Tokens.Chart.dot * k, p)
             c.drawText(labels[li][i], xs[i], if (li == 0) y[i] - 9 * k else y[i] + 18 * k, t)
         }
         c.restoreToCount(layer)
@@ -381,14 +374,14 @@ open class NimbusWidget : GlanceAppWidget() {
         Ink.light = model?.plain == true && model.light
         Ink.plain = model?.plain == true
         Ink.blueSky = model != null && !model.plain && model.isDay &&
-            model.condition in setOf(Condition.Clear, Condition.MostlyClear, Condition.PartlyCloudy)
+            model.condition in setOf(Condition.Clear, Condition.MostlyClear)
         val w = (size.width.value * 2).toInt().coerceAtLeast(2)
         val h = (size.height.value * 2).toInt().coerceAtLeast(2)
         val sky = if (model?.plain == true) SkyBackground.plain(w, h, 48f, model.light)
         else SkyBackground.bitmap(w, h, 48f, model?.condition ?: Condition.PartlyCloudy, model?.isDay ?: true)
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(sky), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
-            Box(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Box(GlanceModifier.fillMaxSize().padding(horizontal = Tokens.Widget.paddingHorizontal.dp, vertical = Tokens.Widget.paddingVertical.dp)) {
                 val fs = LocalContext.current.resources.configuration.fontScale.coerceIn(1f, 1.6f)
                 CompositionLocalProvider(LocalFs provides fs) {
                     if (model == null) Empty() else Content(model, daily)
@@ -660,7 +653,7 @@ private fun Chart(
                 Cell(hourRow) {}
                 Cell(chart) {}
                 Spacer(GlanceModifier.height((laneH + gap + gap / 2).dp))
-                rows.forEach { r -> Cell(valueRow) { MeasureIcon(r.icon, if (r.icon == R.drawable.ic_wind) W.tertiary else W.precip) } }
+                rows.forEach { r -> Cell(valueRow) { MeasureIcon(r.icon, if (r.icon == R.drawable.ic_wind) W.secondary else W.precip) } }
             }
         }
         Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
@@ -712,9 +705,8 @@ private fun minRange(m: WidgetModel) = if (m.units.system == UnitSystem.Imperial
 private fun HourChart(m: WidgetModel, modifier: GlanceModifier, count: Int, height: Int, showWind: Boolean, block: Boolean, showPop: Boolean, widthDp: Int, tightLane: Int?) {
     val hours = m.hours.drop(1).take(count)
     if (hours.isEmpty()) return
-    val quiet = W.tertiary
     val rows = buildList {
-        if (block || showPop) add(ChartRow(hours.map { "${it.precipProbability}%" }, hours.map { if (it.precipProbability >= 20) W.precip else quiet }, R.drawable.ic_rain))
+        if (block || showPop) add(ChartRow(hours.map { "${it.precipProbability}%" }, hours.map { if (it.precipProbability >= 20) W.precipText else W.secondary }, R.drawable.ic_rain))
         if (showWind) add(ChartRow(hours.map { "${UnitFormatter.arrow(it.windDirection)}${m.units.windValue(it.windSpeed)}" }, hours.map { W.secondary }, R.drawable.ic_wind))
     }
     Chart(
@@ -744,7 +736,7 @@ private fun DayChart(m: WidgetModel, modifier: GlanceModifier, height: Int, widt
     val paint = Paint()
     val size = (13 downTo 9).firstOrNull { size -> paint.textSize = size * fs; cells.all { paint.measureText(it) <= (widthDp - gutter) / days.size - 4 } } ?: 9
     val rows = if (!showRain) emptyList() else listOf(
-        ChartRow(cells, days.map { if (it.precipProbability >= 20) W.precip else W.tertiary }, R.drawable.ic_rain, size),
+        ChartRow(cells, days.map { if (it.precipProbability >= 20) W.precipText else W.secondary }, R.drawable.ic_rain, size),
     )
     Chart(
         days.map { m.time.weekday(it.date + 12 * 3600) }, days.map { it.condition to true },
@@ -809,10 +801,10 @@ private fun DayRows(m: WidgetModel, count: Int, wide: Boolean, width: Int, rowH:
                 }
                 if (wide) {
                     if (rainTexts != null) {
-                        val color = if (d.precipProbability >= 20) W.precip else W.tertiary
-                        DayMetric(R.drawable.ic_rain, color, rainTexts[i], color, column(rainTexts))
+                        val wet = d.precipProbability >= 20
+                        DayMetric(R.drawable.ic_rain, if (wet || !Ink.plain) W.precip else W.secondary, rainTexts[i], if (wet) W.precipText else W.secondary, column(rainTexts))
                     }
-                    if (showWind) DayMetric(R.drawable.ic_wind, W.tertiary, winds[i], W.secondary, column(winds))
+                    if (showWind) DayMetric(R.drawable.ic_wind, W.secondary, winds[i], W.secondary, column(winds))
                     Text(
                         m.units.temp(d.tempMin),
                         style = W.style(14, W.secondary).copy(textAlign = TextAlign.End),
@@ -912,7 +904,7 @@ private fun Content(m: WidgetModel, daily: Boolean) {
         }
         if (withDays) {
             Spacer(GlanceModifier.height(6.dp))
-            Box(GlanceModifier.fillMaxWidth().height(1.dp).background(Color(0x22808080), Color(0x33808080))) {}
+            Box(GlanceModifier.fillMaxWidth().height(1.dp).background(Color(Ink.rule), Color(Ink.rule))) {}
             Spacer(GlanceModifier.defaultWeight())
             DayRows(m, dayRows, wide = true, width = width, rowH = rowH)
         }

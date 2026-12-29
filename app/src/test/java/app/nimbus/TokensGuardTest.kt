@@ -21,7 +21,6 @@ class TokensGuardTest {
         "PrecipGraph.kt",
         "SettingsScreen.kt",
         "WeatherPage.kt",
-        "WeatherWidgets.kt",
     )
 
     private val found: Map<String, List<String>> = File("src/main/java").walk().filter { it.extension == "kt" }.associate { file ->
