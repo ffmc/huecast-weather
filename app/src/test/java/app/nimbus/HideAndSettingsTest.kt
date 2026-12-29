@@ -103,7 +103,7 @@ class HideAndSettingsTest {
         page()
         compose.onNodeWithText("Yellow rain warning", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Today: rain, moderate").performClick()
-        compose.onNodeWithContentDescription("Rain, moderate").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Full text").performSemanticsAction(SemanticsActions.OnClick)
         compose.onAllNodesWithText("Yellow rain warning", substring = true).onFirst().assertExists()
     }
 

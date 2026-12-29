@@ -8,7 +8,7 @@ private const val DAY = 86400L
 @Serializable
 data class LevelPeriod(val severity: Severity, val start: Long?, val end: Long?)
 
-data class HazardDay(val hazard: Hazard, val periods: List<LevelPeriod>, val alerts: List<WeatherAlert>) {
+data class HazardDay(val hazard: Hazard, val periods: List<LevelPeriod>) {
     val severity: Severity get() = periods.maxBy { it.severity.ordinalRank() }.severity
 }
 
@@ -18,7 +18,7 @@ data class WarningDay(val start: Long, val hazards: List<HazardDay>, val end: Lo
 }
 
 // US feeds can give only the message's expiry, which may come before the warning starts.
-private fun WeatherAlert.period() = LevelPeriod(severity, onset, expires?.takeIf { onset == null || it > onset })
+internal fun WeatherAlert.period() = LevelPeriod(severity, onset, expires?.takeIf { onset == null || it > onset })
 
 private fun List<WeatherAlert>.byHazard(now: Long) = current(now).groupBy { it.hazardOrName() }
 
@@ -45,7 +45,7 @@ fun warningDays(alerts: List<WeatherAlert>, now: Long, time: TimeFormat): List<W
     return alerts.byHazard(now).flatMap { (hazard, group) ->
         val periods = levels(group.map { it.period() })
         periods.flatMap { it.days(today, time) }.distinct().map { day ->
-            day to HazardDay(hazard, periods.mapNotNull { it.on(day, today, time) }, group.filter { it.period().covers(day, today, time) })
+            day to HazardDay(hazard, periods.mapNotNull { it.on(day, today, time) })
         }
     }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, hazards) ->
         WarningDay(day, hazards.sortedWith(compareByDescending<HazardDay> { it.severity.ordinalRank() }.thenBy { it.periods.first().start ?: Long.MIN_VALUE }))
@@ -61,7 +61,7 @@ private fun WarningDay.joinedWith(next: WarningDay) = WarningDay(
     start,
     hazards.map { a ->
         val b = next.hazards.first { it.hazard == a.hazard }
-        HazardDay(a.hazard, levels(a.periods + b.periods), (a.alerts + b.alerts).distinct())
+        HazardDay(a.hazard, levels(a.periods + b.periods))
     },
     next.end,
 )
@@ -70,9 +70,6 @@ private fun LevelPeriod.days(today: Long, time: TimeFormat): List<Long> {
     val first = maxOf(today, time.startOfDay(start ?: today))
     return if (end == null) listOf(first) else (first until end step DAY).toList()
 }
-
-private fun LevelPeriod.covers(day: Long, today: Long, time: TimeFormat) =
-    if (end == null) day >= days(today, time).single() else day in days(today, time)
 
 private fun LevelPeriod.on(day: Long, today: Long, time: TimeFormat): LevelPeriod? = when {
     day !in days(today, time) -> null

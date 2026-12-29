@@ -6,16 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,27 +42,32 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.nimbus.R
 import app.nimbus.domain.Hazard
-import app.nimbus.domain.HazardDay
 import app.nimbus.domain.Severity
 import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.WarningDay
+import app.nimbus.domain.WarningStep
+import app.nimbus.domain.WarningTimeline
 import app.nimbus.domain.WeatherAlert
-import app.nimbus.domain.headingDates
-import app.nimbus.domain.headingDays
 import app.nimbus.domain.label
 import app.nimbus.domain.ordinalRank
-import app.nimbus.domain.periodText
+import app.nimbus.domain.sameAsText
 import app.nimbus.domain.signDays
 import app.nimbus.domain.signSpoken
+import app.nimbus.domain.stepTime
+import app.nimbus.domain.timelineSpoken
+import app.nimbus.domain.worstText
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
@@ -108,7 +113,7 @@ fun Sign(icon: Painter, label: String, color: Color, mark: Color, spoken: String
 @Composable
 fun DaySign(day: WarningDay, now: Long, time: TimeFormat, onClick: () -> Unit) = SignFrame(onClick, startsWithText = true) {
     SignLabel(signDays(day, now, time), signSpoken(day, now, time))
-    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xs)) { day.hazards.forEach { HazardMark(it) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xs)) { day.hazards.forEach { HazardMark(it.hazard, it.severity) } }
 }
 
 @Composable
@@ -118,7 +123,7 @@ fun MoreDaysSign(count: Int, onClick: () -> Unit) = SignFrame(onClick, startsWit
 }
 
 @Composable
-private fun HazardMark(day: HazardDay) = SignIcon(hazardIcon(day.hazard), WeatherPalette.severity(day.severity), Nimbus.colors.onSun)
+private fun HazardMark(hazard: Hazard, severity: Severity) = SignIcon(hazardIcon(hazard), WeatherPalette.severity(severity), Nimbus.colors.onSun)
 
 @Composable
 internal fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
@@ -137,87 +142,139 @@ internal fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
     Hazard.Other -> rememberVectorPainter(Icons.Filled.Warning)
 }
 
-/** The warnings by day, scrolled to the day that starts at [openAt]. */
+/** One row per hazard, scrolled to [openAt] with its timeline open. */
 @Composable
-fun AlertsSheet(days: List<WarningDay>, openAt: Long, time: TimeFormat, now: Long, onDismiss: () -> Unit) {
+fun AlertsSheet(timelines: List<WarningTimeline>, openAt: Hazard, time: TimeFormat, now: Long, onDismiss: () -> Unit) {
     val scroll = rememberScrollState()
     var top by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(top) { top?.let { scroll.scrollTo(it) } }
     DetailSheetFrame(onDismiss, scroll) {
-        AlertsSheetContent(days, time, now) { day, y -> if (day == openAt && top == null) top = y }
+        AlertsSheetContent(timelines, openAt, time, now) { hazard, y -> if (hazard == openAt && hazard != timelines.first().hazard && top == null) top = y }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AlertsSheetContent(days: List<WarningDay>, time: TimeFormat, now: Long, onDayPlaced: (Long, Int) -> Unit = { _, _ -> }) {
+fun AlertsSheetContent(timelines: List<WarningTimeline>, openAt: Hazard?, time: TimeFormat, now: Long, onPlaced: (Hazard, Int) -> Unit = { _, _ -> }) {
     val c = Nimbus.colors
-    days.forEachIndexed { i, day ->
-        if (i > 0) Spacer(Modifier.height(Tokens.Space.xxl))
-        FlowRow(
-            Modifier.onPlaced { onDayPlaced(day.start, it.positionInParent().y.toInt()) }.semantics(mergeDescendants = true) { heading() }
-                .padding(bottom = Tokens.Space.sm),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
-        ) {
-            Text(headingDays(day, now, time), style = NimbusType.titleLg, color = c.text, modifier = Modifier.alignByBaseline())
-            Text(headingDates(day, time), style = NimbusType.body, color = c.textSecondary, modifier = Modifier.alignByBaseline())
+    Text("Warnings", style = NimbusType.titleLg, color = c.text, modifier = Modifier.padding(bottom = Tokens.Space.sm).semantics { heading() })
+    timelines.forEach { timeline ->
+        key(timeline.hazard) {
+            var open by rememberSaveable { mutableStateOf(timeline.hazard == openAt) }
+            HorizontalDivider(color = c.border, modifier = Modifier.onPlaced { onPlaced(timeline.hazard, it.positionInParent().y.toInt()) })
+            TimelineHeader(timeline, open, time, now) { open = !open }
+            if (open) Timeline(timeline, time, now)
         }
-        day.hazards.forEach { hazard -> key(day.start, hazard.hazard) { HazardRow(hazard, day, now, time) } }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HazardRow(day: HazardDay, group: WarningDay, now: Long, time: TimeFormat) {
+private fun OpenIcon(open: Boolean) =
+    Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Nimbus.colors.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+
+private fun Modifier.opens(open: Boolean, what: String, onClick: () -> Unit) =
+    clickable(onClickLabel = if (open) "Hide $what" else "Show $what", onClick = onClick)
+        .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+
+@Composable
+private fun TimelineHeader(timeline: WarningTimeline, open: Boolean, time: TimeFormat, now: Long, onClick: () -> Unit) {
+    val c = Nimbus.colors
+    Row(
+        Modifier.fillMaxWidth().opens(open, "timeline", onClick).heightIn(min = Tokens.Size.hit).padding(vertical = Tokens.Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HazardMark(timeline.hazard, timeline.worst.severity)
+        val spoken = timelineSpoken(timeline, now, time)
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }) {
+            Text(timeline.hazard.label, style = NimbusType.heading, color = c.text)
+            Text(worstText(timeline.worst, now, time), style = NimbusType.body, color = c.textSecondary)
+        }
+        OpenIcon(open)
+    }
+}
+
+@Composable
+private fun Timeline(timeline: WarningTimeline, time: TimeFormat, now: Long) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val timeWidth = if (density.fontScale > STACKED_TIMES_MIN_FONT) null else with(density) {
+        timeline.steps.maxOf { measurer.measure(stepTime(it, now, time), NimbusType.label).size.width }.toDp()
+    }
+    Column(Modifier.padding(top = Tokens.Space.xs, bottom = Tokens.Space.lg)) {
+        timeline.steps.forEachIndexed { i, step -> key(i) { TimelineStep(step, timeWidth, time, now) } }
+        Text("Source: ${timeline.sources.joinToString()}", style = NimbusType.small, color = Nimbus.colors.textSecondary, modifier = Modifier.padding(top = Tokens.Space.lg))
+    }
+}
+
+@Composable
+private fun TimelineStep(step: WarningStep, timeWidth: Dp?, time: TimeFormat, now: Long) {
+    val c = Nimbus.colors
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md)) {
+        if (timeWidth != null) StepTime(step, time, now, Modifier.width(timeWidth).padding(top = Tokens.Space.xxs))
+        Rail(step.level)
+        Column(Modifier.weight(1f).padding(bottom = if (step.level == null) Tokens.Space.sm else Tokens.Space.lg)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs)) {
+                if (timeWidth == null) StepTime(step, time, now)
+                val spoken = listOf(stepTime(step, now, time, short = false), step.change).filter { it.isNotEmpty() }.joinToString()
+                Text(step.change, style = NimbusType.heading, color = c.text, modifier = Modifier.semantics { contentDescription = spoken })
+                if (step.sameAs != null) Text(sameAsText(step.sameAs, now, time), style = NimbusType.body, color = c.textSecondary)
+                else OfficialTexts(step.alerts.map { it.description }, c.textSecondary)
+            }
+            if (step.level != null && step.sameAs == null) FullText(step)
+        }
+    }
+}
+
+@Composable
+private fun StepTime(step: WarningStep, time: TimeFormat, now: Long, modifier: Modifier = Modifier) =
+    Text(stepTime(step, now, time), style = NimbusType.label, color = Nimbus.colors.text, softWrap = false, modifier = modifier.clearAndSetSemantics {})
+
+/** The dot of a step and the line to the next one; the end has an empty dot and no line. */
+@Composable
+private fun Rail(level: Severity?) = Column(
+    Modifier.fillMaxHeight().padding(top = Tokens.Space.xs),
+    verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val dot = Modifier.size(Tokens.Space.md)
+    if (level == null) Box(dot.border(Tokens.Space.xxs, Nimbus.colors.textSecondary, CircleShape))
+    else {
+        val color = WeatherPalette.severity(level)
+        Box(dot.background(color, CircleShape))
+        Box(Modifier.width(Tokens.Space.xs).weight(1f).background(color, CircleShape))
+    }
+}
+
+@Composable
+private fun FullText(step: WarningStep) {
     val c = Nimbus.colors
     var open by rememberSaveable { mutableStateOf(false) }
-    HorizontalDivider(color = c.border)
-    Column(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Hide details" else "Show details") { open = !open }
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .heightIn(min = Tokens.Size.hit).padding(vertical = Tokens.Space.md),
-        verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
+    Row(
+        Modifier.opens(open, "full text") { open = !open }.heightIn(min = Tokens.Size.hit),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
-            HazardMark(day)
-            val spoken = "${day.hazard.label}, ${day.severity.label.lowercase()}"
-            Text(day.hazard.label, style = NimbusType.heading, color = c.text, modifier = Modifier.weight(1f).semantics { contentDescription = spoken })
-            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
-        }
-        day.periods.forEach { p ->
-            val style = if (p.severity == day.severity) NimbusType.label else NimbusType.body
-            FlowRow(Modifier.fillMaxWidth().padding(start = Tokens.Space.xxxl), horizontalArrangement = Arrangement.SpaceBetween) {
-                LevelName(p.severity, p.severity.label, style)
-                Text(periodText(p, group, now, time), style = style, color = c.text)
-            }
+        Text("Full text", style = NimbusType.label, color = c.textSecondary)
+        OpenIcon(open)
+    }
+    if (open) Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+        OfficialTexts(step.alerts.flatMap { listOf(it.event, it.usefulHeadline(), it.instruction) }, c.text)
+        step.overlapped.groupBy { it.severity }.toSortedMap(compareByDescending { it.ordinalRank() }).forEach { (severity, group) ->
+            Text("Also in effect: ${severity.label.lowercase()}", style = NimbusType.label, color = c.text, modifier = Modifier.padding(top = Tokens.Space.xs))
+            OfficialTexts(group.flatMap { listOf(it.event, it.usefulHeadline(), it.description, it.instruction) }, c.text)
         }
     }
-    if (open) OfficialText(day.alerts)
 }
 
 @Composable
-private fun LevelName(severity: Severity, name: String, style: TextStyle) =
-    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(Tokens.Space.sm).clip(CircleShape).background(WeatherPalette.severity(severity)))
-        Text(name, style = style, color = Nimbus.colors.text)
-    }
+private fun OfficialTexts(texts: List<String?>, color: Color) =
+    texts.mapNotNull { it?.trim() }.distinct().forEach { Text(it, style = NimbusType.body, color = color) }
 
 private fun isMoreThanAName(c: Char) = c.isDigit() || c in ",.;:"
 
-@Composable
-private fun OfficialText(alerts: List<WeatherAlert>) {
-    val c = Nimbus.colors
-    Column(
-        Modifier.padding(start = Tokens.Space.xxxl, bottom = Tokens.Space.lg),
-        verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
-    ) {
-        alerts.groupBy { it.severity }.toSortedMap(compareByDescending { it.ordinalRank() }).forEach { (severity, group) ->
-            Spacer(Modifier.height(Tokens.Space.xs))
-            LevelName(severity, if (severity == Severity.Unknown) severity.label else "While ${severity.label.lowercase()}", NimbusType.label)
-            group.map { it.event }.distinct().forEach { Text(it, style = NimbusType.label, color = c.textSecondary) }
-            group.flatMap { listOfNotNull(it.headline?.takeUnless { h -> h == it.event || h.removePrefix("${it.event} for ").let { place -> place != h && place.none(::isMoreThanAName) } }, it.description, it.instruction) }
-                .map { it.trim() }.distinct().forEach { Text(it, style = NimbusType.body, color = c.text) }
-        }
-        Text("Source: ${alerts.map { it.source }.distinct().joinToString()}", style = NimbusType.small, color = c.textSecondary)
-    }
+/** Null when the headline only repeats the name and the place. */
+private fun WeatherAlert.usefulHeadline() = headline?.takeUnless { h ->
+    h == event || h.removePrefix("$event for ").let { place -> place != h && place.none(::isMoreThanAName) }
 }
+
+private const val STACKED_TIMES_MIN_FONT = 1.5f

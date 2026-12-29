@@ -12,7 +12,7 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 - Delivery: APK built in the cloud container and sent to the user to sideload.
 
 ## Architecture
-- `domain/` models (`WeatherBundle`, `Place`...), WMO code -> `Condition`, units, `MoonPhase`, `Summary` (natural-language sentences), `WarningDays` and `WarningText` (warnings by day and level, shared by the home signs, the sheet and notifications), `TimeFormat`.
+- `domain/` models (`WeatherBundle`, `Place`...), WMO code -> `Condition`, units, `MoonPhase`, `Summary` (natural-language sentences), `WarningDays` (home signs), `WarningTimeline` (the warnings sheet) and `WarningText` (their wording, also for notifications), `TimeFormat`.
 - `data/` `OpenMeteoApi` (forecast, air quality, geocoding), `AlertsApi` (NWS for US, MeteoAlarm for Europe), `SettingsStore` (DataStore: settings, saved cities, last location), `LocationProvider` (fused location + Geocoder), `WeatherRepository` (file cache, 15 min freshness).
 - `ui/` Compose: `home/` (pager of places; `WeatherPage`), `locations/` (search, drag reorder, swipe delete), `settings/`, `components/`, `icons/WeatherIconPainter` (one android.graphics painter used by the app, animated, and by widgets, as bitmaps), `theme/`, `preview/SampleData` (deterministic data for tests).
 - `widget/` Glance widgets: `NimbusWidget` ("Nimbus Hourly"), `DailyWidget` ("Nimbus Daily", same layout code with a day chart) and `OutlookWidget` ("Nimbus Glance": next-12-hours headline from `domain/Outlook`, colour by signal), `WidgetRefreshWorker` (WorkManager, also posts alert notifications), `WidgetScheduler`.

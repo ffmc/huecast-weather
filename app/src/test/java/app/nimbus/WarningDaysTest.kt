@@ -41,14 +41,11 @@ class WarningDaysTest {
     private fun days(vararg alerts: WeatherAlert) = warningDays(alerts.toList(), now, time).map { it.start to it.hazards.single().periods }
 
     @Test fun portoIsOneGroupOfTwoDays() {
-        val alerts = portoWarnings(now)
-        val group = warningDays(alerts, now, time).single()
+        val group = warningDays(portoWarnings(now), now, time).single()
         assertEquals(listOf(thu, thu(48)), listOf(group.start, group.end))
         val coast = group.hazards.single()
         assertEquals(Hazard.Coast, coast.hazard)
         assertEquals(listOf(LevelPeriod(Moderate, thu(3), thu(9)), LevelPeriod(Severe, thu(9), thu(30)), LevelPeriod(Moderate, thu(30), thu(42))), coast.periods)
-        assertEquals(alerts.toSet(), coast.alerts.toSet())
-        assertEquals(alerts.size, coast.alerts.size)
     }
 
     private fun ranges(vararg alerts: WeatherAlert) = warningDays(alerts.toList(), now, time).map { it.start to it.days }
@@ -84,7 +81,6 @@ class WarningDaysTest {
         val alerts = listOf(alert(Moderate, thu, thu(12)), alert(Severe, thu(6), thu(9)))
         val hazard = warningDays(alerts, now, time).single().hazards.single()
         assertEquals(listOf(LevelPeriod(Moderate, thu, thu(6)), LevelPeriod(Severe, thu(6), thu(9)), LevelPeriod(Moderate, thu(9), thu(12))), hazard.periods)
-        assertEquals(alerts, hazard.alerts)
         assertEquals(Severe, hazard.severity)
     }
 
@@ -120,14 +116,10 @@ class WarningDaysTest {
         periods(alert(Moderate, thu, thu(12)), alert(Severe, thu(6), null)),
     )
 
-    @Test fun aMoreSeriousPeriodInterruptsOneWithNoEnd() {
-        val alerts = listOf(alert(Moderate, thu, null), alert(Severe, thu(33), thu(36)))
-        assertEquals(
-            listOf(LevelPeriod(Moderate, thu, thu(33)), LevelPeriod(Severe, thu(33), thu(36)), LevelPeriod(Moderate, thu(36), null)),
-            periods(*alerts.toTypedArray()),
-        )
-        assertEquals(listOf(listOf(alerts[0]), alerts), warningDays(alerts, now, time).map { it.hazards.single().alerts })
-    }
+    @Test fun aMoreSeriousPeriodInterruptsOneWithNoEnd() = assertEquals(
+        listOf(LevelPeriod(Moderate, thu, thu(33)), LevelPeriod(Severe, thu(33), thu(36)), LevelPeriod(Moderate, thu(36), null)),
+        periods(alert(Moderate, thu, null), alert(Severe, thu(33), thu(36))),
+    )
 
     @Test fun pastDaysAreLeftOut() = assertEquals(
         listOf(today to 2),

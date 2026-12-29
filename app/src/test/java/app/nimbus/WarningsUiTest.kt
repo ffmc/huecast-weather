@@ -10,9 +10,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,6 +19,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.nimbus.domain.Hazard
 import app.nimbus.domain.Severity
 import app.nimbus.domain.Severity.Moderate
 import app.nimbus.domain.Severity.Severe
@@ -29,7 +27,7 @@ import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherAlert
-import app.nimbus.domain.warningDays
+import app.nimbus.domain.warningTimelines
 import app.nimbus.ui.components.AlertsSheet
 import app.nimbus.ui.components.Formats
 import app.nimbus.ui.components.LocalFormats
@@ -70,12 +68,12 @@ class WarningsUiTest {
         }
     }
 
-    private fun sheet(vararg alerts: WeatherAlert, fontScale: Float = 1f) = compose.setContent {
+    private fun sheet(vararg alerts: WeatherAlert, openAt: Hazard? = null, fontScale: Float = 1f) = compose.setContent {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             NimbusTheme(true) {
-                val days = warningDays(alerts.toList(), now, time)
-                AlertsSheet(days, days.first().start, time, now, {})
+                val timelines = warningTimelines(alerts.toList(), now)
+                AlertsSheet(timelines, openAt ?: timelines.first().hazard, time, now, {})
             }
         }
     }
@@ -90,11 +88,11 @@ class WarningsUiTest {
         compose.onNodeWithContentDescription("Sunday to Monday: wind, moderate").assertDoesNotExist()
     }
 
-    @Test fun matchingDaysShareASignAndAText() {
+    @Test fun matchingDaysShareASignAndATimeline() {
         home(alert("Surf", Severe, 9, 30, description = "High waves"))
         compose.onNodeWithText("Thu – Fri").assertIsDisplayed().performClick()
-        compose.onNode(hasText("Thursday – Friday") and hasText("31 Dec – 1 Jan")).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Coast, severe").performClick()
+        compose.onNodeWithText("Warnings").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Coast, severe, Thursday 09:00 to Friday 06:00").assertIsDisplayed()
         compose.onAllNodesWithText("High waves").assertCountEquals(1)
     }
 
@@ -108,37 +106,55 @@ class WarningsUiTest {
         compose.onNodeWithContentDescription("Thursday: coast, severe; rain, moderate").assertIsDisplayed()
     }
 
-    @Test fun tappingADayOpensTheSheetThere() {
-        home(*alternating(20))
-        compose.onNodeWithText("+17 days").performClick()
-        compose.onNode(hasText("Sunday") and hasText("3 Jan") and hasAnyAncestor(isDialog())).assertIsDisplayed()
-        compose.onNode(hasText("Thursday") and hasText("31 Dec") and hasAnyAncestor(isDialog())).assertIsNotDisplayed()
+    @Test fun tappingASignOpensItsMostSeriousHazard() {
+        home(alert("Surf", Severe, 0, 9, description = "High waves"), alert("Rain", Moderate, 24, 33, description = "Heavy rain"))
+        compose.onNodeWithText("Fri").performClick()
+        compose.onNodeWithText("Heavy rain").assertIsDisplayed()
+        compose.onNodeWithText("High waves").assertDoesNotExist()
     }
 
-    @Test fun textIsHiddenUntilTheHazardIsTapped() {
-        sheet(alert("Surf", Severe, 9, 12, description = "High waves"))
-        compose.onNodeWithText("High waves").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Coast, severe").performClick()
+    @Test fun aHazardFarDownIsScrolledTo() {
+        val names = listOf("Wind", "Storm", "Surf", "Flood", "Snow", "Ice", "Cold", "Heat", "Fog", "Air quality", "Fire", "Rain")
+        sheet(*names.mapIndexed { i, name -> alert(name, Moderate, i, 30, description = "About $name ".repeat(60)) }.toTypedArray(), openAt = Hazard.Rain)
+        compose.onNodeWithContentDescription("Rain, moderate, Thursday 11:00 to Friday 06:00").assertIsDisplayed()
+        compose.onNodeWithText("Warnings").assertIsNotDisplayed()
+    }
+
+    @Test fun severalTimelinesCanBeOpen() {
+        sheet(alert("Surf", Severe, 9, 12, description = "High waves"), alert("Rain", Moderate, 0, 3, description = "Heavy rain"))
+        val coast = compose.onNodeWithContentDescription("Coast, severe, Thursday 09:00 to 12:00")
         compose.onNodeWithText("High waves").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Coast, severe").performClick()
+        compose.onNodeWithContentDescription("Rain, moderate, Thursday 00:00 to 03:00").performClick()
+        listOf("High waves", "Heavy rain").forEach { compose.onNodeWithText(it).assertExists() }
+        coast.performClick()
         compose.onNodeWithText("High waves").assertDoesNotExist()
     }
 
-    @Test fun identicalTextAppearsOnce() {
-        sheet(
-            alert("Surf", Moderate, 0, 3, description = "High waves", instruction = "Stay away"),
-            alert("Surf", Moderate, 6, 9, description = "High waves", instruction = "Stay away"),
-        )
-        compose.onNodeWithContentDescription("Coast, moderate").performClick()
-        listOf("Surf", "High waves", "Stay away").forEach { compose.onAllNodesWithText(it).assertCountEquals(1) }
+    @Test fun stepsAreSpokenTimeFirst() {
+        sheet(alert("Surf", Moderate, 3, 9), alert("Surf", Severe, 9, 30))
+        listOf("Thursday 03:00, Moderate", "Thursday 09:00, Rises to severe", "Friday 06:00, Ends").forEach { compose.onNodeWithContentDescription(it).assertExists() }
     }
 
-    @Test fun bothTextsOfAnOverlapAreShown() {
+    @Test fun fullTextHoldsTheRest() {
+        sheet(alert("Surf", Severe, 9, 12, description = "High waves", instruction = "Stay away"))
+        compose.onNodeWithText("Stay away").assertDoesNotExist()
+        compose.onNodeWithText("Full text").performClick()
+        listOf("Surf", "Stay away").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onAllNodesWithText("High waves").assertCountEquals(1)
+    }
+
+    @Test fun repeatedTextPointsToTheFirst() {
+        sheet(alert("Surf", Moderate, 0, 3, description = "High waves"), alert("Surf", Moderate, 6, 9, description = "High waves"))
+        compose.onAllNodesWithText("High waves").assertCountEquals(1)
+        compose.onNodeWithText("Same as Thu 00:00").assertExists()
+        compose.onAllNodesWithText("Full text").assertCountEquals(1)
+    }
+
+    @Test fun textOfAHiddenWarningIsKept() {
         sheet(alert("Surf", Moderate, 0, 12, description = "High waves"), alert("Surf", Severe, 0, 12, description = "Very high waves"))
-        compose.onNodeWithContentDescription("Coast, severe").performClick()
-        listOf("High waves", "Very high waves", "While severe", "While moderate").forEach {
-            compose.onNodeWithText(it).assertExists()
-        }
+        compose.onNodeWithText("High waves").assertDoesNotExist()
+        compose.onNodeWithText("Full text").performClick()
+        listOf("Also in effect: moderate", "High waves").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test fun headlineOnlyWhenItAddsSomething() {
@@ -146,15 +162,15 @@ class WarningsUiTest {
             alert("Yellow Rain Warning", Moderate, 0, 3, headline = "Yellow Rain Warning for Porto"),
             alert("Yellow Rain Warning", Moderate, 6, 9, headline = "Heavy rain after 15:00"),
         )
-        compose.onNodeWithContentDescription("Rain, moderate").performClick()
+        repeat(2) { compose.onAllNodesWithText("Full text")[it].performClick() }
         compose.onNodeWithText("Yellow Rain Warning for Porto").assertDoesNotExist()
-        compose.onNodeWithText("Heavy rain after 15:00").assertIsDisplayed()
+        compose.onNodeWithText("Heavy rain after 15:00").assertExists()
     }
 
     @Test fun headlineWithMoreThanAPlaceIsKept() {
         sheet(alert("Wind Warning", Severe, 0, 3, headline = "Wind Warning for Cork and Kerry, gusts to 130 km/h"))
-        compose.onNodeWithContentDescription("Wind, severe").performClick()
-        compose.onNodeWithText("Wind Warning for Cork and Kerry, gusts to 130 km/h").assertIsDisplayed()
+        compose.onNodeWithText("Full text").performClick()
+        compose.onNodeWithText("Wind Warning for Cork and Kerry, gusts to 130 km/h").assertExists()
     }
 
     @Test fun aSheetThatLostItsWarningsStaysClosed() {
@@ -162,25 +178,19 @@ class WarningsUiTest {
         val all = alerts
         home { alerts }
         compose.onNodeWithContentDescription("Thursday: coast, severe").performClick()
-        compose.onNodeWithContentDescription("Coast, severe").assertExists()
+        compose.onNodeWithContentDescription("Coast, severe, Thursday 00:00 to 03:00").assertExists()
         alerts = emptyList()
         compose.waitForIdle()
         alerts = all
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Coast, severe").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Coast, severe, Thursday 00:00 to 03:00").assertDoesNotExist()
     }
 
-    @Test fun largeFontKeepsTimes() = keepsTimes("09:00 – midnight", to = 24)
-
-    @Test fun largeFontKeepsTimesOfJoinedDays() = keepsTimes("Thu 09:00 – Fri 06:00", to = 30)
-
-    private fun keepsTimes(text: String, to: Int) {
-        sheet(alert("Surf", Severe, 9, to), fontScale = 2f)
+    @Test fun largeFontKeepsTimes() {
+        sheet(alert("Surf", Severe, 9, 30), fontScale = 2f)
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        val l = layouts.single()
-        assertEquals(1, l.lineCount)
-        assertTrue(l.getLineRight(0) <= l.size.width)
-        compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Thursday 09:00, Severe", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(1, layouts.single().lineCount)
+        assertTrue(layouts.single().getLineRight(0) <= layouts.single().size.width)
     }
 }

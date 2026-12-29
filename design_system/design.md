@@ -345,13 +345,18 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 - One `warning` sign per day, in date order. Consecutive days with the same hazards at the same most serious levels share one sign, such as "Thu – Fri". Three signs at most, then `more`, which counts days and not signs. `restore` is always last. Days are "Today", "Tomorrow", then the short weekday; from a week ahead, the date.
 - Expired warnings and green "nothing expected" entries are not shown. The most serious hazard comes first, then the one that starts first.
 - Signs show no hazard names, so every hazard has its own icon. Screen readers hear the hazards and their levels.
-- Tapping a day opens the warnings sheet at that day.
+- Tapping a sign opens the warnings sheet at its most serious hazard.
 - A sign can be tapped but uses the `sm` radius, because it looks like a sign and not a button. This is the one exception to "Shapes".
 
-**Warnings sheet.** Every day with a warning is a heading, with its date beside it. Days that share a sign share a heading, such as "Thursday – Friday". Under it, each hazard has its square, its name and one row per level with its times. A dot in the level's colour comes before its name, and the most serious level is in medium weight.
-- Days run from midnight to midnight in the place's time zone, and a period that crosses midnight is split, except between days that share a heading. There, times carry the weekday, or the date when the range is longer than a week. Where levels overlap, the most serious one is shown.
-- Tapping a hazard opens the official text below it. All start closed.
-- Official text is never shortened or reworded. It is grouped by level, most serious first, and identical text appears once.
+**Warnings sheet.** Titled "Warnings", with one row per hazard for all days, separated by dividers. The most serious comes first, then the one that starts first. A row has the hazard's square, its name and its worst period, such as "Severe Thu 09:00 – Fri 06:00". Tapping it opens or closes its timeline, and several can be open.
+- Tapping a sign opens the sheet at that sign's most serious hazard, with its timeline open. The other rows start closed.
+- Periods that are over are not shown. Where levels overlap, the most serious one is shown.
+- Official text is never shortened or reworded. A step shows the description, and "Full text" opens the official name, the headline when it adds something, and the advice. Text that repeats an earlier step says "Same as Thu 03:00".
+
+**Timeline.** What happens in one warning, from top to bottom. Each step has its time on the left, a dot, and what changes: "Moderate", "Rises to severe", "Back to moderate", "Ends".
+- The dot is `md` and the line to the next step is `xs` wide, both in the level's colour. The end is an empty dot in `textSecondary`, with no line after it.
+- It is never cut at midnight. Times use the weekday, or the date from a week ahead. A warning in effect starts with "Now"; one without an end finishes with "No end time given".
+- Above 150% font size the time goes above its step.
 
 **Search field.** One per screen, at the top of the city list.
 

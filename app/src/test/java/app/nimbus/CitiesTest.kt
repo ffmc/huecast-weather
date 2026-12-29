@@ -15,7 +15,7 @@ import app.nimbus.ui.locations.ReorderableSaved
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.theme.DarkNimbus
 import app.nimbus.ui.theme.NimbusTheme
-import app.nimbus.domain.warningDays
+import app.nimbus.domain.warningTimelines
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,8 +42,8 @@ class CitiesTest {
         val bundle = SampleData.rainy()
         compose.setContent {
             val time = TimeFormat(bundle.utcOffsetSeconds, true)
-            val days = warningDays(bundle.alerts, SampleData.NOW, time)
-            NimbusTheme(true) { AlertsSheet(days, days.first().start, time, SampleData.NOW, {}) }
+            val timelines = warningTimelines(bundle.alerts, SampleData.NOW)
+            NimbusTheme(true) { AlertsSheet(timelines, timelines.first().hazard, time, SampleData.NOW, {}) }
         }
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("Moderate", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }

@@ -55,11 +55,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.nimbus.R
+import app.nimbus.domain.Hazard
 import app.nimbus.domain.HomeCard
 import app.nimbus.domain.Notable
 import app.nimbus.domain.Summary
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.domain.warningDays
+import app.nimbus.domain.warningTimelines
 import app.nimbus.ui.components.AlertsSheet
 import app.nimbus.ui.components.DaySign
 import app.nimbus.ui.components.MoreDaysSign
@@ -103,7 +105,7 @@ fun WeatherPage(
     val f = LocalFormats.current
     val time = remember(bundle.utcOffsetSeconds, f.is24h) { f.time(bundle) }
     val listState = rememberLazyGridState()
-    var openDay by rememberSaveable(bundle.place.id) { mutableStateOf<Long?>(null) }
+    var openHazard by rememberSaveable(bundle.place.id) { mutableStateOf<Hazard?>(null) }
     val warnings = remember(bundle.alerts, now, time) { warningDays(bundle.alerts, now, time) }
     var openTile by rememberSaveable(bundle.place.id) { mutableStateOf<HomeCard?>(null) }
     var suppressClick by remember { mutableStateOf(false) }
@@ -188,8 +190,8 @@ fun WeatherPage(
             if (warnings.isNotEmpty() || closedNextHour) {
                 item(key = "signs", span = { GridItemSpan(maxLineSpan) }) {
                     FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
-                        warnings.take(MAX_DAY_SIGNS).forEach { DaySign(it, now, time) { openDay = it.start } }
-                        if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.drop(MAX_DAY_SIGNS).sumOf { it.days }) { openDay = warnings[MAX_DAY_SIGNS].start }
+                        warnings.take(MAX_DAY_SIGNS).forEach { DaySign(it, now, time) { openHazard = it.hazards.first().hazard } }
+                        if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.drop(MAX_DAY_SIGNS).sumOf { it.days }) { openHazard = warnings[MAX_DAY_SIGNS].hazards.first().hazard }
                         if (closedNextHour) {
                             val label = Summary.nextHourShort(bundle, now)
                             Sign(painterResource(R.drawable.ic_rain), label, c.rain, c.surface, label, onClick = { onRestoreAlerts(listOf(nextHourKey)) })
@@ -248,8 +250,8 @@ fun WeatherPage(
     }
 
     openTile?.let { DetailSheet(it, bundle, now, onDismiss = { openTile = null }) }
-    LaunchedEffect(warnings.isEmpty()) { if (warnings.isEmpty()) openDay = null }
-    openDay?.let { if (warnings.isNotEmpty()) AlertsSheet(warnings, it, time, now, onDismiss = { openDay = null }) }
+    LaunchedEffect(warnings.isEmpty()) { if (warnings.isEmpty()) openHazard = null }
+    openHazard?.let { if (warnings.isNotEmpty()) AlertsSheet(warningTimelines(bundle.alerts, now), it, time, now, onDismiss = { openHazard = null }) }
 }
 
 private const val MAX_DAY_SIGNS = 3

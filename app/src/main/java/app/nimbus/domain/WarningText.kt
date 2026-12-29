@@ -13,12 +13,6 @@ fun signDay(day: Long, now: Long, time: TimeFormat): String = when (val ahead = 
 /** "Thu", or "Thu – Fri" for joined days. */
 fun signDays(day: WarningDay, now: Long, time: TimeFormat): String = range(day) { signDay(it, now, time) }
 
-/** "Thursday", or "Thursday – Friday" for joined days. */
-fun headingDays(day: WarningDay, now: Long, time: TimeFormat): String = range(day) { time.relativeDay(it, now, short = false) }
-
-/** "31 Dec", or "31 Dec – 1 Jan" for joined days. */
-fun headingDates(day: WarningDay, time: TimeFormat): String = range(day, name = time::date)
-
 private fun range(day: WarningDay, separator: String = " – ", name: (Long) -> String) =
     if (day.days == 1) name(day.start) else name(day.start) + separator + name(day.end - DAY)
 
@@ -29,31 +23,32 @@ fun signSpoken(day: WarningDay, now: Long, time: TimeFormat): String {
 
 private fun daysAhead(day: Long, now: Long, time: TimeFormat) = (day - time.startOfDay(now)) / DAY
 
-/** The times of a period already cut to [day]. */
-fun periodText(p: LevelPeriod, day: WarningDay, now: Long, time: TimeFormat): String {
-    if (day.days > 1) return joinedPeriodText(p, day, now, time)
-    val end = p.end?.let { if (it == day.end) "midnight" else time.clock(it) }
-    return when {
-        end == null -> if (p.start != null && p.start > now) "From ${time.clock(p.start)}" else "In effect, no end time given"
-        p.start == null -> "Until $end"
-        p.start == day.start && p.end == day.end -> "All day"
-        else -> "${if (p.start == day.start) "midnight" else time.clock(p.start)} – $end"
-    }
+/** "Thu 03:00", or "5 Jan 03:00" from a week ahead. */
+private fun dated(epoch: Long, now: Long, time: TimeFormat, short: Boolean = true) =
+    "${if (daysAhead(epoch, now, time) < 7) time.weekday(epoch, short) else time.date(epoch)} ${time.clock(epoch)}"
+
+/** The time beside a step. It is empty when no end was given. */
+fun stepTime(step: WarningStep, now: Long, time: TimeFormat, short: Boolean = true): String = when {
+    step.at != null -> dated(step.at, now, time, short)
+    step.level != null -> "Now"
+    else -> ""
 }
 
-/** "Midnight" does not say which end of a named day it is, so here a day starts at 00:00 and ends at "end of Fri". */
-private fun joinedPeriodText(p: LevelPeriod, day: WarningDay, now: Long, time: TimeFormat): String {
-    fun name(epoch: Long) = if (day.days > 7) time.date(epoch) else time.weekday(epoch)
-    fun dated(epoch: Long) = "${name(epoch)} ${time.clock(epoch)}"
-    val lastDay = p.end?.let { time.startOfDay(it - 1) }
-    val atMidnight = p.end != null && p.end == time.startOfDay(p.end)
-    val end = p.end?.let { if (atMidnight) "end of ${name(lastDay!!)}" else dated(it) }
+fun sameAsText(step: WarningStep, now: Long, time: TimeFormat): String =
+    "Same as " + if (step.at == null) "now" else stepTime(step, now, time)
+
+fun worstText(worst: LevelPeriod, now: Long, time: TimeFormat): String = "${worst.severity.label} ${span(worst, now, time, " – ", short = true)}"
+
+fun timelineSpoken(timeline: WarningTimeline, now: Long, time: TimeFormat): String =
+    "${timeline.hazard.label}, ${timeline.worst.severity.label.lowercase()}, ${span(timeline.worst, now, time, " to ", short = false)}"
+
+private fun span(p: LevelPeriod, now: Long, time: TimeFormat, separator: String, short: Boolean): String {
+    fun at(epoch: Long) = dated(epoch, now, time, short)
     return when {
-        end == null -> if (p.start != null && p.start > now) "From ${dated(p.start)}" else "In effect, no end time given"
-        p.start == null -> "Until $end"
-        p.start == day.start && p.end == day.end -> "All day"
-        time.startOfDay(p.start) == lastDay -> "${dated(p.start)} – ${if (atMidnight) "midnight" else time.clock(p.end)}"
-        else -> "${dated(p.start)} – $end"
+        p.end == null -> if (p.start == null) "now, no end time given" else "from ${at(p.start)}"
+        p.start == null -> "until ${at(p.end)}"
+        time.startOfDay(p.start) == time.startOfDay(p.end) -> at(p.start) + separator + time.clock(p.end)
+        else -> at(p.start) + separator + at(p.end)
     }
 }
 
