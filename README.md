@@ -1,8 +1,8 @@
 # Nimbus
 
-Made in Porto by Francisco Cardoso.
+**Know the weather in one glance.** Nimbus is an Android weather app built around clear charts, so you can see what it's like now and what's coming in a couple of seconds, from the app or from a widget on your Home Screen.
 
-A free, open-source Android weather app with Home Screen widgets and a minute-by-minute rain forecast. No account, no ads, no API key.
+It's free, with no account, no ads and no API key.
 
 <p>
   <img src="docs/screenshots/home_rain_dark.png" width="200" alt="Home screen on a rainy day, dark mode">
@@ -10,6 +10,14 @@ A free, open-source Android weather app with Home Screen widgets and a minute-by
   <img src="docs/screenshots/home_sun_light.png" width="200" alt="Home screen on a clear day">
   <img src="docs/screenshots/home_evening_dark.png" width="200" alt="Home screen on a clear evening">
 </p>
+
+## Made to be read quickly
+
+- **Colour means temperature.** Cold and warm have the same colours in the hourly curve, the daily bars and the widgets, so you see a warm afternoon before you read a number.
+- **Rain is easy to compare.** Hourly rain bars keep the same scale every day, so a tall bar always means heavy rain, and the exact amount is written above it.
+- **The week fits in one look.** Every day's low and high sit on a shared scale, which shows the warmest and coldest days straight away.
+- **The main point comes in words.** "Moderate rain starting in 15 min" or "3° warmer than yesterday" tells you what matters, and the chart shows the detail.
+- **Widgets stay familiar at any size.** A larger widget adds information and keeps everything else where it was.
 
 ## Features
 
@@ -44,7 +52,7 @@ A free, open-source Android weather app with Home Screen widgets and a minute-by
 
 ## Widgets
 
-Three resizable widgets. Making one larger adds information without moving what was already there.
+There are three widgets, and you can resize each one from a small tile to most of the screen.
 
 **Nimbus Hourly** shows the current weather and the next hours, plus a list of the coming days with the chance of rain and wind when large, and humidity when there is room.
 
