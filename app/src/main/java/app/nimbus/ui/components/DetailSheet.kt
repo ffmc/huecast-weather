@@ -36,6 +36,7 @@ import app.nimbus.domain.POLLEN_LEVELS
 import app.nimbus.domain.POLLEN_TYPES
 import app.nimbus.domain.pollenLevel
 import app.nimbus.domain.TimeFormat
+import app.nimbus.domain.lineBottom
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.domain.europeanAqiLabel
@@ -183,7 +184,8 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
                 val dotGap = Tokens.Chart.dotGap.dp.toPx()
                 // A line stays far enough from both ends for a number above its highest and below its lowest point.
                 val plotTop = if (d.bars) label else valueHeight.toPx() + dotGap
-                val plotBottom = if (d.bars) base else base - valueHeight.toPx() - dotGap - Tokens.Space.xxs.toPx()
+                val room = valueHeight.toPx() + dotGap + Tokens.Space.xxs.toPx()
+                val plotBottom = if (d.bars) base else if (d.floor != null) base - room else lineBottom(plotTop, base, room)
                 val lo = d.floor ?: if (d.bars) 0.0 else (d.values + d.second.orEmpty()).min()
                 val hi = if (top - lo < 1e-6) lo + 1 else top
                 fun y(v: Double) = plotBottom - (plotBottom - plotTop) * ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0).toFloat()

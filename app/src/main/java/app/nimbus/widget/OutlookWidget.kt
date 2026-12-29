@@ -57,6 +57,7 @@ import app.nimbus.domain.OutlookLine
 import app.nimbus.domain.Signal
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.level
+import app.nimbus.domain.lineBottom
 import app.nimbus.domain.lineYs
 import app.nimbus.domain.smoothSegments
 import app.nimbus.graph
@@ -507,7 +508,7 @@ private class ChartPainter(private val d: Draw, private val widthDp: Int, privat
         val temps = o.temps.filter { it.first <= hours.last().end }
         val values = temps.map { it.second }
         val xs = temps.map { x(it.first).coerceIn(Tokens.Chart.dot, widthDp - Tokens.Chart.dot) }
-        val ys = lineYs(listOf(values), label + 8, bottom - label - 6, 5.0)[0]
+        val ys = lineYs(listOf(values), label + 8, lineBottom(label + 8, bottom, label + 6), 5.0)[0]
         line(xs, ys) { false }
         val high = values.indices.maxBy { values[it] }
         val low = values.indices.minBy { values[it] }

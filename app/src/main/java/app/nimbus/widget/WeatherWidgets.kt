@@ -86,6 +86,7 @@ import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.domain.europeanAqiLabel
+import app.nimbus.domain.lineBottom
 import app.nimbus.domain.lineYs
 import app.nimbus.domain.runs
 import app.nimbus.domain.smoothSegments
@@ -310,8 +311,9 @@ private fun lineChart(
     val numbersOnly = low && heightDp < LINES_HEIGHT.sc(fs)
     val number = fs.dp(Tokens.Widget.valueSize)
     val digits = number * DIGIT_HEIGHT
-    // A single line at the bottom, with its numbers above it, has to stay clear of the icons.
-    val crowded = !low && heightDp - 14 - digits < 1 + CHART_ICON
+    // The number above the highest point stays clear of the icons, so a low chart has smaller ones.
+    val aboveLine = digits + 9 + ICON_CLEAR
+    val crowded = !low && heightDp - 1 - CHART_ICON - aboveLine < MIN_LINE
     val iconSize = (if (numbersOnly || crowded) CHART_ICON_SMALL else CHART_ICON) * k
     val painter = painter(iconSet)
     icons.forEachIndexed { i, (condition, isDay) ->
@@ -336,9 +338,9 @@ private fun lineChart(
         return ImageProvider(bmp)
     }
 
-    // Room for the number above the highest point, clear of the icons.
-    val top = minOf(1 * k + iconSize + (number + if (low) 12f else (heightDp - 56f).coerceIn(8f, 12f)) * k, h - 4 * k)
-    val ys = lineYs(lines, top, maxOf(h - (if (low) number + 12 else if (axis) 9f else 5f) * k, top), minRange)
+    val top = minOf(iconSize + (1 + aboveLine) * k, h - 4 * k)
+    val room = (if (low) number + 12 else if (axis) 9f else 5f) * k
+    val ys = lineYs(lines, top, if (axis) lineBottom(top, h.toFloat(), room) else maxOf(h - room, top), minRange)
     lines.indices.forEach { li ->
         val y = ys[li]
         val path = Path().apply {
@@ -481,6 +483,10 @@ private val CHART_ICON = Tokens.Widget.weatherIcons[1]
 private val CHART_ICON_SMALL = Tokens.Widget.weatherIcons[2]
 /** Below this the day chart has no room for its two lines. */
 private const val LINES_HEIGHT = 84
+/** Between the weather icons and the number above the highest point. */
+private const val ICON_CLEAR = 7
+/** From the highest point to the axis; a lower chart takes the small icons. */
+private const val MIN_LINE = 22
 /** Height of a digit as a share of the text size. */
 private const val DIGIT_HEIGHT = 0.72f
 

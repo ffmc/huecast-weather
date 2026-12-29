@@ -1,6 +1,7 @@
 package app.nimbus
 
 import app.nimbus.domain.RainScale
+import app.nimbus.domain.lineBottom
 import app.nimbus.domain.lineYs
 import app.nimbus.domain.smoothSegments
 import org.junit.Assert.assertEquals
@@ -16,6 +17,12 @@ class ChartScaleTest {
     @Test fun highAndLowShareOneScaleAndStayApart() {
         val (hi, lo) = lineYs(listOf(listOf(16.0, 15.0), listOf(10.0, 9.0)), 0f, 21f, 5.0)
         assertEquals(18f, lo[0] - hi[0], 0.01f)
+    }
+
+    @Test fun lowestPointStaysAboveTheAxis() {
+        assertEquals(66f, lineBottom(0f, 100f, 9f), 1f)
+        assertEquals(11f, lineBottom(0f, 20f, 9f), 0.01f)
+        assertEquals(10f, lineBottom(10f, 15f, 9f), 0.01f)
     }
 
     @Test fun equalTemperaturesAreCentred() =
