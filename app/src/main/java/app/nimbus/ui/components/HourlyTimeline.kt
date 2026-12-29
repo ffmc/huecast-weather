@@ -98,7 +98,7 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
     val dotGap = Tokens.Chart.dotGap.dp
     val iconSize = Tokens.Size.weatherIconSm
     val curveTop = Tokens.Space.xs * 2 + iconSize + tempHeight + dotGap
-    val split = curveTop + CURVE_HEIGHT + dotGap + gap
+    val split = curveTop + CURVE_HEIGHT / (1 - Tokens.Chart.lineRoom)
     // Without rain in the whole day there is no chart, and the rows move up.
     val wet = hours.any { it.precipitation > 0 }
     val laneBase = if (wet) split + gap + line + gap + LANE else split

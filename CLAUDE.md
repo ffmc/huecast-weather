@@ -39,6 +39,7 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 - There is no hourly/daily toggle: they are separate widgets.
 - High and low are shown with the thermometer icons, coloured by temperature, not as "H"/"L" text. The condition name is not written out.
 - A thin line separates the temperature chart from the rain below it.
+- The lowest temperature stays well above that line (a third of the chart), and the number above the highest never touches the weather icons.
 - No metric goes between the left column and the hourly/daily chart on the right. That space stays empty.
 
 ## Commands
@@ -62,7 +63,7 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.p
 - Keep the adaptive icon in `res/mipmap-anydpi-v26/` (aapt fails if moved to `mipmap-anydpi`).
 
 ## Status
-- Done and verified: compiles (debug + release/R8), 394 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
+- Done and verified: compiles (debug + release/R8), 420 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
 - NOT verified: it has never run on a real device or emulator (no KVM in the container). First on-device check is still to do: location permission flow, widget refresh, notifications, drag-to-reorder.
 - Public on GitHub (ffmc/nimbus-weather). `Nimbus.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
 

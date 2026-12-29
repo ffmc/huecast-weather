@@ -179,6 +179,7 @@ object Tokens {
         const val stripInnerRadius = 1f
         const val stripPastOpacity = 0.35f
         const val labelGap = 4f
+        const val lineRoom = 0.33f
         const val rainHourMax = 8f
         const val rainDayMax = 20f
     }

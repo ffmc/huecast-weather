@@ -126,6 +126,7 @@ chart:
   stripInnerRadius: 1
   stripPastOpacity: 0.35
   labelGap: 4
+  lineRoom: 0.33
   rainHourMax: 8
   rainDayMax: 20
 components:
@@ -349,6 +350,7 @@ These rules apply to every chart, in the app and on widgets.
 
 - **Lines** are `chart.line` thick and use one smooth curve that never goes past the values it joins.
 - **`extremes`** puts dots and numbers on the highest and lowest points, and a dot on now. **`everyPoint`** puts a dot and a number on every point, for the hourly and daily temperature charts.
+- **Room below a line.** Where the axis is not zero, as for temperature and pressure, the lowest point stays at least `chart.lineRoom` of the height from the highest point to the axis above that axis, so a low value does not look like none. Charts that start at zero keep zero on their own scale.
 - **Dots** have a gap around them in the surface colour.
 - **Guides** are dashed; the baseline is solid. Both use `border`. A thin solid line also separates the temperature chart from the rain below it.
 - **Guide names** sit on the left, outside the scrolling area.
@@ -389,7 +391,7 @@ These rules apply to every chart, in the app and on widgets.
 - The phone's font size counts as a smaller widget: the same rules decide what leaves. No text is cut off, except a long place name, which ends in "…".
 - **Large fonts.** Nimbus Hourly shows at least two hours from 330 dp wide at every font size. Above 130%, where "11:00" does not fit twice, the hours are short ("11"). If they still do not fit, the rain amount leaves today's metrics, and narrower widgets leave it out too. The first two day rows come before today's wind.
 - **Tight text.** Where the temperature and headline of Nimbus Glance do not fit above each other, both are drawn without Android's extra space above and below text.
-- **Chart icons.** Where the numbers of the hourly chart would touch its weather icons, the icons use the smallest step. The weather icon beside the temperature leaves only where the temperature fills the width.
+- **Chart icons.** Where the numbers of the hourly chart would touch its weather icons, or the line would be squeezed, the icons use the smallest step. The number above the highest point is always clear of the icons. The weather icon beside the temperature leaves only where the temperature fills the width.
 
 **On a weather background**, the gradient runs from the top left to the bottom right.
 - Daytime uses `widget.daySky`, which is deeper than the sky at the top of the app because small text sits directly on it. Drizzle, sleet and freezing rain use `rain`; mostly clear uses `clear`; heavy snow uses `snow`. Night uses the app's night skies.

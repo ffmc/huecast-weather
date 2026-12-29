@@ -2,8 +2,9 @@ package app.nimbus
 
 import android.app.Application
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.View
@@ -31,11 +32,13 @@ import app.nimbus.domain.UnitSystem
 import app.nimbus.domain.WeatherBundle
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.theme.Nimbus
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.widget.DailyWidget
 import app.nimbus.widget.NimbusWidget
 import app.nimbus.widget.OutlookWidget
 import app.nimbus.widget.WidgetModel
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -44,7 +47,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.Locale
 
 /** Wraps a Nimbus widget so it renders a fixed model instead of loading data. */
 private class Fixed(private val inner: GlanceAppWidget, private val model: WidgetModel) : GlanceAppWidget() {
@@ -60,6 +62,15 @@ class Shown(val root: View, val fontScale: Float) {
     val texts: List<TextView> = views.filterIsInstance<TextView>()
     val iconViews: List<ImageView> = views.filterIsInstance<ImageView>().filter { it.contentDescription != null }
     val icons: List<String> = iconViews.map { it.contentDescription.toString() }
+    /** By chart height: whether a band just below the weather icons, whichever of their two sizes is drawn, is empty. Read now, because a sweep drops the drawings. */
+    val iconGaps: Map<Int, Boolean> = iconViews.filter { ", " in it.contentDescription }.associate { view ->
+        val chart = (view.drawable as BitmapDrawable).bitmap
+        val pixels = IntArray(chart.width * chart.height).also { chart.getPixels(it, 0, chart.width, 0, 0, chart.width, chart.height) }
+        chart.height / 3 to Tokens.Widget.weatherIcons.drop(1).any { icon ->
+            val from = (1 + icon) * 3 + 1
+            (from until from + 4 * 3).all { y -> y < chart.height && (0 until chart.width).all { pixels[y * chart.width + it] ushr 24 < 24 } }
+        }
+    }
     private val display = DisplayMetrics().apply { setTo(root.resources.displayMetrics) }
 
     /** A text size in px, at the font size this was drawn with. */
@@ -175,6 +186,9 @@ class WidgetScreenshotTest {
     @Test fun widgetMonoDark() = widget("widget_mono_dark", NimbusWidget(), 360, 170, true, iconSet = app.nimbus.domain.IconSet.Mono, daily = true)
     @Test fun widgetDryDark() = widget("widget_dry_dark", NimbusWidget(), 360, 170, true, bundle = dry())
 
+    private fun drop() = dry().let { b -> b.copy(hourly = b.hourly.map { h -> h.copy(temperature = listOf(13.0, 11.0, 9.0, 9.0, 8.0, 7.0)[((h.time - SampleData.NOW) / 3600).coerceIn(0, 5).toInt()]) }) }
+    @Test fun widgetDropDark() = widget("widget_drop_dark", NimbusWidget(), 437, 190, true, bundle = drop())
+    @Test fun widgetDropCompactDark() = widget("widget_drop_compact_dark", NimbusWidget(), 360, 140, true, bundle = drop())
     @Test fun widgetImperialDark() = widget("widget_imperial_dark", NimbusWidget(), 360, 170, true, system = UnitSystem.Imperial)
     @Test fun widgetCompactDailyDark() = widget("widget_compact_daily_dark", NimbusWidget(), 330, 110, true, daily = true)
     @Test fun widgetMediumSunsetDark() = widget("widget_medium_sunset_dark", NimbusWidget(), 360, 170, true, app.nimbus.domain.TempPalette.Sunset)

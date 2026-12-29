@@ -214,6 +214,11 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         }.distinct()
     }
 
+    @Test fun chartNumbersStayClearOfTheWeatherIcons() {
+        if (!glance) assertTrue(sweep.shown.values.count { it.iconGaps.isNotEmpty() } > 100)
+        everySize { s -> s.iconGaps.filter { !it.value }.map { "numbers touch the icons in a chart ${it.key} dp high" } }
+    }
+
     private val chartRows = listOf("Chance of rain by hour", "Wind by hour", "Chance of rain by day")
 
     /** The icons left of a chart that has today's metrics beside it. */
@@ -272,3 +277,10 @@ class GlanceGustsWidgetResizeTest : WidgetResizeTest(gusts)
 class GlanceHeatWidgetResizeTest : WidgetResizeTest(heat)
 class GlanceDropWidgetResizeTest : WidgetResizeTest(drop)
 class GlanceCalmWidgetResizeTest : WidgetResizeTest(calm)
+
+/** A steep drop, so the first number is at the top of the chart and the last at the bottom. */
+class HourlyDropWidgetResizeTest : WidgetResizeTest(drop) {
+    private companion object {
+        val drop = Sweep("Hourly, steep drop", bundle = SampleData.rainy().run { copy(hourly = hourly.map { h -> h.copy(temperature = 30.0 - 6 * ((h.time - SampleData.NOW) / 3600).coerceIn(0, 5)) }) })
+    }
+}

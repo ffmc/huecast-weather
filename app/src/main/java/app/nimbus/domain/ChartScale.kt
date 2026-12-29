@@ -13,6 +13,9 @@ fun lineYs(lines: List<List<Double>>, top: Float, bottom: Float, minRange: Doubl
     return lines.map { line -> line.map { ((top + bottom) / 2 - (it - mid) * perDegree).toFloat() } }
 }
 
+/** The lowest a line may reach above an axis that is not zero: [room] or a third of the height, whichever is more, so a low value does not look like none. */
+fun lineBottom(top: Float, axis: Float, room: Float): Float = maxOf(axis - maxOf(room, (axis - top) * Tokens.Chart.lineRoom), top)
+
 /** One piece of a curve: its two control points and its end. */
 class Segment(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val x: Float, val y: Float)
 
