@@ -80,15 +80,26 @@ class WarningsUiTest {
         }
     }
 
+    /** Rain and wind on alternate days, so that no two days in a row match. */
+    private fun alternating(days: Int) = Array(days) { alert(if (it % 2 == 0) "Rain" else "Wind", Moderate, it * 24, it * 24 + 9) }
+
     @Test fun oneSignPerDayThenTheRest() {
-        home(alert("Rain", Moderate, 3, 5 * 24))
-        listOf("Thursday", "Friday", "Saturday").forEach { compose.onNodeWithContentDescription("$it: rain, moderate").assertIsDisplayed() }
+        home(*alternating(3), alert("Wind", Moderate, 3 * 24, 5 * 24))
+        listOf("Thursday: rain", "Friday: wind", "Saturday: rain").forEach { compose.onNodeWithContentDescription("$it, moderate").assertIsDisplayed() }
         compose.onNodeWithText("+2 days").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Sunday: rain, moderate").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sunday to Monday: wind, moderate").assertDoesNotExist()
+    }
+
+    @Test fun matchingDaysShareASignAndAText() {
+        home(alert("Surf", Severe, 9, 30, description = "High waves"))
+        compose.onNodeWithText("Thu – Fri").assertIsDisplayed().performClick()
+        compose.onNode(hasText("Thursday – Friday") and hasText("31 Dec – 1 Jan")).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Coast, severe").performClick()
+        compose.onAllNodesWithText("High waves").assertCountEquals(1)
     }
 
     @Test fun oneDayLeftIsSingular() {
-        home(alert("Rain", Moderate, 3, 4 * 24))
+        home(*alternating(4))
         compose.onNodeWithText("+1 day").assertIsDisplayed()
     }
 
@@ -98,7 +109,7 @@ class WarningsUiTest {
     }
 
     @Test fun tappingADayOpensTheSheetThere() {
-        home(alert("Rain", Moderate, 0, 20 * 24))
+        home(*alternating(20))
         compose.onNodeWithText("+17 days").performClick()
         compose.onNode(hasText("Sunday") and hasText("3 Jan") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNode(hasText("Thursday") and hasText("31 Dec") and hasAnyAncestor(isDialog())).assertIsNotDisplayed()
@@ -159,13 +170,17 @@ class WarningsUiTest {
         compose.onNodeWithContentDescription("Coast, severe").assertDoesNotExist()
     }
 
-    @Test fun largeFontKeepsTimes() {
-        sheet(alert("Surf", Severe, 9, 24), fontScale = 2f)
+    @Test fun largeFontKeepsTimes() = keepsTimes("09:00 – midnight", to = 24)
+
+    @Test fun largeFontKeepsTimesOfJoinedDays() = keepsTimes("Thu 09:00 – Fri 06:00", to = 30)
+
+    private fun keepsTimes(text: String, to: Int) {
+        sheet(alert("Surf", Severe, 9, to), fontScale = 2f)
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("09:00 – midnight", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val l = layouts.single()
         assertEquals(1, l.lineCount)
         assertTrue(l.getLineRight(0) <= l.size.width)
-        compose.onNodeWithText("09:00 – midnight", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
     }
 }

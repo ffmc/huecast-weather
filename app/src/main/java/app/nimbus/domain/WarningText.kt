@@ -10,21 +10,50 @@ fun signDay(day: Long, now: Long, time: TimeFormat): String = when (val ahead = 
     else -> if (ahead < 7) time.weekday(day) else time.date(day)
 }
 
+/** "Thu", or "Thu – Fri" for joined days. */
+fun signDays(day: WarningDay, now: Long, time: TimeFormat): String = range(day) { signDay(it, now, time) }
+
+/** "Thursday", or "Thursday – Friday" for joined days. */
+fun headingDays(day: WarningDay, now: Long, time: TimeFormat): String = range(day) { time.relativeDay(it, now, short = false) }
+
+/** "31 Dec", or "31 Dec – 1 Jan" for joined days. */
+fun headingDates(day: WarningDay, time: TimeFormat): String = range(day, name = time::date)
+
+private fun range(day: WarningDay, separator: String = " – ", name: (Long) -> String) =
+    if (day.days == 1) name(day.start) else name(day.start) + separator + name(day.end - DAY)
+
 fun signSpoken(day: WarningDay, now: Long, time: TimeFormat): String {
-    val name = time.relativeDay(day.start, now, short = false) + if (daysAhead(day.start, now, time) < 7) "" else " ${time.date(day.start)}"
+    val name = range(day, " to ") { time.relativeDay(it, now, short = false) + if (daysAhead(it, now, time) < 7) "" else " ${time.date(it)}" }
     return "$name: " + day.hazards.joinToString("; ") { "${it.hazard.label}, ${it.severity.label}".lowercase() }
 }
 
 private fun daysAhead(day: Long, now: Long, time: TimeFormat) = (day - time.startOfDay(now)) / DAY
 
-/** The times of a period already cut to one [day]. */
-fun periodText(p: LevelPeriod, day: Long, now: Long, time: TimeFormat): String {
-    val end = p.end?.let { if (it == day + DAY) "midnight" else time.clock(it) }
+/** The times of a period already cut to [day]. */
+fun periodText(p: LevelPeriod, day: WarningDay, now: Long, time: TimeFormat): String {
+    if (day.days > 1) return joinedPeriodText(p, day, now, time)
+    val end = p.end?.let { if (it == day.end) "midnight" else time.clock(it) }
     return when {
         end == null -> if (p.start != null && p.start > now) "From ${time.clock(p.start)}" else "In effect, no end time given"
         p.start == null -> "Until $end"
-        p.start == day && p.end == day + DAY -> "All day"
-        else -> "${if (p.start == day) "midnight" else time.clock(p.start)} – $end"
+        p.start == day.start && p.end == day.end -> "All day"
+        else -> "${if (p.start == day.start) "midnight" else time.clock(p.start)} – $end"
+    }
+}
+
+/** "Midnight" does not say which end of a named day it is, so here a day starts at 00:00 and ends at "end of Fri". */
+private fun joinedPeriodText(p: LevelPeriod, day: WarningDay, now: Long, time: TimeFormat): String {
+    fun name(epoch: Long) = if (day.days > 7) time.date(epoch) else time.weekday(epoch)
+    fun dated(epoch: Long) = "${name(epoch)} ${time.clock(epoch)}"
+    val lastDay = p.end?.let { time.startOfDay(it - 1) }
+    val atMidnight = p.end != null && p.end == time.startOfDay(p.end)
+    val end = p.end?.let { if (atMidnight) "end of ${name(lastDay!!)}" else dated(it) }
+    return when {
+        end == null -> if (p.start != null && p.start > now) "From ${dated(p.start)}" else "In effect, no end time given"
+        p.start == null -> "Until $end"
+        p.start == day.start && p.end == day.end -> "All day"
+        time.startOfDay(p.start) == lastDay -> "${dated(p.start)} – ${if (atMidnight) "midnight" else time.clock(p.end)}"
+        else -> "${dated(p.start)} – $end"
     }
 }
 

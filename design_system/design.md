@@ -340,16 +340,16 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Button.** `primary` is filled with the text colour; one per screen at most. `icon` has no background and always has a spoken name.
 
-**Sign.** A card-coloured label with small coloured squares inside it that hold an icon. `warning` names a day, then has one square for each hazard that day, in the colour of its most serious level, with the icon always dark. `more` stands for the days that are not shown, such as "+4 days", and has no square. `restore` brings back a closed card, with its square first, in `rain`.
+**Sign.** A card-coloured label with small coloured squares inside it that hold an icon. `warning` names a day or a range of days, then has one square for each hazard in it, in the colour of its most serious level, with the icon always dark. `more` stands for the days that are not shown, such as "+4 days", and has no square. `restore` brings back a closed card, with its square first, in `rain`.
 - Signs share one row under the current conditions and start a second row only when the first is full.
-- One `warning` sign per day, in date order, three at most, then `more`. `restore` is always last. Days are "Today", "Tomorrow", then the short weekday; from a week ahead, the date.
+- One `warning` sign per day, in date order. Consecutive days with the same hazards at the same most serious levels share one sign, such as "Thu – Fri". Three signs at most, then `more`, which counts days and not signs. `restore` is always last. Days are "Today", "Tomorrow", then the short weekday; from a week ahead, the date.
 - Expired warnings and green "nothing expected" entries are not shown. The most serious hazard comes first, then the one that starts first.
 - Signs show no hazard names, so every hazard has its own icon. Screen readers hear the hazards and their levels.
 - Tapping a day opens the warnings sheet at that day.
 - A sign can be tapped but uses the `sm` radius, because it looks like a sign and not a button. This is the one exception to "Shapes".
 
-**Warnings sheet.** Every day with a warning is a heading, with its date beside it. Under it, each hazard has its square, its name and one row per level with its times. A dot in the level's colour comes before its name, and the most serious level is in medium weight.
-- Days run from midnight to midnight in the place's time zone, and a period that crosses midnight is split. Where levels overlap, the most serious one is shown.
+**Warnings sheet.** Every day with a warning is a heading, with its date beside it. Days that share a sign share a heading, such as "Thursday – Friday". Under it, each hazard has its square, its name and one row per level with its times. A dot in the level's colour comes before its name, and the most serious level is in medium weight.
+- Days run from midnight to midnight in the place's time zone, and a period that crosses midnight is split, except between days that share a heading. There, times carry the weekday, or the date when the range is longer than a week. Where levels overlap, the most serious one is shown.
 - Tapping a hazard opens the official text below it. All start closed.
 - Official text is never shortened or reworded. It is grouped by level, most serious first, and identical text appears once.
 

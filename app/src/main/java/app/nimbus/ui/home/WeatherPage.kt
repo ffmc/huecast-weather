@@ -189,7 +189,7 @@ fun WeatherPage(
                 item(key = "signs", span = { GridItemSpan(maxLineSpan) }) {
                     FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
                         warnings.take(MAX_DAY_SIGNS).forEach { DaySign(it, now, time) { openDay = it.start } }
-                        if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.size - MAX_DAY_SIGNS) { openDay = warnings[MAX_DAY_SIGNS].start }
+                        if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.drop(MAX_DAY_SIGNS).sumOf { it.days }) { openDay = warnings[MAX_DAY_SIGNS].start }
                         if (closedNextHour) {
                             val label = Summary.nextHourShort(bundle, now)
                             Sign(painterResource(R.drawable.ic_rain), label, c.rain, c.surface, label, onClick = { onRestoreAlerts(listOf(nextHourKey)) })

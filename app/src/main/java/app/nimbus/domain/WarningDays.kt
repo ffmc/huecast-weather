@@ -12,7 +12,10 @@ data class HazardDay(val hazard: Hazard, val periods: List<LevelPeriod>, val ale
     val severity: Severity get() = periods.maxBy { it.severity.ordinalRank() }.severity
 }
 
-data class WarningDay(val start: Long, val hazards: List<HazardDay>)
+/** One day, or several in a row whose signs would look the same. */
+data class WarningDay(val start: Long, val hazards: List<HazardDay>, val end: Long = start + DAY) {
+    val days: Int get() = ((end - start) / DAY).toInt()
+}
 
 // US feeds can give only the message's expiry, which may come before the warning starts.
 private fun WeatherAlert.period() = LevelPeriod(severity, onset, expires?.takeIf { onset == null || it > onset })
@@ -36,7 +39,7 @@ private fun levels(periods: List<LevelPeriod>): List<LevelPeriod> {
     return joined
 }
 
-/** The days from today on that have a warning. Days run from midnight to midnight in the place's time zone. */
+/** The days from today on that have a warning, with matching days in a row joined. Days run from midnight to midnight in the place's time zone. */
 fun warningDays(alerts: List<WeatherAlert>, now: Long, time: TimeFormat): List<WarningDay> {
     val today = time.startOfDay(now)
     return alerts.byHazard(now).flatMap { (hazard, group) ->
@@ -46,8 +49,22 @@ fun warningDays(alerts: List<WeatherAlert>, now: Long, time: TimeFormat): List<W
         }
     }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, hazards) ->
         WarningDay(day, hazards.sortedWith(compareByDescending<HazardDay> { it.severity.ordinalRank() }.thenBy { it.periods.first().start ?: Long.MIN_VALUE }))
+    }.fold(emptyList()) { joined, day ->
+        val last = joined.lastOrNull()
+        if (last != null && last.end == day.start && last.levels() == day.levels()) joined.dropLast(1) + last.joinedWith(day) else joined + day
     }
 }
+
+private fun WarningDay.levels() = hazards.associate { it.hazard to it.severity }
+
+private fun WarningDay.joinedWith(next: WarningDay) = WarningDay(
+    start,
+    hazards.map { a ->
+        val b = next.hazards.first { it.hazard == a.hazard }
+        HazardDay(a.hazard, levels(a.periods + b.periods), (a.alerts + b.alerts).distinct())
+    },
+    next.end,
+)
 
 private fun LevelPeriod.days(today: Long, time: TimeFormat): List<Long> {
     val first = maxOf(today, time.startOfDay(start ?: today))

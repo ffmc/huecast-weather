@@ -56,10 +56,12 @@ import app.nimbus.domain.Severity
 import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.WarningDay
 import app.nimbus.domain.WeatherAlert
+import app.nimbus.domain.headingDates
+import app.nimbus.domain.headingDays
 import app.nimbus.domain.label
 import app.nimbus.domain.ordinalRank
 import app.nimbus.domain.periodText
-import app.nimbus.domain.signDay
+import app.nimbus.domain.signDays
 import app.nimbus.domain.signSpoken
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
@@ -105,7 +107,7 @@ fun Sign(icon: Painter, label: String, color: Color, mark: Color, spoken: String
 
 @Composable
 fun DaySign(day: WarningDay, now: Long, time: TimeFormat, onClick: () -> Unit) = SignFrame(onClick, startsWithText = true) {
-    SignLabel(signDay(day.start, now, time), signSpoken(day, now, time))
+    SignLabel(signDays(day, now, time), signSpoken(day, now, time))
     Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xs)) { day.hazards.forEach { HazardMark(it) } }
 }
 
@@ -157,16 +159,16 @@ fun AlertsSheetContent(days: List<WarningDay>, time: TimeFormat, now: Long, onDa
                 .padding(bottom = Tokens.Space.sm),
             horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
         ) {
-            Text(time.relativeDay(day.start, now, short = false), style = NimbusType.titleLg, color = c.text, modifier = Modifier.alignByBaseline())
-            Text(time.date(day.start), style = NimbusType.body, color = c.textSecondary, modifier = Modifier.alignByBaseline())
+            Text(headingDays(day, now, time), style = NimbusType.titleLg, color = c.text, modifier = Modifier.alignByBaseline())
+            Text(headingDates(day, time), style = NimbusType.body, color = c.textSecondary, modifier = Modifier.alignByBaseline())
         }
-        day.hazards.forEach { hazard -> key(day.start, hazard.hazard) { HazardRow(hazard, day.start, now, time) } }
+        day.hazards.forEach { hazard -> key(day.start, hazard.hazard) { HazardRow(hazard, day, now, time) } }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HazardRow(day: HazardDay, start: Long, now: Long, time: TimeFormat) {
+private fun HazardRow(day: HazardDay, group: WarningDay, now: Long, time: TimeFormat) {
     val c = Nimbus.colors
     var open by rememberSaveable { mutableStateOf(false) }
     HorizontalDivider(color = c.border)
@@ -186,7 +188,7 @@ private fun HazardRow(day: HazardDay, start: Long, now: Long, time: TimeFormat) 
             val style = if (p.severity == day.severity) NimbusType.label else NimbusType.body
             FlowRow(Modifier.fillMaxWidth().padding(start = Tokens.Space.xxxl), horizontalArrangement = Arrangement.SpaceBetween) {
                 LevelName(p.severity, p.severity.label, style)
-                Text(periodText(p, start, now, time), style = style, color = c.text)
+                Text(periodText(p, group, now, time), style = style, color = c.text)
             }
         }
     }

@@ -9,10 +9,13 @@ import app.nimbus.domain.Severity.Severe
 import app.nimbus.domain.TimeFormat
 import app.nimbus.domain.WarningDay
 import app.nimbus.domain.hazardPeriods
+import app.nimbus.domain.headingDates
+import app.nimbus.domain.headingDays
 import app.nimbus.domain.label
 import app.nimbus.domain.periodText
 import app.nimbus.domain.remaining
 import app.nimbus.domain.signDay
+import app.nimbus.domain.signDays
 import app.nimbus.domain.signSpoken
 import app.nimbus.domain.warningSummary
 import org.junit.Assert.assertEquals
@@ -28,7 +31,7 @@ class WarningTextTest {
     private fun thu(hour: Int) = thu + hour * 3600L
 
     private fun text(start: Long?, end: Long?, seen: Long = now, format: TimeFormat = time) =
-        periodText(LevelPeriod(Severe, start, end), thu, seen, format).replace(Regex("[\\u202f\\u00a0]"), " ")
+        periodText(LevelPeriod(Severe, start, end), WarningDay(thu, emptyList()), seen, format).replace(Regex("[\\u202f\\u00a0]"), " ")
 
     private fun summary(seen: Long, vararg periods: LevelPeriod) = warningSummary(periods.toList(), seen, time)
 
@@ -47,6 +50,33 @@ class WarningTextTest {
         assertEquals("Thursday: coast, severe; rain, moderate", signSpoken(WarningDay(thu, hazards), now, time))
         assertEquals("Today: coast, severe; rain, moderate", signSpoken(WarningDay(today, hazards), now, time))
     }
+
+    private fun group(start: Long, days: Int) = WarningDay(start, emptyList(), start + days * 86400L)
+
+    private fun joined(start: Long?, end: Long?, seen: Long = now, days: Int = 2) =
+        periodText(LevelPeriod(Severe, start, end), group(thu, days), seen, time)
+
+    @Test fun joinedDaysAreNamedAsARange() {
+        assertEquals("Thu – Fri", signDays(group(thu, 2), now, time))
+        assertEquals("Today – Fri", signDays(group(today, 4), now, time))
+        assertEquals("Thu", signDays(group(thu, 1), now, time))
+        assertEquals("Thursday – Friday", headingDays(group(thu, 2), now, time))
+        assertEquals("31 Dec – 1 Jan", headingDates(group(thu, 2), time))
+        val coast = HazardDay(Hazard.Coast, listOf(LevelPeriod(Severe, thu, thu(30))), emptyList())
+        assertEquals("Thursday to Friday: coast, severe", signSpoken(WarningDay(thu, listOf(coast), thu(48)), now, time))
+    }
+
+    @Test fun periodsInJoinedDays() = assertEquals(
+        listOf("Thu 03:00 – 09:00", "Thu 09:00 – Fri 06:00", "Thu 09:00 – midnight", "Fri 00:00 – 06:00", "Thu 09:00 – end of Fri", "All day"),
+        listOf(joined(thu(3), thu(9)), joined(thu(9), thu(30)), joined(thu(9), thu(24)), joined(thu(24), thu(30)), joined(thu(9), thu(48)), joined(thu, thu(48))),
+    )
+
+    @Test fun openPeriodsInJoinedDays() = assertEquals(
+        listOf("Until Fri 06:00", "Until end of Fri", "From Fri 09:00", "In effect, no end time given"),
+        listOf(joined(null, thu(30)), joined(null, thu(48)), joined(thu(33), null), joined(thu(33), null, seen = thu(34))),
+    )
+
+    @Test fun rangesLongerThanAWeekUseDates() = assertEquals("31 Dec 09:00 – 10 Jan 06:00", joined(thu(9), thu(246), days = 11))
 
     @Test fun periodsWithinADay() = assertEquals(
         listOf("03:00 – 09:00", "09:00 – midnight", "midnight – 06:00", "All day"),

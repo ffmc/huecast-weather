@@ -213,13 +213,13 @@ class ScreenshotTest {
         },
     )
 
-    private fun warningsSheet(name: String, dark: Boolean, open: Boolean) {
+    private fun warningsSheet(name: String, dark: Boolean, open: Boolean, alerts: List<app.nimbus.domain.WeatherAlert> = warnings()) {
         val time = app.nimbus.domain.TimeFormat(0, true)
         compose.setContent {
             NimbusTheme(dark) {
                 androidx.compose.foundation.layout.Column(
                     Modifier.background(Nimbus.colors.surface).padding(app.nimbus.ui.theme.Tokens.Space.xl),
-                ) { app.nimbus.ui.components.AlertsSheetContent(app.nimbus.domain.warningDays(warnings(), warningsNow, time), time, warningsNow) }
+                ) { app.nimbus.ui.components.AlertsSheetContent(app.nimbus.domain.warningDays(alerts, warningsNow, time), time, warningsNow) }
             }
         }
         if (open) compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Coast, severe"))[0].performClick()
@@ -230,6 +230,9 @@ class ScreenshotTest {
     @Test fun warningsSheetOpenLight() = warningsSheet("warnings_sheet_open_light", dark = false, open = true)
     @Test fun warningsSheetClosedDark() = warningsSheet("warnings_sheet_dark", dark = true, open = false)
     @Test fun warningsSheetOpenDark() = warningsSheet("warnings_sheet_open_dark", dark = true, open = true)
+
+    @Test fun warningsSheetJoined() = warningsSheet("warnings_sheet_joined", dark = false, open = true, alerts = portoWarnings(warningsNow))
+    @Test fun signsJoined() = signs("signs_joined", dark = true, alerts = portoWarnings(warningsNow))
 
     @Test fun signsDark() = signs("signs_dark", dark = true)
     @Test fun signsLight() = signs("signs_light", dark = false)
