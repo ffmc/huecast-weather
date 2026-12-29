@@ -200,7 +200,7 @@ private fun TopBar(
                     repeat(pageCount) { i ->
                         Box(
                             Modifier.size(if (i == page) 6.dp else 5.dp).clip(CircleShape)
-                                .background(if (i == page) c.text else c.textTertiary.copy(alpha = 0.6f)),
+                                .background(if (i == page) c.text else c.textSecondary.copy(alpha = 0.6f)),
                         )
                     }
                 }

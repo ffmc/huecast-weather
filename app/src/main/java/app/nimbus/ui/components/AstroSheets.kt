@@ -43,7 +43,7 @@ private fun duration(seconds: Long): String = "${seconds / 3600}h ${seconds % 36
 private fun FactRows(facts: List<Pair<String, String>>) {
     val c = Nimbus.colors
     facts.forEachIndexed { i, (k, v) ->
-        if (i > 0) HorizontalDivider(color = c.divider)
+        if (i > 0) HorizontalDivider(color = c.border)
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
             Text(k, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
             Text(v, style = MaterialTheme.typography.bodyMedium, color = c.text, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
@@ -108,7 +108,7 @@ fun SunSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modif
             listOf(0, 6, 12, 18).forEach { h ->
                 Text(
                     time.hour(dayStart + h * 3600L),
-                    style = MaterialTheme.typography.labelSmall, color = c.textTertiary, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall, color = c.textSecondary, modifier = Modifier.weight(1f),
                     textAlign = if (h == 0) TextAlign.Start else TextAlign.Center,
                 )
             }
@@ -213,7 +213,7 @@ fun MoonSheetContent(bundle: WeatherBundle, now: Long, modifier: Modifier = Modi
                     Spacer(Modifier.height(6.dp))
                     Canvas(Modifier.size(34.dp)) { drawMoon(p, dark, lit) }
                     Spacer(Modifier.height(6.dp))
-                    Text("${(p.illumination * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+                    Text("${(p.illumination * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
                 }
             }
         }

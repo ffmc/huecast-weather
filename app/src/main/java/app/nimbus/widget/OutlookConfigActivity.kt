@@ -101,7 +101,7 @@ internal fun OutlookConfig(
         GlanceOptions(hidden, chart, units, onHidden, onChart)
         Button(
             onClick = onDone,
-            colors = ButtonDefaults.buttonColors(containerColor = c.control, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = c.text, contentColor = c.surface),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) { Text("Done") }
     }

@@ -50,7 +50,7 @@ fun ViewPill(firstIcon: Int, secondIcon: Int, second: Boolean, onChange: (Boolea
         )
         Row {
             listOf(firstIcon, secondIcon).forEachIndexed { i, icon ->
-                val tint by animateColorAsState(if ((i == 1) == second) c.text else c.textTertiary, tween(260), label = "pillTint")
+                val tint by animateColorAsState(if ((i == 1) == second) c.text else c.textSecondary, tween(260), label = "pillTint")
                 Box(Modifier.size(SLOT, PILL_HEIGHT - 6.dp), contentAlignment = Alignment.Center) {
                     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
                 }

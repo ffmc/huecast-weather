@@ -16,53 +16,73 @@ data class NimbusColors(
     val background: Color,
     val surface: Color,
     val surfaceRaised: Color,
+    val segment: Color,
+    val border: Color,
     val text: Color,
     val textSecondary: Color,
-    val textTertiary: Color,
-    val divider: Color,
-    val precip: Color,
-    val precipSoft: Color,
-    val accent: Color,
-    /** Switches and selection marks. */
-    val control: Color,
+    val textDisabled: Color,
+    val focusRing: Color,
+    val sun: Color,
+    val onSun: Color,
+    val danger: Color,
+    val onDanger: Color,
+    val rain: Color,
+    val wind: Color,
+    val humidity: Color,
+    val air: Color,
 )
 
-val LightNimbus = NimbusColors(
-    isDark = false,
-    background = Color(0xFFF6F5F2),
-    surface = Color(0xFFFFFFFF),
-    surfaceRaised = Color(0xFFEFEDE8),
-    text = Color(0xFF15171A),
-    textSecondary = Color(0xFF666B73),
-    textTertiary = Color(0xFFA2A6AD),
-    divider = Color(0xFFE6E3DD),
-    precip = Color(0xFF3D86DA),
-    precipSoft = Color(0x333D86DA),
-    accent = Color(0xFFF2A93B),
-    control = Color(0xFF7A5AE0),
-)
+val LightNimbus = Tokens.Light.run {
+    NimbusColors(
+        isDark = false,
+        background = background,
+        surface = surface,
+        surfaceRaised = surfaceRaised,
+        segment = segment,
+        border = border,
+        text = textPrimary,
+        textSecondary = textSecondary,
+        textDisabled = textDisabled,
+        focusRing = focusRing,
+        sun = sun,
+        onSun = onSun,
+        danger = danger,
+        onDanger = onDanger,
+        rain = rain,
+        wind = wind,
+        humidity = humidity,
+        air = air,
+    )
+}
 
-val DarkNimbus = NimbusColors(
-    isDark = true,
-    background = Color(0xFF0A0C0F),
-    surface = Color(0xFF1B1F26),
-    surfaceRaised = Color(0xFF262B34),
-    text = Color(0xFFF1F2F4),
-    textSecondary = Color(0xFF959BA5),
-    textTertiary = Color(0xFF5D636D),
-    divider = Color(0xFF30363F),
-    precip = Color(0xFF5EA2F0),
-    precipSoft = Color(0x405EA2F0),
-    accent = Color(0xFFFFB84D),
-    control = Color(0xFF9B7CF6),
-)
+val DarkNimbus = Tokens.Dark.run {
+    NimbusColors(
+        isDark = true,
+        background = background,
+        surface = surface,
+        surfaceRaised = surfaceRaised,
+        segment = segment,
+        border = border,
+        text = textPrimary,
+        textSecondary = textSecondary,
+        textDisabled = textDisabled,
+        focusRing = focusRing,
+        sun = sun,
+        onSun = onSun,
+        danger = danger,
+        onDanger = onDanger,
+        rain = rain,
+        wind = wind,
+        humidity = humidity,
+        air = air,
+    )
+}
 
 val GreyNimbus = DarkNimbus.copy(
     background = Color(0xFF1E1F22),
     surface = Color(0xFF2A2C30),
     surfaceRaised = Color(0xFF35383D),
-    textTertiary = Color(0xFF6C727C),
-    divider = Color(0xFF3E4147),
+    border = Color(0xFF3E4147),
 )
 
 val LocalNimbusColors = staticCompositionLocalOf { DarkNimbus }
@@ -76,27 +96,27 @@ fun NimbusTheme(dark: Boolean, grey: Boolean = false, content: @Composable () ->
     val c = if (!dark) LightNimbus else if (grey) GreyNimbus else DarkNimbus
     val scheme = if (dark) {
         darkColorScheme(
-            primary = c.precip, onPrimary = Color.White,
+            primary = c.text, onPrimary = c.surface,
             background = c.background, onBackground = c.text,
             surface = c.surface, onSurface = c.text,
             surfaceVariant = c.surfaceRaised, onSurfaceVariant = c.textSecondary,
             surfaceContainer = c.surface, surfaceContainerHigh = c.surfaceRaised,
             surfaceContainerLow = c.surface, surfaceContainerHighest = c.surfaceRaised,
-            outline = c.divider, outlineVariant = c.divider,
+            outline = c.border, outlineVariant = c.border,
             secondaryContainer = c.surfaceRaised, onSecondaryContainer = c.text,
-            error = Color(0xFFFF6B5E),
+            error = c.danger, onError = c.onDanger,
         )
     } else {
         lightColorScheme(
-            primary = c.precip, onPrimary = Color.White,
+            primary = c.text, onPrimary = c.surface,
             background = c.background, onBackground = c.text,
             surface = c.surface, onSurface = c.text,
             surfaceVariant = c.surfaceRaised, onSurfaceVariant = c.textSecondary,
             surfaceContainer = c.surface, surfaceContainerHigh = c.surfaceRaised,
             surfaceContainerLow = c.surface, surfaceContainerHighest = c.surfaceRaised,
-            outline = c.divider, outlineVariant = c.divider,
+            outline = c.border, outlineVariant = c.border,
             secondaryContainer = c.surfaceRaised, onSecondaryContainer = c.text,
-            error = Color(0xFFD64535),
+            error = c.danger, onError = c.onDanger,
         )
     }
     CompositionLocalProvider(LocalNimbusColors provides c) {

@@ -51,27 +51,27 @@ object WeatherPalette {
     }
 
     fun severity(s: Severity): Color = when (s) {
-        Severity.Extreme -> Color(0xFFE5484D)
-        Severity.Severe -> Color(0xFFF28C28)
-        Severity.Moderate -> Color(0xFFE8B931)
-        Severity.Minor -> Color(0xFF5DB075)
-        Severity.Unknown -> Color(0xFF8B929C)
+        Severity.Extreme -> Tokens.Level.veryHigh
+        Severity.Severe -> Tokens.Level.high
+        Severity.Moderate -> Tokens.Level.moderate
+        Severity.Minor -> Tokens.Level.good
+        Severity.Unknown -> Tokens.Level.unknown
     }
 
     fun uv(uv: Double): Color = when {
-        uv < 3 -> Color(0xFF5DB075)
-        uv < 6 -> Color(0xFFE8B931)
-        uv < 8 -> Color(0xFFF28C28)
-        uv < 11 -> Color(0xFFE5484D)
-        else -> Color(0xFF9B59D0)
+        uv < 3 -> Tokens.Level.good
+        uv < 6 -> Tokens.Level.moderate
+        uv < 8 -> Tokens.Level.high
+        uv < 11 -> Tokens.Level.veryHigh
+        else -> Tokens.Level.extreme
     }
 
     fun aqi(aqi: Int): Color = when {
-        aqi <= 20 -> Color(0xFF50C3A0)
-        aqi <= 40 -> Color(0xFF7FC65A)
-        aqi <= 60 -> Color(0xFFE8B931)
-        aqi <= 80 -> Color(0xFFF28C28)
-        aqi <= 100 -> Color(0xFFE5484D)
-        else -> Color(0xFF8E3FB5)
+        aqi <= 20 -> Tokens.Level.good
+        aqi <= 40 -> Tokens.Level.fair
+        aqi <= 60 -> Tokens.Level.moderate
+        aqi <= 80 -> Tokens.Level.high
+        aqi <= 100 -> Tokens.Level.veryHigh
+        else -> Tokens.Level.extreme
     }
 }

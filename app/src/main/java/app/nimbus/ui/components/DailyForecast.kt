@@ -86,7 +86,7 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
         }
         if (line) DayLines(days, bundle.current.temperature, now, time)
         else days.forEachIndexed { i, day ->
-            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.divider)
+            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.border)
             DayRow(
                 day = day,
                 label = time.relativeDay(day.date + 12 * 3600, now),
@@ -105,11 +105,11 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 DayDetails(day, f.units, time.clock(day.sunrise), time.clock(day.sunset))
             }
         }
-        HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.divider)
+        HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.border)
         Text(
             if (tenDays) "Show 5 days" else "Show 10 days",
             style = MaterialTheme.typography.labelLarge,
-            color = Nimbus.colors.precip,
+            color = Nimbus.colors.rain,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { onTenDays(!tenDays) }.padding(vertical = 14.dp),
         )
@@ -145,7 +145,7 @@ private fun DayRow(
         Text(
             if (day.precipProbability >= 10) "${day.precipProbability}%" else "",
             style = MaterialTheme.typography.labelMedium,
-            color = c.precip,
+            color = c.rain,
             modifier = Modifier.width(42.dp),
             textAlign = TextAlign.Center,
         )
@@ -166,8 +166,8 @@ private fun DayRow(
         Canvas(Modifier.size(12.dp).graphicsLayer { rotationZ = chevron }) {
             val w = size.width
             val stroke = 1.6.dp.toPx()
-            drawLine(c.textTertiary, Offset(w * 0.15f, w * 0.35f), Offset(w * 0.5f, w * 0.7f), stroke)
-            drawLine(c.textTertiary, Offset(w * 0.5f, w * 0.7f), Offset(w * 0.85f, w * 0.35f), stroke)
+            drawLine(c.textSecondary, Offset(w * 0.15f, w * 0.35f), Offset(w * 0.5f, w * 0.7f), stroke)
+            drawLine(c.textSecondary, Offset(w * 0.5f, w * 0.7f), Offset(w * 0.85f, w * 0.35f), stroke)
         }
     }
 }
@@ -182,7 +182,7 @@ fun RangeBar(min: Double, max: Double, lo: Double, hi: Double, current: Double?,
         val y = (size.height - h) / 2
         val span = (hi - lo).coerceAtLeast(1.0)
         fun x(t: Double) = ((t - lo) / span * size.width).toFloat()
-        drawRoundRect(c.divider, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
+        drawRoundRect(c.border, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
         val x0 = x(min)
         val x1 = maxOf(x(max), x0 + h)
         drawRoundRect(
@@ -248,7 +248,7 @@ private fun DayLines(days: List<DayPoint>, currentTemp: Double, now: Long, time:
     val numberStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 11.sp, color = c.textSecondary)
     val highStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.text)
     val lowStyle = highStyle.copy(color = c.textSecondary)
-    val popStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.precip)
+    val popStyle = androidx.compose.ui.text.TextStyle(fontFamily = app.nimbus.ui.theme.Inter, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.rain)
     val highs = days.map { units.tempValue(it.tempMax).toDouble() }
     val lows = days.map { units.tempValue(it.tempMin).toDouble() }
     val minRange = if (units.system == app.nimbus.domain.UnitSystem.Imperial) 9.0 else 5.0
@@ -318,7 +318,7 @@ private fun DayLines(days: List<DayPoint>, currentTemp: Double, now: Long, time:
                         val pop = measurer.measure("${day.precipProbability}%", popStyle)
                         drawText(pop, topLeft = Offset(cx - pop.size.width / 2, height.toPx() - pop.size.height - 8.dp.toPx()))
                     }
-                    if (i > 0) drawLine(c.divider, Offset(i * col, 6.dp.toPx()), Offset(i * col, height.toPx() - 8.dp.toPx()), 1.dp.toPx())
+                    if (i > 0) drawLine(c.border, Offset(i * col, 6.dp.toPx()), Offset(i * col, height.toPx() - 8.dp.toPx()), 1.dp.toPx())
                 }
             }
         }

@@ -244,7 +244,7 @@ private fun LinearMeter(fraction: Float, colors: List<Color>, marker: Boolean = 
             drawCircle(c.surface, size.height * 0.75f, Offset(x, size.height / 2))
             drawCircle(c.text, size.height * 0.45f, Offset(x, size.height / 2))
         } else {
-            drawRoundRect(c.divider, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
+            drawRoundRect(c.border, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
             drawRoundRect(Brush.horizontalGradient(colors), Offset(0f, y), Size(maxOf(size.width * f, h), h), CornerRadius(h / 2))
         }
     }
@@ -286,7 +286,7 @@ private fun Compass(direction: Int, modifier: Modifier) {
             val long = i % 9 == 0
             val r0 = if (long) r * 0.78f else r * 0.86f
             drawLine(
-                if (long) c.textSecondary else c.textTertiary.copy(alpha = 0.6f),
+                if (long) c.textSecondary else c.textSecondary.copy(alpha = 0.6f),
                 center + Offset((sin(a) * r0).toFloat(), (-cos(a) * r0).toFloat()),
                 center + Offset((sin(a) * r).toFloat(), (-cos(a) * r).toFloat()),
                 if (long) 1.5.dp.toPx() else 1.dp.toPx(),
@@ -301,8 +301,8 @@ private fun Compass(direction: Int, modifier: Modifier) {
                 lineTo(center.x - r * 0.2f, center.y + r * 0.1f)
                 close()
             }
-            drawPath(arrow, c.precip)
-            drawLine(c.textTertiary, center, Offset(center.x, center.y + r * 0.6f), 2.dp.toPx(), cap = StrokeCap.Round)
+            drawPath(arrow, c.rain)
+            drawLine(c.textSecondary, center, Offset(center.x, center.y + r * 0.6f), 2.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }
@@ -327,7 +327,7 @@ private fun SunCard(bundle: WeatherBundle, now: Long) {
                 val rx = w * 0.42f
                 val ry = baseY - 14.dp.toPx()
                 val cx = w / 2
-                drawLine(c.divider, Offset(0f, baseY), Offset(w, baseY), 1.dp.toPx())
+                drawLine(c.border, Offset(0f, baseY), Offset(w, baseY), 1.dp.toPx())
                 val track = Path().apply {
                     for (i in 0..60) {
                         val a = PI * (1 - i / 60.0)
@@ -335,7 +335,7 @@ private fun SunCard(bundle: WeatherBundle, now: Long) {
                         if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
                     }
                 }
-                drawPath(track, c.textTertiary, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))))
+                drawPath(track, c.textSecondary, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))))
                 val done = Path().apply {
                     val steps = (60 * progress).toInt().coerceAtLeast(1)
                     for (i in 0..steps) {
@@ -344,12 +344,12 @@ private fun SunCard(bundle: WeatherBundle, now: Long) {
                         if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
                     }
                 }
-                drawPath(done, c.accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(done, c.sun, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                 val a = PI * (1 - progress)
                 val sun = Offset(cx + (cos(a) * rx).toFloat(), baseY - (sin(a) * ry).toFloat())
                 val up = now in rise..set
-                drawCircle(c.accent.copy(alpha = 0.25f), 14.dp.toPx(), sun)
-                drawCircle(if (up) c.accent else c.textTertiary, 7.dp.toPx(), sun)
+                drawCircle(c.sun.copy(alpha = 0.25f), 14.dp.toPx(), sun)
+                drawCircle(if (up) c.sun else c.textSecondary, 7.dp.toPx(), sun)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -384,7 +384,7 @@ private fun SunCard(bundle: WeatherBundle, now: Long) {
 private fun LabeledValue(label: String, value: String, modifier: Modifier, align: Alignment.Horizontal = Alignment.Start) {
     val c = Nimbus.colors
     Column(modifier, horizontalAlignment = align) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.titleMedium, color = c.text)
     }
@@ -409,7 +409,7 @@ private fun MoonCard(bundle: WeatherBundle, now: Long) {
         SectionLabel("Moon")
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(64.dp)) { drawMoon(moon, c.textTertiary.copy(alpha = 0.35f), if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)) }
+            Canvas(Modifier.size(64.dp)) { drawMoon(moon, c.textSecondary.copy(alpha = 0.35f), if (c.isDark) Color(0xFFE9ECF2) else Color(0xFFB7C0CF)) }
             Spacer(Modifier.width(18.dp))
             Column {
                 Text(moon.name, style = MaterialTheme.typography.titleLarge, color = c.text)
@@ -466,12 +466,12 @@ private fun Droplet(fraction: Float, modifier: Modifier) {
             cubicTo(0f, h * 0.4f, w * 0.45f, h * 0.2f, w / 2, 0f)
             close()
         }
-        drawPath(path, c.divider)
+        drawPath(path, c.border)
         clipPath(path) {
             val top = h * (1 - fraction.coerceIn(0f, 1f))
-            drawRect(Brush.verticalGradient(listOf(c.precipSoft, c.precip), top, h), Offset(0f, top), Size(w, h - top))
+            drawRect(Brush.verticalGradient(listOf(c.rain.copy(alpha = 0.25f), c.rain), top, h), Offset(0f, top), Size(w, h - top))
         }
-        drawPath(path, c.textTertiary.copy(alpha = 0.6f), style = Stroke(1.5.dp.toPx()))
+        drawPath(path, c.textSecondary.copy(alpha = 0.6f), style = Stroke(1.5.dp.toPx()))
     }
 }
 
@@ -486,7 +486,7 @@ private fun UvSun(uv: Double, modifier: Modifier) {
         drawCircle(color, 9 * u)
         for (i in 0 until 8) {
             rotate(i * 45f) {
-                drawLine(if (i < lit) color else c.divider, Offset(center.x, center.y - 14 * u), Offset(center.x, center.y - 20 * u), 3 * u, StrokeCap.Round)
+                drawLine(if (i < lit) color else c.border, Offset(center.x, center.y - 14 * u), Offset(center.x, center.y - 20 * u), 3 * u, StrokeCap.Round)
             }
         }
     }
@@ -504,8 +504,8 @@ private fun Thermometer(actual: Double, feels: Double, modifier: Modifier) {
         val tubeTop = 2.dp.toPx()
         val span = bulbCy - tubeTop
         fun y(t: Double) = bulbCy - span * ((t + 10) / 50).coerceIn(0.0, 1.0).toFloat()
-        drawRoundRect(c.divider, Offset(cx - tubeW / 2, tubeTop), Size(tubeW, span + bulb), CornerRadius(tubeW / 2))
-        drawCircle(c.divider, bulb, Offset(cx, bulbCy))
+        drawRoundRect(c.border, Offset(cx - tubeW / 2, tubeTop), Size(tubeW, span + bulb), CornerRadius(tubeW / 2))
+        drawCircle(c.border, bulb, Offset(cx, bulbCy))
         val fill = WeatherPalette.temperature(actual, palette)
         drawRoundRect(fill, Offset(cx - 2.5.dp.toPx(), y(actual)), Size(5.dp.toPx(), bulbCy - y(actual)), CornerRadius(2.5.dp.toPx()))
         drawCircle(fill, bulb - 2.dp.toPx(), Offset(cx, bulbCy))
@@ -521,14 +521,14 @@ private fun RainGauge(fraction: Float, modifier: Modifier) {
     val c = Nimbus.colors
     Canvas(modifier) {
         val r = CornerRadius(5.dp.toPx())
-        drawRoundRect(c.divider, Offset.Zero, size, r)
+        drawRoundRect(c.border, Offset.Zero, size, r)
         val fh = (size.height * fraction.coerceIn(0f, 1f)).let { if (fraction > 0f) maxOf(it, 3.dp.toPx()) else 0f }
         clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset.Zero, size), r)) }) {
-            drawRect(c.precip, Offset(0f, size.height - fh), Size(size.width, fh))
+            drawRect(c.rain, Offset(0f, size.height - fh), Size(size.width, fh))
         }
         listOf(0.25f, 0.5f, 0.75f).forEach {
             val y = size.height * it
-            drawLine(c.textTertiary.copy(alpha = 0.7f), Offset(size.width - 7.dp.toPx(), y), Offset(size.width, y), 1.dp.toPx())
+            drawLine(c.textSecondary.copy(alpha = 0.7f), Offset(size.width - 7.dp.toPx(), y), Offset(size.width, y), 1.dp.toPx())
         }
     }
 }
@@ -596,7 +596,7 @@ private fun WindBar(speed: Double, gust: Double) {
         val h = 5.dp.toPx()
         val y = (size.height - h) / 2
         fun x(v: Double) = size.width * (v / 90).toFloat().coerceIn(0f, 1f)
-        drawRoundRect(c.divider, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
+        drawRoundRect(c.border, Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
         drawRoundRect(Color(0xFF22B8A0), Offset(0f, y), Size(maxOf(x(speed), h), h), CornerRadius(h / 2))
         val gx = x(gust).coerceIn(1.dp.toPx(), size.width - 1.dp.toPx())
         drawLine(c.text, Offset(gx, 0f), Offset(gx, size.height), 2.dp.toPx(), StrokeCap.Round)

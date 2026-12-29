@@ -40,7 +40,7 @@ fun NimbusCard(
         modifier
             .clip(CardShape)
             .background(c.surface.copy(alpha = if (c.isDark) 0.95f else 0.9f))
-            .border(1.dp, c.divider.copy(alpha = if (c.isDark) 1f else 0.9f), CardShape)
+            .border(1.dp, c.border.copy(alpha = if (c.isDark) 1f else 0.9f), CardShape)
             .padding(padding),
         content = content,
     )

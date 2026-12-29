@@ -58,7 +58,7 @@ fun NextHourCard(bundle: WeatherBundle, now: Long, onDismiss: () -> Unit, modifi
 fun PrecipGraph(series: List<Double>, modifier: Modifier = Modifier) {
     val c = Nimbus.colors
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = c.textTertiary)
+    val labelStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = c.textSecondary)
     Canvas(modifier) {
         val axisH = 20.dp.toPx()
         val labelW = 64.dp.toPx()
@@ -69,7 +69,7 @@ fun PrecipGraph(series: List<Double>, modifier: Modifier = Modifier) {
         // Intensity guide lines.
         listOf("Heavy" to 7.6, "Moderate" to 2.5, "Light" to 0.5).forEach { (name, v) ->
             val y = chartH * (1 - level(v))
-            drawLine(c.divider, Offset(0f, y), Offset(chartW, y), 1.dp.toPx(), pathEffect = dash)
+            drawLine(c.border, Offset(0f, y), Offset(chartW, y), 1.dp.toPx(), pathEffect = dash)
             val t = measurer.measure(name, labelStyle)
             drawText(t, topLeft = Offset(chartW + 8.dp.toPx(), y - t.size.height / 2))
         }
@@ -87,9 +87,9 @@ fun PrecipGraph(series: List<Double>, modifier: Modifier = Modifier) {
             lineTo(0f, chartH)
             close()
         }
-        drawPath(area, Brush.verticalGradient(listOf(c.precip.copy(alpha = 0.55f), c.precip.copy(alpha = 0.08f)), 0f, chartH))
-        drawPath(line, c.precip, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-        drawLine(c.divider, Offset(0f, chartH), Offset(chartW, chartH), 1.dp.toPx())
+        drawPath(area, Brush.verticalGradient(listOf(c.rain.copy(alpha = 0.55f), c.rain.copy(alpha = 0.08f)), 0f, chartH))
+        drawPath(line, c.rain, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        drawLine(c.border, Offset(0f, chartH), Offset(chartW, chartH), 1.dp.toPx())
 
         // Time axis.
         listOf(0, 10, 20, 30, 40, 50, 60).forEach { m ->

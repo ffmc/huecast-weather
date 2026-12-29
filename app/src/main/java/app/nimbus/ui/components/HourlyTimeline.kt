@@ -78,10 +78,10 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val icons = rememberIconPainter()
     val tempStyle = TextStyle(fontFamily = Inter, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = c.text)
-    val popStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = c.precip)
-    val popLowStyle = popStyle.copy(color = c.textTertiary)
+    val popStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = c.rain)
+    val popLowStyle = popStyle.copy(color = c.textSecondary)
     val windStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = c.textSecondary)
-    val amountStyle = TextStyle(fontFamily = Inter, fontSize = 10.sp, color = c.precip)
+    val amountStyle = TextStyle(fontFamily = Inter, fontSize = 10.sp, color = c.rain)
     val hourStyle = TextStyle(fontFamily = Inter, fontSize = 12.sp, color = c.textSecondary)
     val dayStyle = TextStyle(fontFamily = Inter, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.text)
 
@@ -103,7 +103,7 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
     val popIcon = painterResource(R.drawable.ic_rain)
     val windIcon = painterResource(R.drawable.ic_wind)
     val laneArea = 42.dp
-    val guideStyle = TextStyle(fontFamily = Inter, fontSize = 10.sp, color = c.textTertiary)
+    val guideStyle = TextStyle(fontFamily = Inter, fontSize = 10.sp, color = c.textSecondary)
     val guides = listOf(Intensity.MODERATE to "Moderate", Intensity.HEAVY to "Heavy")
 
     val labelWidth = if (wet) with(density) { guides.maxOf { measurer.measure(it.second, guideStyle).size.width }.toDp() } else 14.dp
@@ -118,7 +118,7 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
                 drawText(t, topLeft = Offset(size.width - t.size.width - 8.dp.toPx(), y - t.size.height / 2))
             }
             val icon = 14.dp.toPx()
-            listOf(Triple(popIcon, popY, c.precip), Triple(windIcon, windY, c.textSecondary)).forEach { (painter, y, tint) ->
+            listOf(Triple(popIcon, popY, c.rain), Triple(windIcon, windY, c.textSecondary)).forEach { (painter, y, tint) ->
                 translate(size.width - icon - 8.dp.toPx(), y.toPx() + 1.dp.toPx()) {
                     with(painter) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(tint)) }
                 }
@@ -170,25 +170,25 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
                     if (wet) {
                         // Rain amount bars on a fixed scale, each wet hour labelled.
                         val base = laneBase.toPx()
-                        drawLine(c.divider, Offset(0f, base), Offset(totalW, base), 1.dp.toPx())
+                        drawLine(c.border, Offset(0f, base), Offset(totalW, base), 1.dp.toPx())
                         val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
                         guides.forEach { (mm, _) ->
                             val y = base - RainScale.fraction(mm, RainScale.HOUR_MAX) * laneArea.toPx()
-                            drawLine(c.divider, Offset(0f, y), Offset(totalW, y), 1.dp.toPx(), pathEffect = dash)
+                            drawLine(c.border, Offset(0f, y), Offset(totalW, y), 1.dp.toPx(), pathEffect = dash)
                         }
                         hours.forEachIndexed { i, h ->
                             if (h.precipitation <= 0) return@forEachIndexed
                             val bh = RainScale.barHeight(h.precipitation, RainScale.HOUR_MAX, laneArea.toPx(), 1.dp.toPx())
                             val bw = 22.dp.toPx()
                             val cx = i * col + col / 2
-                            drawRoundRect(c.precip, Offset(cx - bw / 2, base - bh), Size(bw, bh), CornerRadius(minOf(4.dp.toPx(), bh / 2)))
+                            drawRoundRect(c.rain, Offset(cx - bw / 2, base - bh), Size(bw, bh), CornerRadius(minOf(4.dp.toPx(), bh / 2)))
                             val t = measurer.measure(f.units.precip(h.precipitation).substringBefore(' '), amountStyle)
                             drawText(t, topLeft = Offset(cx - t.size.width / 2, base - bh - t.size.height - 1.dp.toPx()))
                         }
                     }
 
                     val rule = timeY.toPx() - 5.dp.toPx()
-                    drawLine(c.divider, Offset(0f, rule), Offset(totalW, rule), 1.dp.toPx())
+                    drawLine(c.border, Offset(0f, rule), Offset(totalW, rule), 1.dp.toPx())
 
                     // Hour labels (day name at midnight), chance of precipitation and wind.
                     hours.forEachIndexed { i, h ->
@@ -207,7 +207,7 @@ fun HourlyTimeline(bundle: WeatherBundle, modifier: Modifier = Modifier) {
                         drawText(t, topLeft = Offset(cx - t.size.width / 2, timeY.toPx()))
                         if (midnight && i > 0) {
                             drawLine(
-                                c.divider, Offset(i * col, 26.dp.toPx()), Offset(i * col, height.toPx() - 4.dp.toPx()),
+                                c.border, Offset(i * col, 26.dp.toPx()), Offset(i * col, height.toPx() - 4.dp.toPx()),
                                 1.dp.toPx(),
                             )
                         }

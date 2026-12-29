@@ -120,7 +120,7 @@ fun AlertsSheet(alerts: List<WeatherAlert>, time: TimeFormat, now: Long, onDismi
                     Text(it.trim(), style = MaterialTheme.typography.bodyMedium, color = c.text)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Source: ${alert.source}", style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
+                Text("Source: ${alert.source}", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             }
         }
     }

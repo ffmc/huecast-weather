@@ -198,7 +198,7 @@ fun WeatherPage(
                     item(key = "nexthour-hidden", span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.padding(horizontal = 4.dp)) {
                             PillChip(
-                                painterResource(R.drawable.ic_rain), Summary.nextHourShort(bundle, now), c.precip,
+                                painterResource(R.drawable.ic_rain), Summary.nextHourShort(bundle, now), c.rain,
                                 onClick = { onRestoreAlerts(listOf(nextHourKey)) },
                             )
                         }
@@ -240,7 +240,7 @@ fun WeatherPage(
                         }
                         if (hasSheet(card, bundle, now)) {
                             Icon(
-                                Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary,
+                                Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 10.dp).size(20.dp),
                             )
                         }
@@ -336,7 +336,7 @@ private fun Footer(bundle: WeatherBundle, updated: String) {
                 }
             },
             style = MaterialTheme.typography.bodySmall,
-            color = c.textTertiary,
+            color = c.textSecondary,
             textAlign = TextAlign.Center,
         )
         if (!bundle.alertsSupported) {
@@ -344,7 +344,7 @@ private fun Footer(bundle: WeatherBundle, updated: String) {
             Text(
                 "Severe weather alerts aren't available for this region.",
                 style = MaterialTheme.typography.bodySmall,
-                color = c.textTertiary,
+                color = c.textSecondary,
                 textAlign = TextAlign.Center,
             )
         }

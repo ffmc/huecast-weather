@@ -117,7 +117,7 @@ fun LocationsScreen(
                     title = "My location",
                     subtitle = last?.name ?: "Uses your device location",
                     bundle = last?.let { previews[it.id] },
-                    leading = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.precip, modifier = Modifier.size(18.dp)) },
+                    leading = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.rain, modifier = Modifier.size(18.dp)) },
                     onClick = { onOpenPage(0) },
                 )
                 Spacer(Modifier.height(20.dp))
@@ -131,7 +131,7 @@ fun LocationsScreen(
                 } else {
                     Row(Modifier.padding(horizontal = 4.dp)) {
                         SectionLabel("Saved", Modifier.weight(1f))
-                        Text("Hold ☰ to reorder · swipe to remove", style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
+                        Text("Hold ☰ to reorder · swipe to remove", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
                     }
                     Spacer(Modifier.height(8.dp))
                     ReorderableSaved(
@@ -163,13 +163,13 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, searching: Boo
         Icon(Icons.Filled.Search, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Search for a city", style = MaterialTheme.typography.bodyLarge, color = c.textTertiary)
+            if (query.isEmpty()) Text("Search for a city", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.text),
-                cursorBrush = SolidColor(c.precip),
+                cursorBrush = SolidColor(c.rain),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -209,7 +209,7 @@ private fun SearchResults(state: SearchState, saved: List<Place>, onPick: (Place
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (isSaved) Text("Saved", style = MaterialTheme.typography.labelMedium, color = c.textTertiary)
+                if (isSaved) Text("Saved", style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
             }
         }
     }
@@ -264,7 +264,7 @@ private fun ReorderableSaved(
                             Icon(
                                 Icons.Filled.Menu,
                                 contentDescription = "Reorder ${place.name}",
-                                tint = Nimbus.colors.textTertiary,
+                                tint = Nimbus.colors.textSecondary,
                                 modifier = Modifier
                                     .padding(start = 8.dp)
                                     .size(22.dp)
@@ -342,7 +342,7 @@ private fun PlaceRow(
             .height(ROW_HEIGHT)
             .clip(shape)
             .background(c.surface)
-            .border(1.dp, c.divider, shape)
+            .border(1.dp, c.border, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

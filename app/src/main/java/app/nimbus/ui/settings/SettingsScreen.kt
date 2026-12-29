@@ -210,11 +210,11 @@ fun SettingsScreen(
                                 IconButton(
                                     onClick = { onCardOrder(settings.cardOrder.moved(i, i - 1)) },
                                     enabled = i > 0,
-                                ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${card.label} up", tint = if (i > 0) c.text else c.textTertiary) }
+                                ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${card.label} up", tint = if (i > 0) c.text else c.textDisabled) }
                                 IconButton(
                                     onClick = { onCardOrder(settings.cardOrder.moved(i, i + 1)) },
                                     enabled = i < settings.cardOrder.lastIndex,
-                                ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${card.label} down", tint = if (i < settings.cardOrder.lastIndex) c.text else c.textTertiary) }
+                                ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${card.label} down", tint = if (i < settings.cardOrder.lastIndex) c.text else c.textDisabled) }
                             }
                         }
                     }
@@ -237,7 +237,7 @@ fun SettingsScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(model.label, style = MaterialTheme.typography.bodyMedium, color = if (selected) c.text else c.textSecondary)
-                                    Text(model.detail, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
+                                    Text(model.detail, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                                 }
                                 SelectMark(selected)
                             }
@@ -261,7 +261,7 @@ fun SettingsScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(place?.name ?: "Current location", style = MaterialTheme.typography.bodyMedium, color = if (selected) c.text else c.textSecondary)
                                     val detail = if (place == null) "Your first saved city if location is off" else listOfNotNull(place.region, place.country).joinToString(", ")
-                                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = c.textTertiary)
+                                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                                 }
                                 SelectMark(selected)
                             }
@@ -363,7 +363,7 @@ private fun Menu(settings: Settings, onOpen: (Page) -> Unit) {
     val c = Nimbus.colors
     NimbusCard(Modifier.fillMaxWidth()) {
         Page.entries.forEachIndexed { i, page ->
-            if (i > 0) HorizontalDivider(color = c.divider)
+            if (i > 0) HorizontalDivider(color = c.border)
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(page) }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -382,7 +382,7 @@ private fun Menu(settings: Settings, onOpen: (Page) -> Unit) {
                     Text(page.title, style = MaterialTheme.typography.bodyMedium, color = c.text)
                     Text(summary(page, settings), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                 }
-                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary)
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary)
             }
         }
     }
@@ -442,7 +442,7 @@ private fun <T> Segmented(options: List<Pair<String, T>>, selected: T, onSelect:
 @Composable
 private fun SlimSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val c = Nimbus.colors
-    val track by animateColorAsState(if (checked) c.control else c.divider, label = "track")
+    val track by animateColorAsState(if (checked) c.sun else c.border, label = "track")
     val knob by animateDpAsState(if (checked) 18.dp else 0.dp, label = "knob")
     // The touch area is larger than the drawn switch.
     Box(Modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange).padding(horizontal = 4.dp, vertical = 13.dp)) {
@@ -456,10 +456,10 @@ private fun SlimSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
 private fun SelectMark(selected: Boolean) {
     val c = Nimbus.colors
     if (selected) {
-        Box(Modifier.size(20.dp).clip(CircleShape).background(c.control), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(20.dp).clip(CircleShape).background(c.sun), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(14.dp))
         }
     } else {
-        Box(Modifier.size(20.dp).border(1.5.dp, c.textTertiary, CircleShape))
+        Box(Modifier.size(20.dp).border(1.5.dp, c.textSecondary, CircleShape))
     }
 }

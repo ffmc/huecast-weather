@@ -59,6 +59,62 @@ html=f'''<!DOCTYPE html>
 {js}</script></body></html>'''
 assert '{{' not in body
 open(R+'design.html','w').write(html)
+T=d['typography']['scale']
+def kc(h): return f'Color(0xFF{h[1:]})'
+def ki(h): return f'0xFF{h[1:]}.toInt()'
+def dp(v): return f'{v}.dp'
+def obj(name,rows,ind=4):
+    p=' '*ind
+    return f'{p}object {name} {{\n'+'\n'.join(p+'    '+r for r in rows)+f'\n{p}}}\n'
+def fl(v): return f'{v}f'
+sz=d['size'];wd=d['widget'];ch=d['chart']
+parts=[]
+for m in MODES:
+    parts.append(obj(m.capitalize(),[f'val {k} = {kc(v[m])}' for k,v in {**d['colors'],**d['data']}.items()]))
+parts.append(obj('Level',[f'val {k} = {kc(v)}' for k,v in d['levels'].items()]))
+parts.append(obj('Ramp',[f"val {k} = listOf({', '.join(map(kc,v))})" for k,v in d['ramps'].items()]))
+def tone(t): return f"GlanceTone({', '.join(map(ki,t))})"
+w_=[f'val {k}{m.capitalize()} = {ki(c)}' for k in('background','ink','inkSecondary') for m,c in wd[k].items()]
+w_+=[f"val rainOnSky = {ki(wd['rainOnSky'])}",f"const val paddingHorizontal = {wd['padding']['horizontal']}",f"const val paddingVertical = {wd['padding']['vertical']}"]
+w_+=[f"val {k}Sizes = listOf({', '.join(map(str,wd['type'][k]))})" for k in('temperature','headline')]
+w_+=[f"const val {k}Size = {wd['type'][k]}" for k in('value','metric','small','axis')]
+w_+=[f"val weatherIcons = listOf({', '.join(map(str,wd['weatherIcon']))})"]
+w_+=['val daySky = mapOf(']+[f'    "{k}" to ({ki(a)} to {ki(b)}),' for k,(a,b) in wd['daySky'].items()]+[')']
+w_+=['val glance = mapOf(']+[f'    "{k}" to ({tone(v["light"])} to {tone(v["dark"])}),' for k,v in wd['glance'].items()]+[')']
+parts.append(obj('Widget',w_))
+parts.append(obj('Space',[f'val {k} = {dp(v)}' for k,v in d['spacing'].items()]))
+parts.append(obj('Radius',[f'val {k} = {dp(v)}' for k,v in d['radius'].items()]))
+parts.append(obj('Size',[f"val hit = {dp(sz['hit'])}",f"val mark = {dp(sz['mark'])}"]+[f'val icon{k.capitalize()} = {dp(v)}' for k,v in sz['icon'].items()]+[f'val weatherIcon{k.capitalize()} = {dp(v)}' for k,v in sz['weatherIcon'].items()]+[f'val switch{k.capitalize()} = {dp(v)}' for k,v in sz['switch'].items()]))
+parts.append(obj('Motion',[f"const val {k} = {v['ms']}" for k,v in d['motion'].items()]))
+parts.append(obj('Chart',[f"const val dashOn = {fl(ch['dash'][0])}",f"const val dashOff = {fl(ch['dash'][1])}"]+[f'const val {k} = {fl(v)}' for k,v in ch.items() if k!='dash']))
+styles='\n'.join(f"    val {k} = style({v['size']}, {v['lineHeight']}, {v['weight']}, {v['letterSpacing']:.2f})" for k,v in T.items())
+kt=f"""// Generated from design_system/design.md by design_system/generator/gen.py. Do not edit by hand.
+package app.nimbus.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+
+/** Background, text and supporting text of a Nimbus Glance signal. */
+class GlanceTone(val back: Int, val text: Int, val soft: Int)
+
+object Tokens {{
+    const val typeCount = {len(T)}
+
+{chr(10).join(parts)}}}
+
+object NimbusType {{
+    private fun style(size: Int, line: Int, weight: Int, tracking: Double) = TextStyle(
+        fontFamily = Inter, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.em,
+    )
+
+{styles}
+}}
+"""
+open('../../app/src/main/java/app/nimbus/ui/theme/Tokens.kt','w').write(kt)
 def l(h):
  v=[int(h[i:i+2],16)/255 for i in(1,3,5)];v=[x/12.92 if x<=.04045 else((x+.055)/1.055)**2.4 for x in v];return .2126*v[0]+.7152*v[1]+.0722*v[2]
 def c(a,b):

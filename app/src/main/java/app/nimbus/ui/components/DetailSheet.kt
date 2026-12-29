@@ -120,7 +120,7 @@ fun DetailSheetContent(card: HomeCard, bundle: WeatherBundle, now: Long, modifie
             Spacer(Modifier.height(18.dp))
         }
         data.facts.forEachIndexed { i, (k, v) ->
-            if (i > 0) HorizontalDivider(color = c.divider)
+            if (i > 0) HorizontalDivider(color = c.border)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
                 Text(k, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
                 Text(v, style = MaterialTheme.typography.bodyMedium, color = c.text)
@@ -161,7 +161,7 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
     LaunchedEffect(d.nowIndex) {
         scroll.scrollTo(with(density) { (step * (d.nowIndex - 1).coerceAtLeast(0)).roundToPx() })
     }
-    val labelStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = c.textTertiary)
+    val labelStyle = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = c.textSecondary)
     val valueStyle = TextStyle(fontFamily = Inter, fontSize = 12.sp, color = c.text)
     val n = d.values.size
     Row(Modifier.fillMaxWidth()) {
@@ -193,9 +193,9 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
                 val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
                 val grid = if (d.guides.isEmpty()) listOf(0f, 0.5f, 1f).map { topPad + chartH * it } else d.guides.map { y(it.first) }
                 for (gy in grid) {
-                    drawLine(c.divider, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx(), pathEffect = dash)
+                    drawLine(c.border, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx(), pathEffect = dash)
                 }
-                drawLine(c.divider, Offset(0f, topPad + chartH), Offset(size.width, topPad + chartH), 1.dp.toPx())
+                drawLine(c.border, Offset(0f, topPad + chartH), Offset(size.width, topPad + chartH), 1.dp.toPx())
 
                 if (d.bars) {
                     val bw = step.toPx() * 0.5f
@@ -208,7 +208,7 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
                     d.second?.let { s ->
                         val p = Path()
                         s.forEachIndexed { i, v -> if (i == 0) p.moveTo(x(i), y(v)) else p.lineTo(x(i), y(v)) }
-                        drawPath(p, c.textTertiary, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
+                        drawPath(p, c.textSecondary, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
                     }
                     val p = Path()
                     d.values.forEachIndexed { i, v -> if (i == 0) p.moveTo(x(i), y(v)) else p.lineTo(x(i), y(v)) }
@@ -217,7 +217,7 @@ private fun HourChart(d: SheetData, time: TimeFormat) {
                 }
 
                 if (d.nowIndex > 0) {
-                    drawLine(c.textTertiary, Offset(x(d.nowIndex), topPad), Offset(x(d.nowIndex), topPad + chartH), 1.dp.toPx(), pathEffect = dash)
+                    drawLine(c.textSecondary, Offset(x(d.nowIndex), topPad), Offset(x(d.nowIndex), topPad + chartH), 1.dp.toPx(), pathEffect = dash)
                 }
 
                 val maxI = d.values.indices.maxBy { d.values[it] }
@@ -269,7 +269,7 @@ private fun ScaleBar(bands: List<Band>, value: Double, edges: Boolean = false) {
                     if (edges) b.from.roundToInt().toString() else b.label,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (i == idx) c.text else c.textTertiary,
+                    color = if (i == idx) c.text else c.textSecondary,
                     textAlign = if (edges) TextAlign.Start else TextAlign.Center,
                     maxLines = 1,
                 )
@@ -479,7 +479,7 @@ private fun PollenBars(pollen: Map<String, Double>, northern: Boolean) {
                     Text(t.name, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                     Text(
                         t.group.label + if (northern) " \u00b7 season ${t.season}" else "",
-                        style = MaterialTheme.typography.labelSmall, color = c.textTertiary,
+                        style = MaterialTheme.typography.labelSmall, color = c.textSecondary,
                     )
                 }
                 Text("${v.roundToInt()} grains/m\u00b3 \u00b7 ${POLLEN_LEVELS[level]}", style = MaterialTheme.typography.bodyMedium, color = c.text)

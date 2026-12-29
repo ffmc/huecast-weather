@@ -163,7 +163,7 @@ private object Ink {
     val main get() = if (light) 0xFF1B2433.toInt() else 0xFFFFFFFF.toInt()
     val secondary get() = if (light) 0xFF44546A.toInt() else 0xFFDCE6F2.toInt()
     val tertiary get() = if (light) 0xFF66778E.toInt() else 0xFFB4C2D4.toInt()
-    private val rain get() = (if (light) LightNimbus else DarkNimbus).precip.toArgb()
+    private val rain get() = (if (light) LightNimbus else DarkNimbus).rain.toArgb()
     /** The app's rain colour, or a lighter tint of it where the sky would swallow it. */
     val bar get() = if (blueSky) 0xFFA8D4FF.toInt() else rain
     /** For rain text and icons; the lighter tint over any sky, where the app's colour is hard to read. */
