@@ -393,7 +393,7 @@ These rules apply to every chart, in the app and on widgets.
 
 ### Widgets
 
-**Touch.** A touch on a widget opens the app. On Nimbus Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
+**Touch.** A touch on a widget opens the app. On Nimbus Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Both charts have the same left edge and width, and as many days as hours, but never fewer than four days where they fit. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
 
 **Resizing.** A widget is the same widget at every size. Making it larger only adds; making it smaller only takes away.
 - **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.

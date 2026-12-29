@@ -24,6 +24,7 @@ class WidgetTapTest {
         widgetViews(NimbusWidget(), sizes, fontScale, daily, SampleData.rainy(), swapped)
 
     private fun Shown.left() = iconViews.filter { it.contentDescription in metrics }.map { Triple(it.contentDescription, bounds(it), beside(it)) }
+    private fun Shown.chartStart() = iconViews.firstOrNull { it.contentDescription == byHour || it.contentDescription == byDay }?.let { bounds(it).left }
     private fun Shown.tappable() = root.clickables() > 1
     private fun android.view.View.clickables(): Int = (if (hasOnClickListeners()) 1 else 0) + ((this as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).sumOf { g.getChildAt(it).clickables() } } ?: 0)
 
@@ -52,6 +53,22 @@ class WidgetTapTest {
             views(sizes, daily, false, fontScale).zip(views(sizes, daily, true, fontScale)).forEachIndexed { i, (own, other) ->
                 assertEquals("daily $daily ${sizes[i]} font $fontScale", own.left(), other.left())
             }
+        }
+    }
+
+    @Test fun theChartKeepsItsPlace() {
+        val sizes = listOf(330, 345, 360, 375, 390, 400, 410, 420, 433, 450).flatMap { w -> listOf(140, 170, 200).map { w to it } }
+        for (daily in listOf(false, true)) for (fontScale in listOf(1f, 1.3f, 2f)) {
+            views(sizes, daily, false, fontScale).zip(views(sizes, daily, true, fontScale)).forEachIndexed { i, (own, other) ->
+                if (own.tappable()) assertEquals("daily $daily ${sizes[i]} font $fontScale", own.chartStart(), other.chartStart())
+            }
+        }
+    }
+
+    @Test fun hoursAndDaysAreEquallyMany() {
+        for ((width, count) in listOf(360 to 4, 375 to 4, 410 to 5, 420 to 5, 433 to 5, 450 to 6)) for (daily in listOf(false, true)) for (swapped in listOf(false, true)) {
+            val shown = views(listOf(width to 170), daily, swapped).single()
+            assertEquals("daily $daily swapped $swapped $width", count, shown.texts.count { Regex("\\d\\d:00|Mon|Tue|Wed|Thu|Fri|Sat|Sun").matches(it.text) })
         }
     }
 

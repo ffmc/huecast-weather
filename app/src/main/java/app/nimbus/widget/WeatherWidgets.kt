@@ -1104,28 +1104,35 @@ private fun RowScope.Beside(air: Int, canSwap: Boolean, daily: Boolean, chart: @
     Box(if (canSwap) area.clickable(actionRunCallback<SwapChartAction>(actionParametersOf(DAILY_PARAM to daily))) else area) { chart() }
 }
 
+/** The hours and days that fit in [beside]. Both charts start after the same [air], so swapping them moves nothing. */
+private class BesideFit(beside: Int, hourColumn: Int, dayColumn: Int) {
+    private val hourWidth = maxOf(HOUR_COLUMN, hourColumn)
+    private val dayColumns = (beside / dayColumn).coerceAtMost(6)
+    val hours = (beside / hourWidth).coerceIn(2, 6)
+    private val mostDays = if (dayColumns >= LISTED_DAYS) dayColumns else 2
+    val days = minOf(mostDays, maxOf(hours, LISTED_DAYS))
+    val air = (beside - maxOf(hours * hourWidth, mostDays * maxOf(HOUR_COLUMN, dayColumn))).coerceIn(0, 16)
+}
+
 @Composable
 private fun RowScope.HoursBeside(m: WidgetModel, beside: Int, height: Int, column: Int, short: Boolean, wind: Boolean, canSwap: Boolean, daily: Boolean) {
     val fs = LocalFs.current
     val hourRow = hourRowFor(fs)
     val valueRow = valueRowFor(fs)
-    val count = (beside / maxOf(HOUR_COLUMN, column)).coerceIn(2, 6)
+    val sizes = BesideFit(beside, column, dayColumn(m, fs))
     val tight = fs.rows > 1f && height < hourRow + MIN_CHART + LANE.sc(fs) + valueRow
     val lane = if (tight) TIGHT_LANE else LANE.sc(fs)
     val spare = height - hourRow - if (tight) TIGHT_CHART else MIN_CHART
     val block = spare >= lane + valueRow
     val showWind = wind && spare >= lane + 2 * valueRow
     val showPop = !block && height - hourRow - valueRow >= 64
-    val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
-    Beside(air, canSwap, daily) { HourChart(m, GlanceModifier.fillMaxSize(), count, height, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null, short) }
+    Beside(sizes.air, canSwap, daily) { HourChart(m, GlanceModifier.fillMaxSize(), sizes.hours, height, showWind, block, showPop, GUTTER + beside - sizes.air, if (tight) lane else null, short) }
 }
 
 @Composable
-private fun RowScope.DaysBeside(m: WidgetModel, beside: Int, height: Int, column: Int, canSwap: Boolean, daily: Boolean) {
-    val columns = (beside / column).coerceAtMost(6)
-    val count = if (columns >= LISTED_DAYS) columns else 2
-    val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
-    Beside(air, canSwap, daily) { DayChart(m, GlanceModifier.fillMaxSize(), count, height, GUTTER + beside - air) }
+private fun RowScope.DaysBeside(m: WidgetModel, beside: Int, height: Int, hourColumn: Int, canSwap: Boolean, daily: Boolean) {
+    val sizes = BesideFit(beside, hourColumn, dayColumn(m, LocalFs.current))
+    Beside(sizes.air, canSwap, daily) { DayChart(m, GlanceModifier.fillMaxSize(), sizes.days, height, GUTTER + beside - sizes.air) }
 }
 
 /** Current conditions with the next hours to the right, when there is width, and the coming days below, when there is height. */
@@ -1151,7 +1158,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, wide: Int, sw
                 CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), top, lines, fit, besideChart = true)
                 val canSwap = !withDays && beside >= 2 * dayColumn(m, fs)
                 // Days come before the wind by hour, so it waits until they are all there.
-                if (canSwap && swapped) DaysBeside(m, beside, top, dayColumn(m, fs), canSwap = true, daily = false)
+                if (canSwap && swapped) DaysBeside(m, beside, top, column, canSwap = true, daily = false)
                 else HoursBeside(m, beside, top, column, short, wind = fit.days == 7, canSwap, daily = false)
             }
         }
@@ -1199,7 +1206,7 @@ private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lin
         Row(GlanceModifier.fillMaxSize()) {
             CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), height, lines, if (columns >= LISTED_DAYS) fit(besideSteps, height, lines) else listed, besideChart = true)
             if (canSwap && swapped) HoursBeside(m, beside, height, hour, short, wind = false, canSwap = true, daily = true)
-            else DaysBeside(m, beside, height, column, canSwap, daily = true)
+            else DaysBeside(m, beside, height, hour, canSwap, daily = true)
         }
         return
     }
