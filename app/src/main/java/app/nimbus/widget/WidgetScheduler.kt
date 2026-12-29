@@ -91,10 +91,8 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         }
         WidgetUpdater.updateAll(applicationContext)
 
-        // Alerts that cannot be posted stay unmarked, so they go out once notifications are allowed.
-        if (g.settings.current().alertNotifications && Notifications.canNotify(applicationContext) && bundle.alerts.isNotEmpty()) {
-            val fresh = g.settings.markNotified(bundle.alerts.map { it.id })
-            bundle.alerts.filter { it.id in fresh }.forEach { Notifications.showAlert(applicationContext, place, it) }
+        if (g.settings.current().alertNotifications) {
+            Notifications.showWarnings(applicationContext, g.settings, bundle, System.currentTimeMillis() / 1000)
         }
         return Result.success()
     }

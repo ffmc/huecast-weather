@@ -33,13 +33,13 @@ import app.nimbus.domain.Signal
 import app.nimbus.domain.TempStrip
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.UnitSystem
+import app.nimbus.domain.label
 import app.nimbus.domain.europeanAqiLabel
 import app.nimbus.domain.uvLabel
 import app.nimbus.ui.components.DayPartIcons
 import app.nimbus.ui.components.TemperatureStrip
 import app.nimbus.ui.components.hazardIcon
 import app.nimbus.ui.components.pollenColor
-import app.nimbus.ui.components.severityLabel
 import app.nimbus.ui.icons.WeatherIcon
 import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.Nimbus
@@ -57,11 +57,14 @@ internal val GUIDE_HAZARDS = listOf(
     listOf(Hazard.Rain) to "Rain",
     listOf(Hazard.Wind) to "Wind",
     listOf(Hazard.Storm) to "Storm",
-    listOf(Hazard.Coast, Hazard.Flood) to "Coast or flood",
-    listOf(Hazard.Snow, Hazard.Ice) to "Snow or ice",
+    listOf(Hazard.Coast) to "Coast",
+    listOf(Hazard.Flood) to "Flood",
+    listOf(Hazard.Snow) to "Snow",
+    listOf(Hazard.Ice) to "Ice",
     listOf(Hazard.Cold) to "Cold",
     listOf(Hazard.Heat) to "Heat",
-    listOf(Hazard.Fog, Hazard.Air) to "Fog or air, such as dust and smoke",
+    listOf(Hazard.Fog) to "Fog",
+    listOf(Hazard.Air) to "Air, such as dust and smoke",
     listOf(Hazard.Fire) to "Fire",
     listOf(Hazard.Other) to "Any other warning",
 )
@@ -159,7 +162,7 @@ internal fun IconGuidePage(system: UnitSystem, onBack: () -> Unit) {
         }
         GuideGroup("Warning colours") {
             listOf(Severity.Extreme, Severity.Severe, Severity.Moderate, Severity.Minor, Severity.Unknown).forEach {
-                GuideRow(severityLabel(it), if (it == Severity.Unknown) "No level given" else null) { Swatch(WeatherPalette.severity(it)) }
+                GuideRow(it.label, if (it == Severity.Unknown) "No level given" else null) { Swatch(WeatherPalette.severity(it)) }
             }
         }
         GuideGroup("Widgets") {

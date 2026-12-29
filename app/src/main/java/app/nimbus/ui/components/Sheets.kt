@@ -1,5 +1,6 @@
 package app.nimbus.ui.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,7 @@ import app.nimbus.ui.theme.Tokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailSheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun DetailSheetFrame(onDismiss: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     val c = Nimbus.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -33,7 +34,7 @@ fun DetailSheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(horizontal = Tokens.Space.xl)
                 .padding(bottom = Tokens.Space.xxl),

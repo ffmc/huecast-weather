@@ -176,22 +176,26 @@ class ScreenshotTest {
         shoot("home_clear_day_light")
     }
 
-    private fun signs(name: String, dark: Boolean) {
-        fun alert(event: String, severity: app.nimbus.domain.Severity) = app.nimbus.domain.WeatherAlert(event, event, severity = severity, source = "IPMA (Portugal)")
-        val b = SampleData.rainy().copy(
-            alerts = listOf(
-                alert("Red Coastal Event Warning", app.nimbus.domain.Severity.Extreme), alert("Orange Wind Warning", app.nimbus.domain.Severity.Severe),
-                alert("Orange Thunderstorm Warning", app.nimbus.domain.Severity.Severe), alert("Yellow Snow Warning", app.nimbus.domain.Severity.Moderate),
-                alert("Yellow Rain Warning", app.nimbus.domain.Severity.Moderate),
-            ),
-        )
+    private val warningsNow = at("2026-12-29T20:00Z")
+
+    private fun warnings() = portoWarnings(warningsNow) + app.nimbus.domain.WeatherAlert(
+        "rain", "Yellow Rain Warning", description = "Precipitation sometimes HEAVY.", severity = app.nimbus.domain.Severity.Moderate,
+        onset = at("2026-12-30T15:00Z"), expires = at("2026-12-31T12:00Z"), source = "IPMA",
+    )
+
+    private fun signs(name: String, dark: Boolean, fontScale: Float = 1f, alerts: List<app.nimbus.domain.WeatherAlert> = warnings()) {
+        val b = SampleData.rainy().copy(alerts = alerts, utcOffsetSeconds = 0)
         compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
             NimbusTheme(dark) {
-                CompositionLocalProvider(LocalFormats provides formats) {
+                CompositionLocalProvider(
+                    LocalFormats provides formats,
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, fontScale),
+                ) {
                     androidx.compose.foundation.layout.Box(Modifier.background(Nimbus.colors.background)) {
                         app.nimbus.ui.home.WeatherPage(
-                            b, SampleData.NOW, refreshing = false, error = null, onRefresh = {},
-                            dismissedAlerts = setOf("nexthour:${b.place.id}:${SampleData.NOW / 10800}"),
+                            b, warningsNow, refreshing = false, error = null, onRefresh = {},
+                            dismissedAlerts = setOf("nexthour:${b.place.id}:${warningsNow / 10800}"),
                         )
                     }
                 }
@@ -200,6 +204,32 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2000)
         shoot(name)
     }
+
+    @Test fun signsLargeFont() = signs("signs_large_font", dark = false, fontScale = 1.8f)
+    @Test fun signsEveryHazard() = signs(
+        "signs_every_hazard", dark = false,
+        alerts = app.nimbus.domain.Hazard.entries.mapIndexed { i, h ->
+            app.nimbus.domain.WeatherAlert(h.name, h.label, severity = app.nimbus.domain.Severity.Moderate, onset = warningsNow + i / 7 * 86400, expires = warningsNow + i / 7 * 86400 + 3600, source = "test", hazard = h)
+        },
+    )
+
+    private fun warningsSheet(name: String, dark: Boolean, open: Boolean) {
+        val time = app.nimbus.domain.TimeFormat(0, true)
+        compose.setContent {
+            NimbusTheme(dark) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.background(Nimbus.colors.surface).padding(app.nimbus.ui.theme.Tokens.Space.xl),
+                ) { app.nimbus.ui.components.AlertsSheetContent(app.nimbus.domain.warningDays(warnings(), warningsNow, time), time, warningsNow) }
+            }
+        }
+        if (open) compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Coast, severe"))[0].performClick()
+        shoot(name)
+    }
+
+    @Test fun warningsSheetClosedLight() = warningsSheet("warnings_sheet_light", dark = false, open = false)
+    @Test fun warningsSheetOpenLight() = warningsSheet("warnings_sheet_open_light", dark = false, open = true)
+    @Test fun warningsSheetClosedDark() = warningsSheet("warnings_sheet_dark", dark = true, open = false)
+    @Test fun warningsSheetOpenDark() = warningsSheet("warnings_sheet_open_dark", dark = true, open = true)
 
     @Test fun signsDark() = signs("signs_dark", dark = true)
     @Test fun signsLight() = signs("signs_light", dark = false)

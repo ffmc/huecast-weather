@@ -11,9 +11,12 @@ class TimeFormat(utcOffsetSeconds: Int, private val is24h: Boolean, private val 
     private val zone = ZoneOffset.ofTotalSeconds(utcOffsetSeconds)
     private val clock = DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm a", locale)
     private val hour = DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h a", locale)
+    private val date = DateTimeFormatter.ofPattern("d MMM", locale)
     private val shortHour = DateTimeFormatter.ofPattern(if (is24h) "HH" else "h", locale)
 
     private fun at(epoch: Long) = Instant.ofEpochSecond(epoch).atOffset(zone)
+
+    fun startOfDay(epoch: Long): Long = at(epoch).toLocalDate().atStartOfDay().toEpochSecond(zone)
 
     /** "14:05" or "2:05 PM". */
     fun clock(epoch: Long): String = clock.format(at(epoch))
@@ -26,6 +29,9 @@ class TimeFormat(utcOffsetSeconds: Int, private val is24h: Boolean, private val 
 
     fun weekday(epoch: Long, short: Boolean = true): String =
         at(epoch).dayOfWeek.getDisplayName(if (short) TextStyle.SHORT else TextStyle.FULL, locale)
+
+    /** "31 Dec". */
+    fun date(epoch: Long): String = date.format(at(epoch))
 
     fun dayOfMonth(epoch: Long): Int = at(epoch).dayOfMonth
 

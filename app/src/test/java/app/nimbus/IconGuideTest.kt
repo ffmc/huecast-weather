@@ -18,7 +18,7 @@ import app.nimbus.domain.Hazard
 import app.nimbus.domain.Severity
 import app.nimbus.domain.Signal
 import app.nimbus.domain.UnitSystem
-import app.nimbus.ui.components.severityLabel
+import app.nimbus.domain.label
 import app.nimbus.ui.settings.GUIDE_CONDITIONS
 import app.nimbus.ui.settings.GUIDE_HAZARDS
 import app.nimbus.ui.settings.SettingsScreen
@@ -61,7 +61,7 @@ class IconGuideTest {
         open()
         GUIDE_CONDITIONS.values.forEach(::shown)
         GUIDE_HAZARDS.forEach { shown(it.second) }
-        Severity.entries.forEach { shown(severityLabel(it)) }
+        Severity.entries.forEach { shown(it.label) }
         Signal.alerts.forEach { shown(it.label) }
         shown("UV: high, Air quality: poor, Pollen: high")
         shown("Air quality: fair")

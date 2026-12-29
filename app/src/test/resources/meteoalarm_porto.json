@@ -1,0 +1,301 @@
+{
+ "warnings": [
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261229121316.PO-07-4840",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Ondas de noroeste com 5 a 5,5 metros de altura significativa e período de 15 a 16 segundos, podendo atingir 10 metros de altura máxima.",
+      "effective": "2026-12-29T12:13:16+00:00",
+      "event": "Aviso Laranja Agitação Marítima",
+      "expires": "2027-01-01T06:00:00+00:00",
+      "headline": "Aviso Laranja Agitação Marítima para Porto",
+      "instruction": "Impactos: Probabilidade de ocorrência de perturbações significativas causadas por fortes correntes de retorno, perigo elevado de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo elevado para a navegação costeira; possíveis galgamentos em áreas urbanas, danos em infraestruturas e condicionamento da circulação em vias junto da orla costeira.",
+      "language": "pt-PT",
+      "onset": "2026-12-31T09:00:00+00:00",
+      "parameter": [
+       {
+        "value": "3; orange; Severe",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Severe",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Waves from the northwest with a significant height of 5 to 5.5 meters and a period of 15 to 16 seconds, reaching a maximum height of 10 meters.",
+      "effective": "2026-12-29T12:13:16+00:00",
+      "event": "Orange Coastal Event Warning",
+      "expires": "2027-01-01T06:00:00+00:00",
+      "headline": "Orange Coastal Event Warning for Porto",
+      "instruction": "Impacts: Strong rip currents may cause significant disruption; high risk of people taking part in sports and/or leisure activities near the coast being swept out to sea; high danger to coastal navigation; possible coastal overtopping in urban areas, damage to infrastructure and traffic disruption on roads near the coast.",
+      "language": "en-GB",
+      "onset": "2026-12-31T09:00:00+00:00",
+      "parameter": [
+       {
+        "value": "3; orange; Severe",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Severe",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261229064524.PO-07-4816,2026-12-29T06:45:24+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-29T12:13:16+00:00",
+    "status": "Actual"
+   },
+   "uuid": "03213318-82b0-4226-aecb-4d56b219163c"
+  },
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261229121316.PO-07-4830",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos.",
+      "effective": "2026-12-29T12:13:16+00:00",
+      "event": "Aviso Amarelo Agitação Marítima",
+      "expires": "2026-12-31T09:00:00+00:00",
+      "headline": "Aviso Amarelo Agitação Marítima para Porto",
+      "instruction": "Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira.",
+      "language": "pt-PT",
+      "onset": "2026-12-31T03:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Northwest waves with a significant height of 4 to 5 meters and a peak period between 14 and 16 seconds.",
+      "effective": "2026-12-29T12:13:16+00:00",
+      "event": "Yellow Coastal Event Warning",
+      "expires": "2026-12-31T09:00:00+00:00",
+      "headline": "Yellow Coastal Event Warning for Porto",
+      "instruction": "Impacts: Rip currents; risk of people taking part in sports and/or leisure activities near the coast being swept out to sea; danger to coastal navigation.",
+      "language": "en-GB",
+      "onset": "2026-12-31T03:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261229064524.PO-07-4810,2026-12-29T06:45:24+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-29T12:13:16+00:00",
+    "status": "Actual"
+   },
+   "uuid": "98c6fe02-a408-4634-9b7e-b468204e60fa"
+  },
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261229182035.PO-07-4853",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Ondas de noroeste com 4 a 5 metros de altura significativa e período de pico entre 14 e 16 segundos.",
+      "effective": "2026-12-29T18:20:35+00:00",
+      "event": "Aviso Amarelo Agitação Marítima",
+      "expires": "2027-01-01T18:00:00+00:00",
+      "headline": "Aviso Amarelo Agitação Marítima para Porto",
+      "instruction": "Impactos: Probabilidade de ocorrência de correntes de retorno; perigo de arrastamento para o mar em atividades desportivas e/ou de lazer junto da orla costeira; perigo para navegação costeira.",
+      "language": "pt-PT",
+      "onset": "2027-01-01T06:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Porto",
+        "geocode": [
+         {
+          "value": "PT009",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Northwest waves with a significant height of 4 to 5 meters and a peak period between 14 and 16 seconds.",
+      "effective": "2026-12-29T18:20:35+00:00",
+      "event": "Yellow Coastal Event Warning",
+      "expires": "2027-01-01T18:00:00+00:00",
+      "headline": "Yellow Coastal Event Warning for Porto",
+      "instruction": "Impacts: Rip currents; risk of people taking part in sports and/or leisure activities near the coast being swept out to sea; danger to coastal navigation.",
+      "language": "en-GB",
+      "onset": "2027-01-01T06:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261229121316.PO-07-4835,2026-12-29T12:13:16+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-29T18:20:35+00:00",
+    "status": "Actual"
+   },
+   "uuid": "e9dd347a-2c9f-4242-a377-7a42eca917fc"
+  }
+ ]
+}

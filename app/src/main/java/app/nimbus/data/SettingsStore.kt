@@ -11,15 +11,19 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.nimbus.domain.GlanceChart
+import app.nimbus.domain.Hazard
 import app.nimbus.domain.HomeCard
+import app.nimbus.domain.LevelPeriod
 import app.nimbus.domain.Place
 import app.nimbus.domain.Signal
 import app.nimbus.domain.TempPalette
 import app.nimbus.domain.UnitSystem
+import app.nimbus.domain.remaining
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -67,7 +71,8 @@ class SettingsStore(private val context: Context) {
         val widgetPlace = stringPreferencesKey("widget_place")
         val places = stringPreferencesKey("saved_places")
         val lastLocation = stringPreferencesKey("last_location")
-        val notifiedAlerts = stringSetPreferencesKey("notified_alerts")
+        val notifiedRegion = stringPreferencesKey("notified_region")
+        val notifiedWarnings = stringPreferencesKey("notified_warnings")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -127,6 +132,7 @@ class SettingsStore(private val context: Context) {
     }
 
     private val placeList = ListSerializer(Place.serializer())
+    private val warningMap = serializer<Map<Hazard, List<LevelPeriod>>>()
 
     private fun decodePlaces(p: Preferences): List<Place> =
         p[Keys.places]?.let { runCatching { AppJson.decodeFromString(placeList, it) }.getOrNull() }.orEmpty()
@@ -156,14 +162,16 @@ class SettingsStore(private val context: Context) {
     suspend fun setLastLocation(place: Place) =
         store.edit { it[Keys.lastLocation] = AppJson.encodeToString(Place.serializer(), place) }
 
-    /** Marks alerts as notified; returns the ones that were new. */
-    suspend fun markNotified(ids: Collection<String>): Set<String> {
-        var fresh = emptySet<String>()
+    /** Saves the warnings as notified; returns the hazards that are new or whose remaining times or levels changed. */
+    suspend fun markNotified(region: String, periods: Map<Hazard, List<LevelPeriod>>, now: Long): Set<Hazard> {
+        var fresh = emptySet<Hazard>()
         store.edit { p ->
-            val old = p[Keys.notifiedAlerts].orEmpty()
-            fresh = ids.toSet() - old
-            // Keep the set bounded: remember only currently active alerts plus the new ones.
-            p[Keys.notifiedAlerts] = (old.intersect(ids.toSet()) + fresh).take(200).toSet()
+            val saved = p[Keys.notifiedWarnings]?.takeIf { p[Keys.notifiedRegion] == region }?.let { runCatching { AppJson.decodeFromString(warningMap, it) }.getOrNull() }.orEmpty()
+            fresh = periods.filter { (hazard, current) -> remaining(saved[hazard].orEmpty(), now) != remaining(current, now) }.keys
+            // A missed update must not repeat a notification, but a warning with no end time would never leave.
+            val missing = saved.filter { (hazard, old) -> hazard !in periods && old.all { it.end != null } && remaining(old, now).isNotEmpty() }
+            p[Keys.notifiedRegion] = region
+            p[Keys.notifiedWarnings] = AppJson.encodeToString(warningMap, missing + periods)
         }
         return fresh
     }

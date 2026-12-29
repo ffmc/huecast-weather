@@ -167,9 +167,13 @@ components:
     states: [default, pressed, disabled]
     tokens: { background: "{colors.textPrimary}", text: "{colors.surface}", icon: "{colors.textPrimary}", radius: "{radius.full}", type: "{typography.label}", hit: "{size.hit}" }
   sign:
-    variants: [warning, restore]
+    variants: [warning, more, restore]
     states: [default, pressed]
     tokens: { background: "{colors.surface}", border: "{colors.border}", text: "{colors.textPrimary}", mark: "{colors.onSun}", restoreMark: "{colors.surface}", radius: "{radius.sm}", type: "{typography.label}", icon: "{size.icon.sm}", hit: "{size.hit}" }
+  warningsSheet:
+    variants: [default]
+    states: [closed, open]
+    tokens: { extends: "{components.sheet}", day: "{typography.titleLg}", date: "{typography.body}", hazard: "{typography.heading}", level: "{typography.body}", worstLevel: "{typography.label}", detail: "{typography.body}", source: "{typography.small}", divider: "{colors.border}", hit: "{size.hit}" }
   searchField:
     variants: [default]
     states: [empty, typing, searching]
@@ -262,9 +266,9 @@ Inter is the only face in the app. It is a deliberate choice to keep: its figure
 - `hero`: the current temperature. It may shrink to fit.
 - `display`: the main value in a detail sheet.
 - `value`: the value on a tile.
-- `titleLg`: temperatures in the city list and warning names.
+- `titleLg`: temperatures in the city list and the days in the warnings sheet.
 - `title`: screen titles.
-- `heading`: city names and the summary sentence.
+- `heading`: city names, the summary sentence and hazards in the warnings sheet.
 - `bodyLg`: text fields.
 - `body`: rows and running text, at most 60 to 75 characters per line.
 - `label`: controls, and values written on temperature charts.
@@ -336,11 +340,18 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Button.** `primary` is filled with the text colour; one per screen at most. `icon` has no background and always has a spoken name.
 
-**Sign.** A card-coloured label with a small coloured square inside it that holds an icon. `warning` names the hazard, such as Rain or Wind, with the square in the severity colour and the icon always dark. `restore` brings back a closed card, with the square in `rain`.
+**Sign.** A card-coloured label with small coloured squares inside it that hold an icon. `warning` names a day, then has one square for each hazard that day, in the colour of its most serious level, with the icon always dark. `more` stands for the days that are not shown, such as "+4 days", and has no square. `restore` brings back a closed card, with its square first, in `rain`.
 - Signs share one row under the current conditions and start a second row only when the first is full.
-- One sign per hazard, with its most serious level. Expired warnings and green "nothing expected" entries are not shown. The most serious comes first, then those in effect, then the soonest. `restore` is always last.
+- One `warning` sign per day, in date order, three at most, then `more`. `restore` is always last. Days are "Today", "Tomorrow", then the short weekday; from a week ahead, the date.
+- Expired warnings and green "nothing expected" entries are not shown. The most serious hazard comes first, then the one that starts first.
+- Signs show no hazard names, so every hazard has its own icon. Screen readers hear the hazards and their levels.
+- Tapping a day opens the warnings sheet at that day.
 - A sign can be tapped but uses the `sm` radius, because it looks like a sign and not a button. This is the one exception to "Shapes".
-- The short label leaves out the level. Screen readers hear it, and the warnings sheet shows it in words.
+
+**Warnings sheet.** Every day with a warning is a heading, with its date beside it. Under it, each hazard has its square, its name and one row per level with its times. A dot in the level's colour comes before its name, and the most serious level is in medium weight.
+- Days run from midnight to midnight in the place's time zone, and a period that crosses midnight is split. Where levels overlap, the most serious one is shown.
+- Tapping a hazard opens the official text below it. All start closed.
+- Official text is never shortened or reworded. It is grouped by level, most serious first, and identical text appears once.
 
 **Search field.** One per screen, at the top of the city list.
 

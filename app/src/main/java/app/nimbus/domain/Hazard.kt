@@ -45,23 +45,8 @@ fun hazardOfType(type: String, event: String): Hazard? = when (type.substringBef
     else -> null
 }
 
+fun WeatherAlert.hazardOrName(): Hazard = hazard ?: hazardOf(event)
+
 fun List<WeatherAlert>.current(now: Long) = filter { it.expires == null || it.expires > now }
 
 fun Severity.ordinalRank() = if (this == Severity.Unknown) -1 else ordinal
-
-data class WarningPill(val hazard: Hazard, val severity: Severity)
-
-fun warningPills(alerts: List<WeatherAlert>, now: Long): List<WarningPill> =
-    alerts.current(now).groupBy { it.hazard ?: hazardOf(it.event) }
-        .map { (hazard, group) ->
-            val severity = group.maxBy { it.severity.ordinalRank() }.severity
-            // No onset means it is already in effect, so it counts as the earliest.
-            val onset = group.filter { it.severity == severity }.minOf { it.onset ?: Long.MIN_VALUE }
-            WarningPill(hazard, severity) to onset
-        }
-        .sortedWith(
-            compareByDescending<Pair<WarningPill, Long>> { it.first.severity.ordinalRank() }
-                .thenBy { it.second > now }
-                .thenBy { it.second },
-        )
-        .map { it.first }
