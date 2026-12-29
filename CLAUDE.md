@@ -62,7 +62,7 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.p
 - Keep the adaptive icon in `res/mipmap-anydpi-v26/` (aapt fails if moved to `mipmap-anydpi`).
 
 ## Status
-- Done and verified: compiles (debug + release/R8), 356 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
+- Done and verified: compiles (debug + release/R8), 369 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
 - NOT verified: it has never run on a real device or emulator (no KVM in the container). First on-device check is still to do: location permission flow, widget refresh, notifications, drag-to-reorder.
 - Public on GitHub (ffmc/nimbus-weather). `Nimbus.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
 
