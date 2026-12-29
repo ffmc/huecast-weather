@@ -7,20 +7,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import app.nimbus.domain.lineYs
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +22,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,24 +34,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Icon
-import app.nimbus.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.nimbus.R
 import app.nimbus.domain.DayPoint
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.domain.WeatherBundle
+import app.nimbus.domain.lineYs
 import app.nimbus.ui.icons.WeatherIcon
+import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
-import app.nimbus.ui.theme.LocalTempPalette
 import app.nimbus.ui.theme.WeatherPalette
 
 /** Five- or ten-day forecast: range bars on a shared scale, with tap-to-expand details. */
@@ -70,6 +74,8 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
     val hi = days.maxOf { it.tempMax }
     var expanded by rememberSaveable(bundle.place.id) { mutableIntStateOf(-1) }
     var line by rememberSaveable { mutableStateOf(false) }
+    val labels = days.map { time.relativeDay(it.date + 12 * 3600, now) }
+    val columns = dayColumns(days, labels)
     NimbusCard(modifier, padding = 0.dp) {
         Row(
             Modifier.fillMaxWidth().padding(start = Tokens.Space.lg, end = Tokens.Space.md, top = Tokens.Space.xs),
@@ -86,7 +92,8 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
             if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Nimbus.colors.border)
             DayRow(
                 day = day,
-                label = time.relativeDay(day.date + 12 * 3600, now),
+                label = labels[i],
+                columns = columns,
                 dayNumber = time.dayOfMonth(day.date + 12 * 3600),
                 lo = lo,
                 hi = hi,
@@ -113,10 +120,35 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
     }
 }
 
+/** Column widths that hold the widest text of the days shown. At large fonts the rain chance goes [below] the icon. */
+private class DayColumns(val day: Dp, val chance: Dp, val low: Dp, val high: Dp, val below: Boolean)
+
+private const val CHANCE_BESIDE_MAX_FONT = 1.3f
+private val MIN_RANGE = 32.dp
+
+private fun chance(day: DayPoint) = if (day.precipProbability >= 10) "${day.precipProbability}%" else ""
+
+@Composable
+private fun dayColumns(days: List<DayPoint>, labels: List<String>): DayColumns {
+    val units = LocalFormats.current.units
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val main = MaterialTheme.typography.bodyLarge
+    fun widest(texts: List<String>, style: TextStyle) = with(density) { texts.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() + 1.dp }
+    return DayColumns(
+        day = maxOf(56.dp, widest(labels, main) + Tokens.Space.sm),
+        chance = widest(days.map(::chance), MaterialTheme.typography.labelMedium).let { if (density.fontScale > CHANCE_BESIDE_MAX_FONT) it else maxOf(42.dp, it + Tokens.Space.xs) },
+        low = maxOf(38.dp, widest(days.map { units.temp(it.tempMin) }, main)),
+        high = maxOf(34.dp, widest(days.map { units.temp(it.tempMax) }, main)),
+        below = density.fontScale > CHANCE_BESIDE_MAX_FONT,
+    )
+}
+
 @Composable
 private fun DayRow(
     day: DayPoint,
     label: String,
+    columns: DayColumns,
     dayNumber: Int,
     lo: Double,
     hi: Double,
@@ -134,31 +166,41 @@ private fun DayRow(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(56.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = c.text)
+        Column(Modifier.width(columns.day)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = c.text, maxLines = 1)
             Text("$dayNumber", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
-        WeatherIcon(day.condition, isDay = true, modifier = Modifier.size(Tokens.Size.weatherIconLg), animated = false)
-        Text(
-            if (day.precipProbability >= 10) "${day.precipProbability}%" else "",
+        @Composable
+        fun Chance() = Text(
+            chance(day),
             style = MaterialTheme.typography.labelMedium,
             color = c.rain,
-            modifier = Modifier.width(42.dp),
+            modifier = Modifier.width(columns.chance),
             textAlign = TextAlign.Center,
+            maxLines = 1,
         )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WeatherIcon(day.condition, isDay = true, modifier = Modifier.size(Tokens.Size.weatherIconLg), animated = false)
+            if (columns.below) Chance()
+        }
+        if (!columns.below) Chance()
         Text(
             units.temp(day.tempMin),
             style = MaterialTheme.typography.bodyLarge,
             color = c.textSecondary,
-            modifier = Modifier.width(38.dp),
+            modifier = Modifier.width(columns.low),
             textAlign = TextAlign.End,
+            maxLines = 1,
         )
-        RangeMeter(day.tempMin, day.tempMax, lo, hi, currentTemp, Modifier.weight(1f).padding(horizontal = 10.dp))
+        BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            if (maxWidth >= MIN_RANGE) RangeMeter(day.tempMin, day.tempMax, lo, hi, currentTemp, Modifier.fillMaxWidth())
+        }
         Text(
             units.temp(day.tempMax),
             style = MaterialTheme.typography.bodyLarge,
             color = c.text,
-            modifier = Modifier.width(34.dp),
+            modifier = Modifier.width(columns.high),
+            maxLines = 1,
         )
         Canvas(Modifier.size(12.dp).graphicsLayer { rotationZ = chevron }) {
             val w = size.width

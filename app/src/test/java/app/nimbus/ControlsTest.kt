@@ -129,4 +129,30 @@ class ControlsTest {
         }
         assertEquals(listOf("Two", "Three", "One"), order)
     }
+
+    @Test fun aCancelledDragPutsTheRowBack() {
+        list()
+        compose.onNodeWithContentDescription("Reorder One").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, height * 0.12f)) }
+            cancel()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf("One", "Two", "Three"), order)
+        assertEquals(listOf("Move down"), actions("One").map { it.label })
+    }
+
+    @Test fun aNewListEndsTheDrag() {
+        var items by mutableStateOf(listOf("One", "Two", "Three"))
+        show { ReorderList(items, { it }, { it }, {}) { item, handle -> Text(item, handle.fillMaxWidth()) } }
+        val top = { name: String -> compose.onNodeWithContentDescription("Reorder $name").fetchSemanticsNode().boundsInRoot.top }
+        val start = top("One")
+        compose.onNodeWithContentDescription("Reorder One").performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(0f, height * 0.12f)) }
+        }
+        compose.runOnUiThread { items = listOf("One", "Two", "Three", "Four") }
+        compose.waitForIdle()
+        assertEquals(start, top("One"), 0.5f)
+    }
 }
