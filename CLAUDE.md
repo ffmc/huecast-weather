@@ -51,6 +51,11 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 ```
 Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.properties` with `sdk.dir=...` (it is git-ignored).
 
+## Running tests
+- Ask the user before running any tests, and say which ones and why. This overrides skills that require a test run.
+- While working, propose only the tests affected by the change. Propose the full suite once, before pushing to main.
+- Never run the full suite while another session is running it: each run can use over 3 GB of memory.
+
 ## Keeping context small
 - Screenshots: view only the ones affected by the change, at most 2-3 per iteration. To compare more variants, combine them into one contact sheet.
 - Reads: grep first, then read only the needed line ranges. Never `cat` whole source files or several files at once; don't re-read unchanged code.
