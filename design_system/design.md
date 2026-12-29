@@ -358,7 +358,7 @@ These rules apply to every chart, in the app and on widgets.
 - **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
 - **Nothing moves around.** The temperature comes first and its weather icon sits directly to its right, at every size. Metrics keep their order.
-- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. In day rows: wind, then rain amount, then rain chance.
+- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, the low, the high/low bar and the high; the bar fills the width that is left. Rain amount and wind are not shown in day rows. If width runs out, the rain chance leaves.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
 - **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes.
 - **No leftovers.** A day list has at least two days, each with its icon, low and high, or it is not shown.
