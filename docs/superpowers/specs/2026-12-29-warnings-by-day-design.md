@@ -48,7 +48,8 @@ Layouts considered and not picked: one block per hazard, a coloured time bar, ho
 ## Notifications
 - One per hazard instead of one per warning.
 - Title: "Coast warning · Porto". Text: "Thu 03:00 – Fri 18:00, severe from Thu 09:00". Expanded, it adds the official description of the most serious level.
-- The times cover the current or next unbroken period. Later separate periods are in the app.
+- The times cover the current or next unbroken period. A later, separate period is added only if it is more serious: "Thu 03:00 – 09:00, moderate; severe from Fri 09:00". Others are in the app.
+- Moving to another region counts as new.
 - It is sent when a hazard is new, or when its times or level change. A reissued warning with the same times and level sends nothing. A change replaces the earlier notification.
 - Hazards with only minor warnings send nothing, as now.
 - If notifications are not allowed yet, they are sent once they are, as now.

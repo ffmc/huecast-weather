@@ -24,17 +24,16 @@ fun hazardPeriods(alerts: List<WeatherAlert>, now: Long): Map<Hazard, List<Level
     alerts.byHazard(now).mapValues { (_, group) -> levels(group.map { it.period() }) }
 
 private fun levels(periods: List<LevelPeriod>): List<LevelPeriod> {
-    val (open, closed) = periods.partition { it.end == null }
-    val edges = closed.flatMap { listOf(it.start ?: Long.MIN_VALUE, it.end!!) }.distinct().sorted()
+    val spans = periods.map { Triple(it.start ?: Long.MIN_VALUE, it.end ?: Long.MAX_VALUE, it.severity) }
     val joined = mutableListOf<LevelPeriod>()
-    edges.zipWithNext { from, to ->
-        val level = closed.filter { (it.start ?: Long.MIN_VALUE) <= from && it.end!! >= to }.maxByOrNull { it.severity.ordinalRank() }?.severity
-            ?: return@zipWithNext
+    spans.flatMap { listOf(it.first, it.second) }.distinct().sorted().zipWithNext { from, to ->
+        val level = spans.filter { it.first <= from && it.second >= to }.maxByOrNull { it.third.ordinalRank() }?.third ?: return@zipWithNext
+        val end = to.takeIf { it != Long.MAX_VALUE }
         val last = joined.lastOrNull()
-        if (last?.end == from && last.severity == level) joined[joined.lastIndex] = last.copy(end = to)
-        else joined += LevelPeriod(level, from.takeIf { it != Long.MIN_VALUE }, to)
+        if (last?.end == from && last.severity == level) joined[joined.lastIndex] = last.copy(end = end)
+        else joined += LevelPeriod(level, from.takeIf { it != Long.MIN_VALUE }, end)
     }
-    return (joined + open.distinct()).sortedBy { it.start ?: Long.MIN_VALUE }
+    return joined
 }
 
 /** The days from today on that have a warning. Days run from midnight to midnight in the place's time zone. */
@@ -43,7 +42,7 @@ fun warningDays(alerts: List<WeatherAlert>, now: Long, time: TimeFormat): List<W
     return alerts.byHazard(now).flatMap { (hazard, group) ->
         val periods = levels(group.map { it.period() })
         periods.flatMap { it.days(today, time) }.distinct().map { day ->
-            day to HazardDay(hazard, periods.mapNotNull { it.on(day, today, time) }, group.filter { day in it.period().days(today, time) })
+            day to HazardDay(hazard, periods.mapNotNull { it.on(day, today, time) }, group.filter { it.period().covers(day, today, time) })
         }
     }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, hazards) ->
         WarningDay(day, hazards.sortedWith(compareByDescending<HazardDay> { it.severity.ordinalRank() }.thenBy { it.periods.first().start ?: Long.MIN_VALUE }))
@@ -54,6 +53,9 @@ private fun LevelPeriod.days(today: Long, time: TimeFormat): List<Long> {
     val first = maxOf(today, time.startOfDay(start ?: today))
     return if (end == null) listOf(first) else (first until end step DAY).toList()
 }
+
+private fun LevelPeriod.covers(day: Long, today: Long, time: TimeFormat) =
+    if (end == null) day >= days(today, time).single() else day in days(today, time)
 
 private fun LevelPeriod.on(day: Long, today: Long, time: TimeFormat): LevelPeriod? = when {
     day !in days(today, time) -> null

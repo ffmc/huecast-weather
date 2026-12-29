@@ -200,6 +200,8 @@ private fun LevelName(severity: Severity, name: String, style: TextStyle) =
         Text(name, style = style, color = Nimbus.colors.text)
     }
 
+private fun isMoreThanAName(c: Char) = c.isDigit() || c in ",.;:"
+
 @Composable
 private fun OfficialText(alerts: List<WeatherAlert>) {
     val c = Nimbus.colors
@@ -211,7 +213,7 @@ private fun OfficialText(alerts: List<WeatherAlert>) {
             Spacer(Modifier.height(Tokens.Space.xs))
             LevelName(severity, if (severity == Severity.Unknown) severity.label else "While ${severity.label.lowercase()}", NimbusType.label)
             group.map { it.event }.distinct().forEach { Text(it, style = NimbusType.label, color = c.textSecondary) }
-            group.flatMap { listOfNotNull(it.headline?.takeUnless { h -> h == it.event || h.startsWith("${it.event} for ") }, it.description, it.instruction) }
+            group.flatMap { listOfNotNull(it.headline?.takeUnless { h -> h == it.event || h.removePrefix("${it.event} for ").let { place -> place != h && place.none(::isMoreThanAName) } }, it.description, it.instruction) }
                 .map { it.trim() }.distinct().forEach { Text(it, style = NimbusType.body, color = c.text) }
         }
         Text("Source: ${alerts.map { it.source }.distinct().joinToString()}", style = NimbusType.small, color = c.textSecondary)

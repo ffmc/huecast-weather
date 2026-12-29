@@ -86,6 +86,20 @@ class WarningDaysTest {
     @Test fun endBeforeStartCountsAsNoEnd() =
         assertEquals(listOf(thu to listOf(LevelPeriod(Severe, thu(9), null))), days(alert(Severe, thu(9), thu(-15))))
 
+    @Test fun aWarningWithNoEndOverridesALesserOne() = assertEquals(
+        listOf(LevelPeriod(Moderate, thu, thu(6)), LevelPeriod(Severe, thu(6), null)),
+        periods(alert(Moderate, thu, thu(12)), alert(Severe, thu(6), null)),
+    )
+
+    @Test fun aMoreSeriousPeriodInterruptsOneWithNoEnd() {
+        val alerts = listOf(alert(Moderate, thu, null), alert(Severe, thu(33), thu(36)))
+        assertEquals(
+            listOf(LevelPeriod(Moderate, thu, thu(33)), LevelPeriod(Severe, thu(33), thu(36)), LevelPeriod(Moderate, thu(36), null)),
+            periods(*alerts.toTypedArray()),
+        )
+        assertEquals(listOf(listOf(alerts[0]), alerts), warningDays(alerts, now, time).map { it.hazards.single().alerts })
+    }
+
     @Test fun pastDaysAreLeftOut() = assertEquals(
         listOf(today, today + 86400),
         days(alert(Severe, today - 86400, today + 108000)).map { it.first },

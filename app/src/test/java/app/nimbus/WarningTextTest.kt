@@ -77,7 +77,12 @@ class WarningTextTest {
 
     @Test fun summaryStopsAtAGap() = assertEquals(
         "Thu 03:00 – 09:00, moderate",
-        summary(now, LevelPeriod(Moderate, thu(3), thu(9)), LevelPeriod(Severe, thu(12), thu(15))),
+        summary(now, LevelPeriod(Moderate, thu(3), thu(9)), LevelPeriod(Moderate, thu(12), thu(15))),
+    )
+
+    @Test fun summaryNamesAMoreSeriousLaterPeriod() = assertEquals(
+        "Thu 03:00 – 09:00, moderate; severe from Fri 09:00",
+        summary(now, LevelPeriod(Moderate, thu(3), thu(9)), LevelPeriod(Severe, thu(33), thu(36))),
     )
 
     @Test fun summaryWithNoEnd() {

@@ -32,7 +32,10 @@ fun periodText(p: LevelPeriod, day: Long, now: Long, time: TimeFormat): String {
 fun remaining(periods: List<LevelPeriod>, now: Long): List<LevelPeriod> =
     periods.filter { it.end == null || it.end > now }.map { if (it.start != null && it.start <= now) it.copy(start = null) else it }
 
-/** The current or next unbroken stretch, such as "Thu 03:00 – Fri 18:00, severe from Thu 09:00". */
+/**
+ * The current or next unbroken stretch, such as "Thu 03:00 – Fri 18:00, severe from Thu 09:00",
+ * and the start of a more serious one after it.
+ */
 fun warningSummary(periods: List<LevelPeriod>, now: Long, time: TimeFormat): String {
     fun dated(epoch: Long) = "${time.weekday(epoch)} ${time.clock(epoch)}"
     val left = remaining(periods, now)
@@ -47,9 +50,11 @@ fun warningSummary(periods: List<LevelPeriod>, now: Long, time: TimeFormat): Str
     }
     val worst = run.maxBy { it.severity.ordinalRank() }
     val level = worst.severity.label.lowercase()
-    return "$span, $level" + when {
+    val change = when {
         run.size == 1 -> ""
         worst == run.first() -> " until ${dated(worst.end!!)}"
         else -> " from ${dated(worst.start!!)}"
     }
+    val later = left.drop(run.size).maxByOrNull { it.severity.ordinalRank() }?.takeIf { it.severity.ordinalRank() > worst.severity.ordinalRank() }
+    return "$span, $level$change" + later?.let { "; ${it.severity.label.lowercase()} from ${dated(it.start!!)}" }.orEmpty()
 }

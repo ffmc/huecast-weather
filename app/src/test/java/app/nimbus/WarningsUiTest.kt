@@ -2,6 +2,9 @@ package app.nimbus
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -54,11 +57,13 @@ class WarningsUiTest {
     private fun alert(event: String, severity: Severity, from: Int, to: Int, headline: String? = null, description: String? = null, instruction: String? = null) =
         WeatherAlert("$event$from", event, headline, description, instruction, severity, thu + from * 3600L, thu + to * 3600L, "IPMA")
 
-    private fun home(vararg alerts: WeatherAlert) = compose.setContent {
+    private fun home(vararg alerts: WeatherAlert) = home { alerts.toList() }
+
+    private fun home(alerts: () -> List<WeatherAlert>) = compose.setContent {
         NimbusTheme(true) {
             CompositionLocalProvider(LocalFormats provides Formats(UnitFormatter(UnitSystem.Metric), true)) {
                 WeatherPage(
-                    SampleData.rainy().copy(alerts = alerts.toList(), utcOffsetSeconds = 0, minutely = emptyList()), now,
+                    SampleData.rainy().copy(alerts = alerts(), utcOffsetSeconds = 0, minutely = emptyList()), now,
                     refreshing = false, error = null, onRefresh = {},
                 )
             }
@@ -133,6 +138,25 @@ class WarningsUiTest {
         compose.onNodeWithContentDescription("Rain, moderate").performClick()
         compose.onNodeWithText("Yellow Rain Warning for Porto").assertDoesNotExist()
         compose.onNodeWithText("Heavy rain after 15:00").assertIsDisplayed()
+    }
+
+    @Test fun headlineWithMoreThanAPlaceIsKept() {
+        sheet(alert("Wind Warning", Severe, 0, 3, headline = "Wind Warning for Cork and Kerry, gusts to 130 km/h"))
+        compose.onNodeWithContentDescription("Wind, severe").performClick()
+        compose.onNodeWithText("Wind Warning for Cork and Kerry, gusts to 130 km/h").assertIsDisplayed()
+    }
+
+    @Test fun aSheetThatLostItsWarningsStaysClosed() {
+        var alerts by mutableStateOf(listOf(alert("Surf", Severe, 0, 3)))
+        val all = alerts
+        home { alerts }
+        compose.onNodeWithContentDescription("Thursday: coast, severe").performClick()
+        compose.onNodeWithContentDescription("Coast, severe").assertExists()
+        alerts = emptyList()
+        compose.waitForIdle()
+        alerts = all
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Coast, severe").assertDoesNotExist()
     }
 
     @Test fun largeFontKeepsTimes() {

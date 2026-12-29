@@ -12,6 +12,7 @@ import app.nimbus.data.SettingsStore
 import app.nimbus.data.dataStore
 import app.nimbus.domain.Hazard
 import app.nimbus.domain.LevelPeriod
+import app.nimbus.domain.Place
 import app.nimbus.domain.Severity
 import app.nimbus.domain.Severity.Extreme
 import app.nimbus.domain.Severity.Minor
@@ -40,13 +41,13 @@ class WarningNotificationTest {
 
     private fun coast(vararg periods: LevelPeriod) = mapOf(Hazard.Coast to periods.toList())
 
-    private fun mark(periods: Map<Hazard, List<LevelPeriod>>, seen: Long = now) = runBlocking { store.markNotified(periods, seen) }
+    private fun mark(periods: Map<Hazard, List<LevelPeriod>>, seen: Long = now) = runBlocking { store.markNotified("Porto", periods, seen) }
 
     private fun alert(severity: Severity, description: String? = null, hazard: Hazard = Hazard.Coast, to: Int = 9) =
         WeatherAlert("$hazard$severity$to", "x", description = description, severity = severity, onset = thu(3), expires = thu(to), source = "test", hazard = hazard)
 
-    private fun send(alerts: List<WeatherAlert>, seen: Long = now) = runBlocking {
-        val bundle = SampleData.rainy().copy(alerts = alerts, utcOffsetSeconds = 0)
+    private fun send(alerts: List<WeatherAlert>, seen: Long = now, place: Place = SampleData.rainy().place) = runBlocking {
+        val bundle = SampleData.rainy().copy(place = place, alerts = alerts, utcOffsetSeconds = 0)
         Notifications.showWarnings(context, store, bundle, seen)
     }
 
@@ -112,6 +113,13 @@ class WarningNotificationTest {
     @Test fun expandedTextAddsTheMostSeriousDescription() {
         send(listOf(alert(Moderate, "High waves"), alert(Severe, "Very high waves", to = 12)))
         assertEquals("Thu 03:00 – 12:00, severe\nVery high waves", shown().single().text(Notification.EXTRA_BIG_TEXT))
+    }
+
+    @Test fun theSameTimesInAnotherRegionAreSent() {
+        val warnings = listOf(alert(Moderate))
+        send(warnings)
+        send(warnings, place = SampleData.rainy().place.copy(name = "Lisbon", region = "Lisbon"))
+        assertEquals("Coast warning · Lisbon", shown().single().text(Notification.EXTRA_TITLE))
     }
 
     @Test fun minorOnlySendsNothing() {

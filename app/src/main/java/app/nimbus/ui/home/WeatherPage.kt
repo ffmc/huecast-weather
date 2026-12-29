@@ -248,12 +248,13 @@ fun WeatherPage(
     }
 
     openTile?.let { DetailSheet(it, bundle, now, onDismiss = { openTile = null }) }
+    LaunchedEffect(warnings.isEmpty()) { if (warnings.isEmpty()) openDay = null }
     openDay?.let { if (warnings.isNotEmpty()) AlertsSheet(warnings, it, time, now, onDismiss = { openDay = null }) }
 }
 
-/** Above this font size half a row is too narrow for a tile's value and unit. */
 private const val MAX_DAY_SIGNS = 3
 
+/** Above this font size half a row is too narrow for a tile's value and unit. */
 private const val PAIRED_TILES_MAX_FONT = 1.5f
 
 private fun cardKey(card: HomeCard) = "card-${card.name}"

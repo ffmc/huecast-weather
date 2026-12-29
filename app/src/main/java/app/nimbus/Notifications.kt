@@ -48,7 +48,7 @@ object Notifications {
         if (!bundle.alertsSupported || !canNotify(context)) return
         val periods = hazardPeriods(bundle.alerts, now).filterValues { p -> p.any { it.severity != Severity.Minor } }
         val time = TimeFormat(bundle.utcOffsetSeconds, DateFormat.is24HourFormat(context))
-        settings.markNotified(periods, now).forEach { hazard ->
+        settings.markNotified(bundle.place.region ?: bundle.place.name, periods, now).forEach { hazard ->
             showWarning(context, bundle.place, hazard, periods.getValue(hazard), bundle.alerts.current(now).filter { it.hazardOrName() == hazard }, now, time)
         }
     }
