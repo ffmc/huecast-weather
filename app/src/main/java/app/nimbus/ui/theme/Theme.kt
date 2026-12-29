@@ -78,13 +78,6 @@ val DarkNimbus = Tokens.Dark.run {
     )
 }
 
-val GreyNimbus = DarkNimbus.copy(
-    background = Color(0xFF1E1F22),
-    surface = Color(0xFF2A2C30),
-    surfaceRaised = Color(0xFF35383D),
-    border = Color(0xFF3E4147),
-)
-
 val LocalNimbusColors = staticCompositionLocalOf { DarkNimbus }
 
 object Nimbus {
@@ -92,8 +85,8 @@ object Nimbus {
 }
 
 @Composable
-fun NimbusTheme(dark: Boolean, grey: Boolean = false, content: @Composable () -> Unit) {
-    val c = if (!dark) LightNimbus else if (grey) GreyNimbus else DarkNimbus
+fun NimbusTheme(dark: Boolean, content: @Composable () -> Unit) {
+    val c = if (dark) DarkNimbus else LightNimbus
     val scheme = if (dark) {
         darkColorScheme(
             primary = c.text, onPrimary = c.surface,

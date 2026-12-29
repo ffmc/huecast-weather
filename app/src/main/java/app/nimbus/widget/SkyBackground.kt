@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
 import app.nimbus.domain.Condition
+import app.nimbus.ui.theme.Tokens
 import app.nimbus.ui.theme.WeatherPalette
 
 /** Widget background as a bitmap (Glance has no gradients): a plain diagonal gradient coloured by the current weather. */
@@ -35,8 +36,8 @@ object SkyBackground {
     }
 
     /** A plain rounded background in the app's dark or light surface colour. */
-    fun plain(w: Int, h: Int, corner: Float, light: Boolean, grey: Boolean = false): Bitmap =
-        solid(w, h, corner, if (light) 0xFFF1F4F9.toInt() else if (grey) 0xFF2A2C30.toInt() else 0xFF1A212C.toInt())
+    fun plain(w: Int, h: Int, corner: Float, light: Boolean): Bitmap =
+        solid(w, h, corner, if (light) Tokens.Widget.backgroundLight else Tokens.Widget.backgroundDark)
 
     fun solid(w: Int, h: Int, corner: Float, color: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

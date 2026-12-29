@@ -276,14 +276,9 @@ class ScreenshotTest {
         shoot("outlook_config_light")
     }
 
-    @Test fun settingsAppearancePlainGrey() = settingsPage(
-        "Appearance", "settings_appearance_grey",
-        app.nimbus.data.Settings(weatherBackground = false, widgetWeatherBackground = false, darkStyle = app.nimbus.data.DarkStyle.Grey),
-    )
-
     private fun settingsPage(row: String, name: String, settings: app.nimbus.data.Settings = app.nimbus.data.Settings(), places: List<app.nimbus.domain.Place> = emptyList()) {
         compose.setContent {
-            NimbusTheme(true, grey = settings.darkStyle == app.nimbus.data.DarkStyle.Grey) {
+            NimbusTheme(true) {
                 app.nimbus.ui.settings.SettingsScreen(settings, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, savedPlaces = places)
             }
         }

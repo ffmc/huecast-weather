@@ -61,7 +61,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import app.nimbus.R
-import app.nimbus.data.DarkStyle
 import app.nimbus.data.Settings
 import app.nimbus.data.ThemeMode
 import app.nimbus.domain.GlanceChart
@@ -101,7 +100,6 @@ fun SettingsScreen(
     onForecastModel: (ForecastModel) -> Unit = {},
     onWeatherBackground: (Boolean) -> Unit = {},
     onWidgetWeatherBackground: (Boolean) -> Unit = {},
-    onDarkStyle: (DarkStyle) -> Unit = {},
     onHiddenSignals: (Set<Signal>) -> Unit = {},
     onGlanceChart: (GlanceChart) -> Unit = {},
     savedPlaces: List<Place> = emptyList(),
@@ -132,10 +130,6 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text("System follows your phone's dark mode setting.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                        Spacer(Modifier.height(16.dp))
-                        Text("Dark shade", style = MaterialTheme.typography.bodyMedium, color = c.text)
-                        Spacer(Modifier.height(8.dp))
-                        Segmented(listOf("Black" to DarkStyle.Black, "Grey" to DarkStyle.Grey), settings.darkStyle, onDarkStyle)
                     }
                     Group("Background") {
                         Text("App", style = MaterialTheme.typography.bodyMedium, color = c.text)

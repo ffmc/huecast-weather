@@ -1,5 +1,8 @@
 package app.nimbus
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.nimbus.data.dataStore
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -124,5 +127,14 @@ class HideAndSettingsTest {
         compose.onNodeWithText("Temperature colours", ignoreCase = true).assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Notifications").assertExists()
+    }
+
+    @Test fun oldGreyChoiceIsIgnored() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.dataStore.edit { it[stringPreferencesKey("dark_style")] = "Grey" }
+        val store = SettingsStore(context)
+        store.setUnits(UnitSystem.Imperial)
+        assertEquals(UnitSystem.Imperial, store.current().units)
+        assertEquals(emptyList<String>(), Settings::class.java.declaredFields.map { it.name }.filter { it == "darkStyle" })
     }
 }

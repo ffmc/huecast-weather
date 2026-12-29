@@ -33,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.nimbus.data.DarkStyle
 import app.nimbus.data.ThemeMode
 import app.nimbus.domain.UnitFormatter
 import app.nimbus.ui.components.Formats
@@ -79,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 Formats(UnitFormatter(settings.units), DateFormat.is24HourFormat(context))
             }
 
-            NimbusTheme(dark, grey = settings.darkStyle == DarkStyle.Grey) {
+            NimbusTheme(dark) {
                 CompositionLocalProvider(LocalFormats provides formats, LocalTempPalette provides settings.tempPalette, LocalIconSet provides settings.iconSet) {
                     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
                     val saved by home.saved.collectAsStateWithLifecycle()
@@ -169,12 +168,6 @@ class MainActivity : ComponentActivity() {
                                 onWidgetWeatherBackground = {
                                     scope.launch {
                                         graph.settings.setWidgetWeatherBackground(it)
-                                        WidgetUpdater.updateAll(context)
-                                    }
-                                },
-                                onDarkStyle = {
-                                    scope.launch {
-                                        graph.settings.setDarkStyle(it)
                                         WidgetUpdater.updateAll(context)
                                     }
                                 },

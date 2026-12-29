@@ -69,7 +69,6 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import app.nimbus.MainActivity
 import app.nimbus.R
-import app.nimbus.data.DarkStyle
 import app.nimbus.domain.Condition
 import app.nimbus.domain.DayPoint
 import app.nimbus.domain.europeanAqiLabel
@@ -105,7 +104,6 @@ class WidgetModel(
     /** A plain dark or light background instead of the weather sky; [light] picks which. */
     val plain: Boolean = false,
     val light: Boolean = false,
-    val grey: Boolean = false,
     val hiddenSignals: Set<Signal> = emptySet(),
     val glanceChart: GlanceChart = GlanceChart.Auto,
 ) {
@@ -142,7 +140,6 @@ object WidgetData {
             iconSet = g.settings.current().iconSet,
             hiddenSignals = g.settings.current().hiddenSignals,
             glanceChart = g.settings.current().glanceChart,
-            grey = g.settings.current().darkStyle == DarkStyle.Grey,
             plain = !g.settings.current().widgetWeatherBackground,
             light = !g.settings.current().widgetWeatherBackground &&
                 (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES,
@@ -387,7 +384,7 @@ open class NimbusWidget : GlanceAppWidget() {
             model.condition in setOf(Condition.Clear, Condition.MostlyClear, Condition.PartlyCloudy)
         val w = (size.width.value * 2).toInt().coerceAtLeast(2)
         val h = (size.height.value * 2).toInt().coerceAtLeast(2)
-        val sky = if (model?.plain == true) SkyBackground.plain(w, h, 48f, model.light, model.grey)
+        val sky = if (model?.plain == true) SkyBackground.plain(w, h, 48f, model.light)
         else SkyBackground.bitmap(w, h, 48f, model?.condition ?: Condition.PartlyCloudy, model?.isDay ?: true)
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
             Image(ImageProvider(sky), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())

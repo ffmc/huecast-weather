@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
-import app.nimbus.data.DarkStyle
 import app.nimbus.data.Settings
 import app.nimbus.data.ThemeMode
 import app.nimbus.domain.GlanceChart
@@ -63,7 +62,7 @@ class OutlookConfigActivity : ComponentActivity() {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true
             }
-            NimbusTheme(dark, grey = s.darkStyle == DarkStyle.Grey) {
+            NimbusTheme(dark) {
                 OutlookConfig(s.hiddenSignals, s.glanceChart, s.units, { settings = s.copy(hiddenSignals = it) }, { settings = s.copy(glanceChart = it) }) {
                     if (!saving) {
                         saving = true
