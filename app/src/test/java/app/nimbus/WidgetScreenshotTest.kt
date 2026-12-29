@@ -55,7 +55,7 @@ private class Fixed(private val inner: GlanceAppWidget, private val model: Widge
 }
 
 /** What one widget shows at one size. */
-class Shown(val root: View, val width: Int, val height: Int) {
+class Shown(val root: View, val fontScale: Float) {
     private val views: List<View> = root.tree()
     val texts: List<TextView> = views.filterIsInstance<TextView>()
     val iconViews: List<ImageView> = views.filterIsInstance<ImageView>().filter { it.contentDescription != null }
@@ -69,8 +69,9 @@ class Shown(val root: View, val width: Int, val height: Int) {
     fun bounds(v: View) = Rect(0, 0, v.width, v.height).also { (root as ViewGroup).offsetDescendantRectToMyCoords(v, it) }
 
     /** The texts in the smallest group around [icon] that has any. */
-    fun beside(icon: ImageView): String =
-        generateSequence(icon.parent as? View) { it.parent as? View }.map { it.tree().filterIsInstance<TextView>() }.first { it.isNotEmpty() }.joinToString(" ") { it.text }
+    fun textsBeside(icon: ImageView): List<TextView> =
+        generateSequence(icon.parent as? View) { it.parent as? View }.map { it.tree().filterIsInstance<TextView>() }.first { it.isNotEmpty() }
+    fun beside(icon: ImageView): String = textsBeside(icon).joinToString(" ") { it.text }
 }
 
 private fun View.tree(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).tree() } else emptyList()
@@ -107,7 +108,7 @@ internal fun widgetViews(widget: GlanceAppWidget, sizes: List<Pair<Int, Int>>, f
     val model = widgetModel(bundle)
     return sizes.chunked(40).flatMap { some ->
         runBlocking { some.map { (w, h) -> async { compose(context, if (daily) DailyWidget() else widget, model, w, h) } }.awaitAll() }.zip(some) { views, (w, h) ->
-            Shown(layOut(context, views, w, h, FrameLayout(context)), w, h).also { shown ->
+            Shown(layOut(context, views, w, h, FrameLayout(context)), fontScale).also { shown ->
                 // A sweep keeps hundreds of these, so the drawings must go.
                 shown.root.tree().filterIsInstance<ImageView>().forEach { it.setImageDrawable(null) }
             }

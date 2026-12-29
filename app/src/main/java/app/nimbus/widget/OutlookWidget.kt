@@ -54,9 +54,9 @@ import app.nimbus.R
 import app.nimbus.domain.GlanceChart
 import app.nimbus.domain.Outlook
 import app.nimbus.domain.OutlookLine
-import app.nimbus.domain.RainScale
 import app.nimbus.domain.Signal
 import app.nimbus.domain.UnitSystem
+import app.nimbus.domain.level
 import app.nimbus.domain.lineYs
 import app.nimbus.domain.smoothSegments
 import app.nimbus.graph
@@ -68,8 +68,8 @@ import kotlin.math.ceil
 private fun toneFor(signal: Signal, dark: Boolean): GlanceTone =
     Tokens.Widget.glance.getValue(signal.name.lowercase()).let { (light, night) -> if (dark) night else light }
 
-/** Height of a rain bar in the Glance chart, where a full bar is [area] high. */
-internal fun glanceBarHeight(mm: Double, area: Float): Float = RainScale.barHeight(mm, RainScale.HOUR_MAX, area, 1f)
+/** Height of a rain bar in the Glance chart, where a full bar is [area] high, on the scale of the next-hour chart. */
+internal fun glanceBarHeight(mm: Double, area: Float): Float = maxOf(Tokens.Chart.barMinHeight, level(mm) * area)
 
 /** Colours, font scale and text measuring for one drawing of the widget. */
 private class Draw(val m: WidgetModel, val tone: GlanceTone, dark: Boolean, val fs: Float) {
@@ -109,6 +109,17 @@ private fun OutlookLine.full() = "$lead $rest".trim()
 /** Keeps "km/h" on one line. */
 private fun String.unbroken() = replace("/", "\u2060/\u2060")
 private fun OutlookLine.compact() = "$short $rest".trim()
+
+/** The headline where it does not fit complete. */
+private fun OutlookLine.word() = when (signal) {
+    Signal.Warning -> "Warning"
+    Signal.Gusts -> "Gusts"
+    Signal.Rain -> lead
+    Signal.Heat -> "Heat"
+    Signal.Drop -> "Colder"
+    // Rain may be coming with its alert switched off, so only a dry headline may say so.
+    Signal.Calm -> if (lead == "Dry") lead else Regex("-?\\d+°").findAll(full()).joinToString("–") { it.value }.ifEmpty { "No data" }
+}
 
 /** Says what is coming in the next 12 hours; the background colour shows which kind. */
 class OutlookWidget : GlanceAppWidget() {
@@ -194,19 +205,19 @@ private fun Low(d: Draw, w: Int, h: Int) {
     fun fits(text: String, size: Int, space: Int) = d.lines(text, size, room, medium = true)?.let { it <= 3 && d.height(size, it) <= space } == true
     val withSecond = if (under == null) null else sizes.firstOrNull { fits(main.compact(), it, h - d.height(small)) }
     val beside = withSecond ?: sizes.firstOrNull { fits(main.compact(), it, h) }
-    val below = listOf(main.compact(), main.short).firstOrNull { text ->
+    val below = listOf(main.compact(), main.word()).firstOrNull { text ->
         d.lines(text, sizes.last(), w, medium = true)?.let { it == 1 || LeftSize.Tiny.temp.sc(d.fs) + d.height(sizes.last(), it) <= h } == true
     }
-    if (beside == null && (below != null || !fits(main.short, sizes.last(), h))) {
+    if (beside == null && (below != null || !fits(main.word(), sizes.last(), h))) {
         // Layered, so that only the empty space around the two texts overlaps when they barely fit.
         Now(d, LeftSize.Tiny, w, GlanceModifier.fillMaxSize())
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-            Text((below ?: main.short).unbroken(), style = d.style(sizes.last(), medium = true), maxLines = if (below != null) 6 else 1)
+            Text((below ?: main.word()).unbroken(), style = d.style(sizes.last(), medium = true), maxLines = if (below != null) 6 else 1)
         }
         return
     }
     val size = beside ?: sizes.last()
-    val text = if (beside == null) main.short else if (d.width(main.full(), size, medium = true) <= room) main.full() else main.compact()
+    val text = if (beside == null) main.word() else if (d.width(main.full(), size, medium = true) <= room) main.full() else main.compact()
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Now(d, LeftSize.Tiny, w)
         Spacer(GlanceModifier.width(BESIDE_GAP.dp))
@@ -243,7 +254,7 @@ private class Plan(private val d: Draw, private val w: Int, h: Int) {
     val temperature = if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny
     val headline: Int = headline(parts)
     val headlineText = d.lines(main.compact(), headline, w, medium = true).let { lines ->
-        if (lines == null || spare < 0) main.short else if (d.lines(main.full(), headline, w, medium = true) == lines) main.full() else main.compact()
+        if (lines == null || spare < 0) main.word() else if (d.lines(main.full(), headline, w, medium = true) == lines) main.full() else main.compact()
     }
     val secondText = second?.takeIf { Part.Second in parts && secondLines != null }?.let { l -> if (d.lines(l.full(), small, w) == secondLines) l.full() else l.compact() }
     val metrics = rows(parts)
@@ -269,7 +280,7 @@ private class Plan(private val d: Draw, private val w: Int, h: Int) {
 
     private fun height(parts: List<Part>): Int {
         val size = headline(parts)
-        val lines = d.lines(main.compact(), size, w, medium = true) ?: d.lines(main.short, size, w, medium = true) ?: 1
+        val lines = d.lines(main.compact(), size, w, medium = true) ?: d.lines(main.word(), size, w, medium = true) ?: 1
         val wanted = wanted(parts)
         return (if (Part.Temperature in parts) LeftSize.Low else LeftSize.Tiny).temp.sc(d.fs) +
             // At a size that would take more than two lines the text is drawn smaller, but costs the same as in a wider widget.

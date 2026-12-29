@@ -28,14 +28,11 @@ import app.nimbus.ui.theme.Nimbus
 import app.nimbus.ui.theme.NimbusType
 import app.nimbus.ui.theme.Tokens
 import app.nimbus.domain.Intensity
+import app.nimbus.domain.level
 import app.nimbus.domain.smoothSegments
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.ln
-
-/** Maps mm/h onto 0..1 with a log curve so light rain is visible but heavy rain still fits. */
-private fun level(mmPerHour: Double): Float = (ln(1 + mmPerHour) / ln(1 + 16.0)).toFloat().coerceIn(0f, 1f)
 
 /** Minute-by-minute precipitation for the next hour. */
 @Composable

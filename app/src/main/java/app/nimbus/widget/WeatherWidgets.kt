@@ -421,18 +421,27 @@ private const val DAY_ICON = 24
 private const val DAY_MARK = 12
 private const val DAY_GAP = 8
 private const val DAY_BAR = 34
+/** The bar's own padding, and its least width beside wind or humidity. */
+private const val BAR_PADDING = 6
+private const val WIDE_DAY_BAR = 72 + 2 * BAR_PADDING
 private const val DAYS_GAP = 8
 private const val DAY_LANE = 48
 private const val DAY_LANE_GAP = 10
+/** For the three-column layout, where the chart may be lower. */
+private const val LOW_LINES = 92
+private const val LOW_LANE = 40
+private const val LOW_LANE_GAP = 8
 private const val DAY_TOP_GAP = 12
 private const val ICON_SLOT = 20
-private const val GAP = 4
+private const val GAP = 8
 private const val MIN_CHART = 74
 private const val LANE = 40
 private const val GUTTER = 18
 private const val TIGHT_LANE = 34
 private const val TIGHT_CHART = 60
-private const val MIN_COLUMN = 40
+private const val MIN_COLUMN = 38
+/** The most the rows of metrics are apart. */
+private const val MAX_ROW = 30
 private const val HOUR_COLUMN = 42
 
 private val CHART_ICON = Tokens.Widget.weatherIcons[1]
@@ -450,6 +459,10 @@ private const val LEFT_EXTRA = 8
 
 /** The height from which the day chart has room for rain bars without squeezing its two temperature lines. */
 private fun dayBarsHeight(fs: Float) = hourRowFor(fs) + maxOf(104, LINES_HEIGHT.sc(fs)) + DAY_LANE_GAP + DAY_LANE.sc(fs) + DAY_LANE_GAP / 2 + valueRowFor(fs)
+
+/** The least height of the day chart in the three-column layout, with or without rain bars. */
+private fun lowChartHeight(bars: Boolean, fs: Float) =
+    hourRowFor(fs) + LOW_LINES.sc(fs) + valueRowFor(fs) + if (bars) LOW_LANE_GAP + LOW_LANE.sc(fs) + LOW_LANE_GAP / 2 else 0
 
 /** The system font scale, so fixed-height rows grow with larger text instead of cutting it off. */
 private val LocalFs = compositionLocalOf { 1f }
@@ -603,20 +616,23 @@ private fun fit(steps: List<Step>, height: Int, lines: TodayLines): Fit {
 
 private fun daysHeight(days: Int, fs: Float) = if (days > 0) DAYS_GAP + days * DAY_ROW.sc(fs) else 0
 
-/** Today's metrics below the temperature, evenly spaced down to the level of the chart's last row. */
+/** Today's metrics below the temperature, evenly spaced. Spare height goes above them [besideChart], to keep the last row level with the chart's, and below them otherwise. */
 @Composable
-private fun TodayMetrics(lines: TodayLines, metrics: Set<Int>, height: Int) {
-    val shown = lines.shown(metrics)
+private fun TodayMetrics(shown: List<TodayMetric>, lines: TodayLines, height: Int, besideChart: Boolean) {
     if (shown.isEmpty()) return
     val valueRow = minOf(valueRowFor(lines.fs), height / shown.size)
-    val row = ((height - valueRow / 2f) / (shown.size - 0.5f)).toInt()
-    val last = height - row * (shown.size - 1)
+    val row = minOf(((height - valueRow / 2f) / (shown.size - 0.5f)).toInt(), MAX_ROW.sc(lines.fs))
+    val last = minOf(height - row * (shown.size - 1), (row + valueRow) / 2 + 1)
     // Glance caps a Column at 10 children.
-    Column(GlanceModifier.fillMaxWidth()) {
+    Column(GlanceModifier.fillMaxWidth().height(height.dp)) {
+        if (besideChart) Spacer(GlanceModifier.defaultWeight())
         shown.dropLast(1).chunked(5).forEach { some -> Column { some.forEach { MetricLine(it, row, lines.first(it)) } } }
         Box(GlanceModifier.height(last.dp), contentAlignment = Alignment.BottomStart) { shown.last().let { MetricLine(it, minOf(valueRow, last), lines.first(it)) } }
     }
 }
+
+/** The height above which [metrics] would be more than [MAX_ROW] apart. */
+private fun spreadHeight(size: LeftSize, metrics: Int, fs: Float) = ((size.place + size.temp).sc(fs) + MAX_ROW.sc(fs) * (metrics - 0.5f) + valueRowFor(fs) / 2f).toInt()
 
 /** Today's metrics in three columns, for the top of the tallest Nimbus Daily. */
 private class TodayGrid(m: WidgetModel, private val fs: Float) {
@@ -711,13 +727,13 @@ internal enum class LeftSize(val place: Int, val temp: Int, val row: Int) {
 
 /** Place, temperature and [TodayMetrics]. */
 @Composable
-private fun CurrentColumn(m: WidgetModel, modifier: GlanceModifier, height: Int, lines: TodayLines, fit: Fit) {
+private fun CurrentColumn(m: WidgetModel, modifier: GlanceModifier, height: Int, lines: TodayLines, fit: Fit, besideChart: Boolean) {
     val fs = LocalFs.current
     val size = tempSize(m, fit.size, lines.width)
     Column(modifier) {
         PlaceLine(m, size.place.sc(fs))
         TempLine(m, size, lines.width)
-        TodayMetrics(lines, fit.metrics, height - (size.place + size.temp).sc(fs))
+        TodayMetrics(lines.shown(fit.metrics), lines, height - (size.place + size.temp).sc(fs), besideChart)
     }
 }
 
@@ -826,11 +842,12 @@ private fun HourChart(m: WidgetModel, modifier: GlanceModifier, count: Int, heig
  * chance of rain. With enough height, and rain to show, the amounts are bars above the chance.
  */
 @Composable
-private fun DayChart(m: WidgetModel, modifier: GlanceModifier, count: Int, height: Int, widthDp: Int) {
+private fun DayChart(m: WidgetModel, modifier: GlanceModifier, count: Int, height: Int, widthDp: Int, stacked: Boolean = false) {
     val fs = LocalFs.current
     val showRain = height - hourRowFor(fs) - valueRowFor(fs) >= 64
     val days = m.days.drop(1).take(count)
-    val bars = height >= dayBarsHeight(fs) && days.any { shortAmount(m, it.precipSum) != "0" }
+    val low = height < dayBarsHeight(fs)
+    val bars = (!low || stacked && height >= lowChartHeight(true, fs)) && days.any { isWet(m, it) }
     if (days.isEmpty()) return
     val rows = if (!showRain) emptyList() else listOf(
         ChartRow(days.map { "${it.precipProbability}%" }, days.map { if (it.precipProbability >= 20) W.precipText else W.secondary }, R.drawable.ic_rain, "Chance of rain by day"),
@@ -841,9 +858,11 @@ private fun DayChart(m: WidgetModel, modifier: GlanceModifier, count: Int, heigh
         listOf(days.map { it.tempMax }, days.map { it.tempMin }),
         listOf(days.map { m.units.temp(it.tempMax) }, days.map { m.units.temp(it.tempMin) }), rows, modifier, height, widthDp, m.palette, minRange(m), m.iconSet,
         lane = if (bars) days.map { it.precipSum } else null, laneLabels = days.map { shortAmount(m, it.precipSum) }, laneFull = RainScale.DAY_MAX,
-        gutter = GUTTER, laneHeight = DAY_LANE.sc(fs), laneGap = DAY_LANE_GAP,
+        gutter = GUTTER, laneHeight = (if (low) LOW_LANE else DAY_LANE).sc(fs), laneGap = if (low) LOW_LANE_GAP else DAY_LANE_GAP,
     )
 }
+
+private fun isWet(m: WidgetModel, day: DayPoint) = shortAmount(m, day.precipSum) != "0"
 
 /** Inches go without the leading zero. */
 private fun shortAmount(m: WidgetModel, mm: Double) = when {
@@ -854,22 +873,35 @@ private fun shortAmount(m: WidgetModel, mm: Double) = when {
 
 internal val REFRESH_KEY = longPreferencesKey("refreshed")
 
+/** A column of the day rows: one icon with a value for each day. */
+private class DayColumn(val icon: Int, val name: String, val values: List<String>, val width: Int)
+
 /**
  * What the rows of [days] have room for in [width]. The name, icon, low and high are always there; then come the bar, the
- * chance of rain and the date, which leave from the end. The bar takes the width that is left.
+ * chance of rain, the wind, the date and the humidity, which leave from the end. The bar takes the width that is left.
  */
-private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, private val fs: Float) {
+private class DayColumns(m: WidgetModel, val days: List<DayPoint>, width: Int, private val fs: Float, chanceOnly: Boolean = false) {
     private fun wide(texts: List<String>, size: Int = Tokens.Widget.valueSize) = (texts.maxOfOrNull { textWidth(it, fs, size, medium = true) } ?: 0f).toInt() + 3
+    private fun column(icon: Int, name: String, values: List<String>) = DayColumn(icon, name, values, DAY_MARK + 3 + wide(values, Tokens.Widget.smallSize) + DAY_GAP)
     private val names = days.map { if (it === m.today) "Today" else m.time.weekday(it.date + 12 * 3600) }
     private val dated = days.mapIndexed { i, d -> "${names[i]} ${m.time.dayOfMonth(d.date + 12 * 3600)}" }
-    val chances = days.map { "${it.precipProbability}%" }
-    val chanceWidth = DAY_MARK + 3 + wide(chances, Tokens.Widget.smallSize) + DAY_GAP
-    val degrees = wide(days.flatMap { listOf(m.units.temp(it.tempMin), m.units.temp(it.tempMax)) }) + 2
+    private val rain = column(R.drawable.ic_rain, "Chance of rain by day", days.map { "${it.precipProbability}%" })
+    private val wind = column(R.drawable.ic_wind, "Wind by day", days.map { "${m.units.windValue(it.windMax)}" })
+    private val humidity = days.mapNotNull { it.humidity }.takeIf { it.size == days.size }?.let { all -> column(R.drawable.ic_humidity, "Humidity by day", all.map { "$it%" }) }
+    val degrees = wide(days.flatMap { listOf(m.units.temp(it.tempMin), m.units.temp(it.tempMax)) })
     private val room = width - wide(names) - (DAY_ICON + 6) - 2 * degrees
-    val fits = room >= 0
+    val fits = room >= DAY_GAP
     val showBar = room >= DAY_BAR
-    val showChance = room >= DAY_BAR + chanceWidth
-    val labels = if (room >= DAY_BAR + chanceWidth + wide(dated) - wide(names)) dated else names
+    private val withWind = rain.width + wind.width + WIDE_DAY_BAR
+    private val withDate = withWind + wide(dated) - wide(names)
+    val columns = when {
+        chanceOnly && room >= rain.width + DAY_BAR -> listOf(rain)
+        humidity != null && room >= withDate + humidity.width -> listOf(rain, wind, humidity)
+        room >= withWind -> listOf(rain, wind)
+        room >= rain.width + DAY_BAR -> listOf(rain)
+        else -> emptyList()
+    }
+    val labels = if (room >= withDate) dated else names
     val labelWidth = wide(labels)
 }
 
@@ -886,12 +918,19 @@ private fun DayRows(m: WidgetModel, c: DayColumns) {
                 Box(GlanceModifier.size((DAY_ICON + 6).dp, DAY_ICON.dp), contentAlignment = Alignment.CenterStart) {
                     Image(icon(d.condition, true, 108, m.iconSet), contentDescription = d.condition.label, modifier = GlanceModifier.size(DAY_ICON.dp))
                 }
-                if (c.showChance) {
-                    val wet = d.precipProbability >= 20
-                    Row(GlanceModifier.width(c.chanceWidth.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MeasureIcon(R.drawable.ic_rain, if (wet || !Ink.plain) W.precip else W.secondary, "Chance of rain by day", DAY_MARK)
+                // Glance caps a Row at 10 children.
+                c.columns.forEach { x ->
+                    // Low chances are greyed on a plain background.
+                    val color = if (x.icon != R.drawable.ic_rain) W.secondary else if (d.precipProbability >= 20) W.precipText else W.secondary
+                    val iconColor = when {
+                        x.icon == R.drawable.ic_wind -> W.secondary
+                        x.icon == R.drawable.ic_rain && d.precipProbability < 20 && Ink.plain -> W.secondary
+                        else -> W.precip
+                    }
+                    Row(GlanceModifier.width(x.width.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MeasureIcon(x.icon, iconColor, x.name, DAY_MARK)
                         Spacer(GlanceModifier.width(3.dp))
-                        Text(c.chances[i], style = W.style(Tokens.Widget.smallSize, if (wet) W.precipText else W.secondary), maxLines = 1)
+                        Text(x.values[i], style = W.style(Tokens.Widget.smallSize, color), maxLines = 1)
                     }
                 }
                 if (!c.showBar) Spacer(GlanceModifier.defaultWeight())
@@ -901,15 +940,16 @@ private fun DayRows(m: WidgetModel, c: DayColumns) {
                     modifier = GlanceModifier.width(c.degrees.dp),
                     maxLines = 1,
                 )
+                if (!c.showBar) Spacer(GlanceModifier.width(DAY_GAP.dp))
                 if (c.showBar) Image(
                     rangeBar(d.tempMin, d.tempMax, lo, hi, m.palette),
                     contentDescription = null,
                     contentScale = ContentScale.FillBounds,
-                    modifier = GlanceModifier.defaultWeight().height(Tokens.Chart.meter.dp).padding(horizontal = 6.dp),
+                    modifier = GlanceModifier.defaultWeight().height(Tokens.Chart.meter.dp).padding(horizontal = BAR_PADDING.dp),
                 )
                 Text(
                     m.units.temp(d.tempMax),
-                    style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium).copy(textAlign = TextAlign.End),
+                    style = W.style(Tokens.Widget.valueSize, weight = FontWeight.Medium),
                     modifier = GlanceModifier.width(c.degrees.dp),
                     maxLines = 1,
                 )
@@ -945,7 +985,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, li
     val column = hourColumn(m, fs)
     val beside = width - left - GAP - GUTTER
     Column(GlanceModifier.fillMaxSize()) {
-        if (beside < 2 * column) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit)
+        if (beside < 2 * column) CurrentColumn(m, GlanceModifier.fillMaxWidth().height(top.dp), top, lines, fit, besideChart = false)
         else {
             val hourRow = hourRowFor(fs)
             val valueRow = valueRowFor(fs)
@@ -960,7 +1000,7 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, li
             // Set apart from the metrics with the width the columns do not need.
             val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
             Row(GlanceModifier.fillMaxWidth().height(top.dp)) {
-                CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), top, lines, fit)
+                CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), top, lines, fit, besideChart = true)
                 Spacer(GlanceModifier.width((GAP + air).dp))
                 HourChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, top, showWind, block, showPop, GUTTER + beside - air, if (tight) lane else null)
             }
@@ -982,27 +1022,31 @@ private fun HourlyContent(m: WidgetModel, width: Int, height: Int, left: Int, li
 private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lines: TodayLines) {
     val fs = LocalFs.current
     val column = dayColumn(m, fs)
-    val top = 150.sc(fs)
-    val chart = height - top - DAY_TOP_GAP
     val grid = TodayGrid(m, fs)
-    if (chart >= dayBarsHeight(fs) && grid.widths.sum() <= width) {
+    val coming = m.days.drop(1).take(6)
+    val rowsFitUntil = spreadHeight(tempSize(m, LeftSize.Full, lines.width), lines.shown(fit(besideSteps, height, lines).metrics).size, fs)
+    val lowTop = (LeftSize.Full.place + LeftSize.Full.temp + 3 * LeftSize.Full.row).sc(fs)
+    if (height > rowsFitUntil && height >= lowTop + DAY_TOP_GAP + lowChartHeight(coming.any { isWet(m, it) }, fs) && grid.widths.sum() <= width) {
+        val top = if (height >= 150.sc(fs) + DAY_TOP_GAP + dayBarsHeight(fs)) 150.sc(fs) else lowTop
+        val chart = height - top - DAY_TOP_GAP
         Column(GlanceModifier.fillMaxSize()) {
             CompleteTop(m, grid, top, width)
             Spacer(GlanceModifier.height(DAY_TOP_GAP.dp))
-            DayChart(m, GlanceModifier.fillMaxWidth().height(chart.dp), ((width - GUTTER) / column).coerceAtMost(6), chart, width)
+            DayChart(m, GlanceModifier.fillMaxWidth().height(chart.dp), ((width - GUTTER) / column).coerceAtMost(6), chart, width, stacked = true)
         }
         return
     }
     val listed = fit(dailySteps, height, lines)
     val beside = width - left - GAP - GUTTER
     val columns = (beside / column).coerceAtMost(6)
-    val days = DayColumns(m, m.days.drop(1).take(listed.days), width, fs)
+    // The chart that replaces the list in a wider widget has no wind, so the list has none to lose.
+    val days = DayColumns(m, m.days.drop(1).take(listed.days), width, fs, chanceOnly = true)
     val withDays = days.days.size >= 2 && days.fits
     if (columns >= LISTED_DAYS || columns >= 2 && !withDays) {
         val count = if (columns >= LISTED_DAYS) columns else 2
         val air = (beside - count * maxOf(HOUR_COLUMN, column)).coerceIn(0, 16)
         Row(GlanceModifier.fillMaxSize()) {
-            CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), height, lines, if (columns >= LISTED_DAYS) fit(besideSteps, height, lines) else listed)
+            CurrentColumn(m, GlanceModifier.width(left.dp).fillMaxHeight(), height, lines, if (columns >= LISTED_DAYS) fit(besideSteps, height, lines) else listed, besideChart = true)
             Spacer(GlanceModifier.width((GAP + air).dp))
             DayChart(m, GlanceModifier.defaultWeight().fillMaxHeight(), count, height, GUTTER + beside - air)
         }
@@ -1010,7 +1054,7 @@ private fun DailyContent(m: WidgetModel, width: Int, height: Int, left: Int, lin
     }
     val block = if (withDays) height - daysHeight(days.days.size, fs) else height
     Column(GlanceModifier.fillMaxSize()) {
-        CurrentColumn(m, GlanceModifier.fillMaxWidth().height(block.dp), block, lines, listed)
+        CurrentColumn(m, GlanceModifier.fillMaxWidth().height(block.dp), block, lines, listed, besideChart = false)
         if (withDays) {
             Spacer(GlanceModifier.height(DAYS_GAP.dp))
             DayRows(m, days)

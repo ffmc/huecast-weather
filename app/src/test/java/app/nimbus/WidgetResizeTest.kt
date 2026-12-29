@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.nimbus.domain.WeatherBundle
 import app.nimbus.ui.preview.SampleData
 import app.nimbus.ui.theme.Tokens
 import app.nimbus.widget.NimbusWidget
@@ -24,11 +25,13 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h880dp-xhdpi")
 abstract class WidgetResizeTest(private val sweep: Sweep) {
-    class Sweep(private val name: String, private val glance: Boolean = false, private val daily: Boolean = false) {
+    class Sweep(private val name: String, private val daily: Boolean = false, private val bundle: WeatherBundle = SampleData.rainy(), val word: String? = null) {
+        /** Nimbus Glance is swept once per kind of headline, each with its one-word form. */
+        val glance = word != null
         private val widget: GlanceAppWidget = if (glance) OutlookWidget() else NimbusWidget()
-        private val bundle = if (glance) wetAndWindy() else SampleData.rainy()
+        val lines = widgetModel(bundle).outlook.lines.map { line -> listOf(line.lead, line.short).map { "$it ${line.rest}".trim() } }
         val place = bundle.place.name
-        val widths = listOf(110, 140, 170, 210, 250, 290, 330, 360, 400, 450)
+        val widths = listOf(110, 140, 170, 210, 250, 290, 320, 330, 346, 360, 400, 450)
         val heights = listOf(64, 80, 110, 140, 170, 220, 270, 310, 360, 420, 480).filter { glance || it >= 110 }
         val scales = listOf(1f, 1.3f)
         /** Every size is drawn once and shared by the tests. */
@@ -43,11 +46,12 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
     private val glanceMetrics = listOf("Chance of rain", "Wind", "Humidity", "High", "Low")
     private val hour = Regex("""\d\d:00""")
     private val day = Regex("""(Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun)( \d+)?""")
-    private val glance = sweep.heights.first() < 110
+    private val glance = sweep.glance
 
     /** Checks every size and reports all that break at once. */
     private fun everySize(check: (Shown) -> List<String>) = assertEquals("", sweep.shown.flatMap { (size, s) -> check(s).map { "${sweep.label(size)}: $it" } }.joinToString("\n"))
 
+    private fun TextView.words() = text.toString().replace("\u2060", "")
     private fun Shown.temperature(): TextView? = texts.firstOrNull { it.text.toString() == "13°" || it.text.toString() == "14°" }
     private fun Shown.weatherIcon(): ImageView? = iconViews.firstOrNull { it.contentDescription == "Overcast" }
 
@@ -55,18 +59,19 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
         listOfNotNull(
             "no temperature".takeIf { s.temperature() == null || s.weatherIcon() == null },
             "no place".takeIf { !glance && s.texts.none { it.text.toString() == sweep.place } },
-            "no headline".takeIf { glance && s.texts.none { it.text.startsWith("Rain") } },
+            "no headline".takeIf { glance && s.texts.none { it.words() in sweep.lines[0] || it.words() == sweep.word } },
         )
     }
 
-    private val parts = metrics + listOf("Chance of rain by hour", "Wind by hour", "Chance of rain by day", "Wind by day", "Rain and gusts for the next 12 hours")
+    private val parts = metrics + listOf("Chance of rain by hour", "Wind by hour", "Chance of rain by day", "Wind by day", "Humidity by day", "Rain and gusts for the next 12 hours", "Temperature for the next 12 hours")
 
-    private fun Shown.contents(): Set<String> = icons.filter { it in parts }.toSet() + texts.map { it.text.toString() }.mapNotNull { t ->
+    private fun Shown.contents(): Set<String> = icons.filter { it in parts }.toSet() + texts.map { it.words() }.mapNotNull { t ->
         when {
             hour.matches(t) || t == sweep.place -> t
             day.matches(t) -> t.substringBefore(' ')
             t.startsWith("feels") -> "feels"
-            t.startsWith("Gusts") -> "second line"
+            glance && t in sweep.lines[0] -> "whole headline"
+            glance && t != sweep.word && t.substringBefore(' ') == sweep.lines[1][0].substringBefore(' ') -> "second line"
             else -> null
         }
     }
@@ -156,27 +161,92 @@ abstract class WidgetResizeTest(private val sweep: Sweep) {
             s.dayRows().filter { it.degrees() != 2 || s.iconsIn(it).isEmpty() }.map { "incomplete day" }
     }
 
-    @Test fun dayRowsShowOnlyTheChanceOfRain() = everySize { s ->
-        s.dayRows().flatMap { row ->
-            s.texts.filter { t -> generateSequence(t.parent) { it.parent }.any { it === row } }.map { it.text.toString() }
-                .filterNot { day.matches(it) || it.endsWith("°") || Regex("""\d+%""").matches(it) }.map { "\"$it\" in a day row" } +
-                s.iconsIn(row).filter { "Wind" in it || "amount" in it }.map { "$it in a day row" }
+    private fun Shown.dp(px: Int) = px / root.resources.displayMetrics.density
+
+    @Test fun dayRowsKeepTheirOrderAndFillTheWidth() = everySize { s ->
+        val rows = s.dayRows()
+        val columns = rows.map { row -> s.iconViews.filter { icon -> generateSequence(icon.parent) { it.parent }.any { it === row } }.drop(1) }
+        val problems = rows.flatMapIndexed { i, row ->
+            val names = columns[i].map { it.contentDescription.toString() }
+            val texts = s.texts.filter { t -> generateSequence(t.parent) { it.parent }.any { it === row } }
+            val bar = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<ImageView>().singleOrNull()
+            val (low, high) = texts.takeLast(2)
+            listOfNotNull(
+                "shows $names".takeIf { names != listOf("Chance of rain by day", "Wind by day", "Humidity by day").take(names.size) },
+                "shows a rain amount".takeIf { texts.any { "mm" in it.text } },
+                "low and high are ${s.dp(s.bounds(high).left + ink(high).left - s.bounds(low).left - ink(low).right)} dp apart".takeIf { s.dp(s.bounds(high).left + ink(high).left - s.bounds(low).left - ink(low).right) < 8 },
+                "chance without a bar".takeIf { bar == null && names.isNotEmpty() },
+                bar?.let {
+                    val drawn = s.dp(it.width - it.paddingLeft - it.paddingRight)
+                    "bar is $drawn dp".takeIf { names.size > 1 && drawn < 72 }
+                },
+                bar?.let {
+                    val left = s.dp(s.bounds(it).left + it.paddingLeft - s.bounds(low).left - ink(low).right)
+                    val right = s.dp(s.bounds(high).left + ink(high).left - s.bounds(it).right + it.paddingRight)
+                    "bar has $left and $right dp beside it".takeIf { left > 10 || right > 10 }
+                },
+                "low is ${s.dp(s.bounds(low).left - s.bounds(texts[texts.size - 3]).right)} dp from the column before it".takeIf { names.isNotEmpty() && s.dp(s.bounds(low).left - s.bounds(texts[texts.size - 3]).right) > 24 },
+            )
+        }
+        problems.distinct() + listOfNotNull("columns do not line up".takeIf { columns.map { c -> c.map { s.bounds(it).left } }.distinct().size > 1 })
+    }
+
+    @Test fun metricRowsAreEvenlySpaced() = everySize { s ->
+        val limit = 30 * s.fontScale + 1
+        // The second icon of a line belongs to the row of the first.
+        val pairs = mapOf("Low" to "High", "Rain amount" to "Chance of rain", "Sunset" to "Sunrise")
+        val rows = s.iconViews.filter { it.contentDescription in metrics }.filter { icon -> s.iconViews.none { it.contentDescription == pairs[icon.contentDescription] && it.parent.parent === icon.parent } }
+        rows.map(s::bounds).groupBy { it.left / 8 }.values.flatMap { column ->
+            column.map { it.centerY() }.sorted().zipWithNext { a, b -> s.dp(b - a) }.filter { it > limit }.map { "rows are $it dp apart" }
         }.distinct()
+    }
+
+    private val chartRows = listOf("Chance of rain by hour", "Wind by hour", "Chance of rain by day")
+
+    /** The icons left of a chart that has today's metrics beside it. */
+    private fun Shown.gutter(): List<ImageView> = iconViews.filter { icon -> icon.contentDescription in chartRows && dayRows().none { row -> generateSequence(icon.parent) { it.parent }.any { it === row } } }
+        .filter { icon -> iconViews.any { it.contentDescription in metrics && bounds(it).bottom > bounds(icon).top } }
+
+    @Test fun lastRowIsLevelWithTheChart() = everySize { s ->
+        val last = s.gutter().maxOfOrNull { s.bounds(it).centerY() } ?: return@everySize emptyList()
+        val metric = s.iconViews.filter { it.contentDescription in metrics }.maxOf { s.bounds(it).centerY() }
+        listOfNotNull("last row is ${s.dp(metric - last)} dp from the chart's".takeIf { kotlin.math.abs(s.dp(metric - last)) > 3 })
+    }
+
+    @Test fun metricsStayClearOfTheChart() = everySize { s ->
+        val chart = s.gutter().minOfOrNull { s.bounds(it).left } ?: return@everySize emptyList()
+        s.iconViews.filter { it.contentDescription in metrics }.flatMap(s::textsBeside).distinct()
+            .map { s.dp(chart - s.bounds(it).left - ink(it).right) to it.text }.filter { it.first < 8 }.map { "\"${it.second}\" is ${it.first} dp from the chart" }
     }
 }
 
 private val hourly = WidgetResizeTest.Sweep("Hourly")
 private val daily = WidgetResizeTest.Sweep("Daily", daily = true)
-private val glance = WidgetResizeTest.Sweep("Glance", glance = true)
+private val dailyWet = WidgetResizeTest.Sweep("Daily wet", daily = true, bundle = SampleData.rainy().let { b -> b.copy(daily = b.daily.map { it.copy(precipSum = 12.0, precipProbability = 90) }) })
+private val rain = WidgetResizeTest.Sweep("Glance rain", bundle = wetAndWindy(), word = "Rain")
+private val warning = WidgetResizeTest.Sweep("Glance warning", bundle = ahead(gust = 80.0, warning = true), word = "Warning")
+private val gusts = WidgetResizeTest.Sweep("Glance gusts", bundle = ahead(gust = 55.0), word = "Gusts")
+private val heat = WidgetResizeTest.Sweep("Glance heat", bundle = ahead(peak = 34.0, evening = 30.0), word = "Heat")
+private val drop = WidgetResizeTest.Sweep("Glance drop", bundle = ahead(evening = 9.0), word = "Colder")
+private val calm = WidgetResizeTest.Sweep("Glance calm", bundle = ahead(), word = "Dry")
 
 class HourlyWidgetResizeTest : WidgetResizeTest(hourly) {
-    @Test fun barFillsTheDayRow() {
-        val s = widgetViews(NimbusWidget(), 360, 380)
-        val row = s.texts.first { it.text.startsWith("Today") }.parent as ViewGroup
-        val bar = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<ImageView>().single()
-        val dp = bar.width / s.root.resources.displayMetrics.density
-        assertTrue("the bar is $dp dp wide", dp > 120)
+    @Test fun windAndHumidityJoinTheDayRows() {
+        assertTrue("Wind by day" in widgetViews(NimbusWidget(), 360, 380).icons)
+        assertTrue("Humidity by day" in widgetViews(NimbusWidget(), 450, 380).icons)
+    }
+
+    @Test fun humidityNeedsEveryDay() {
+        val bundle = SampleData.rainy().let { b -> b.copy(daily = b.daily.mapIndexed { i, d -> if (i == 2) d.copy(humidity = null) else d }) }
+        val icons = widgetViews(NimbusWidget(), listOf(450 to 380), 1f, false, bundle).single().icons
+        assertTrue("Wind by day" in icons && "Humidity by day" !in icons)
     }
 }
 class DailyWidgetResizeTest : WidgetResizeTest(daily)
-class GlanceWidgetResizeTest : WidgetResizeTest(glance)
+class DailyWetWidgetResizeTest : WidgetResizeTest(dailyWet)
+class GlanceRainWidgetResizeTest : WidgetResizeTest(rain)
+class GlanceWarningWidgetResizeTest : WidgetResizeTest(warning)
+class GlanceGustsWidgetResizeTest : WidgetResizeTest(gusts)
+class GlanceHeatWidgetResizeTest : WidgetResizeTest(heat)
+class GlanceDropWidgetResizeTest : WidgetResizeTest(drop)
+class GlanceCalmWidgetResizeTest : WidgetResizeTest(calm)
