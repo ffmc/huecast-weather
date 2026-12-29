@@ -1,5 +1,5 @@
 <header><h1>{{NAME}}</h1><p>{{DESC}}</p><p>This page mirrors <code>design.md</code>, which is the source of truth. Switches, segments and lists here are live.</p></header>
-<nav><div><a href="#colors">Colors</a><a href="#type">Typography</a><a href="#layout">Layout</a><a href="#shapes">Shapes</a><a href="#components">Components</a><a href="#charts">Charts</a><a href="#widgets">Widgets</a><a href="#settings">Settings</a><a href="#rules">Rules</a><span class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></span></div></nav>
+<nav><div><a href="#colors">Colors</a><a href="#type">Typography</a><a href="#layout">Layout</a><a href="#shapes">Shapes</a><a href="#components">Components</a><a href="#charts">Charts</a><a href="#widgets">Widgets</a><a href="#settings">Settings</a><a href="#logo">Logo</a><a href="#rules">Rules</a><span class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></span></div></nav>
 <section id="colors"><h2>Colors</h2><p class="intro">Colour belongs to the weather. Controls stay neutral, and the sun marks what is on or selected.</p>{{COLORS}}</section>
 <section id="type"><h2>Typography</h2><p class="intro">Inter in the app, the phone's font on widgets. Two weights, thirteen styles.</p>{{TYPE}}</section>
 <section id="layout"><h2>Layout</h2><p class="intro">Space between groups is always larger than the space inside them.</p>{{SPACE}}</section>
@@ -27,10 +27,11 @@
 <div class="card"><p class="sl">Meter: levels</p><div id="m1"></div></div>
 <div class="card"><p class="sl">Meter: fill</p><div id="m2"></div></div>
 </div><h3>Chart tokens</h3>{{CHARTTOK}}</section>
-<section id="widgets"><h2>Widgets on weather backgrounds</h2><p class="intro">Nimbus Hourly. All text is white; colour is only in icons, bars and temperature lines. The widget looks the same in light and dark mode.</p><div class="g2" id="wg"></div></section>
-<section id="settings"><h2>Settings</h2><p class="intro">One list that shows every current value. Longer choices open a sheet; only Home cards and Nimbus Glance open a page.</p><div class="g2">
+<section id="widgets"><h2>Widgets on weather backgrounds</h2><p class="intro">Huecast Hourly. All text is white; colour is only in icons, bars and temperature lines. The widget looks the same in light and dark mode.</p><div class="g2" id="wg"></div></section>
+<section id="settings"><h2>Settings</h2><p class="intro">One list that shows every current value. Longer choices open a sheet; only Home cards and Huecast Glance open a page.</p><div class="g2">
 <div class="phone"><h4>Settings</h4><div id="set"></div></div>
 <div><div class="sheet"><h4>Theme</h4><div class="rows pick" id="theme2"></div></div><p class="cap">Choice sheet, opened from Theme.</p>
 <div class="sheet" style="margin-top:24px"><p class="sl">Wind</p><p class="big">22 km/h NW</p><div id="c7"></div><div class="rows"><div class="row"><span class="g" style="color:var(--color-text-secondary)">Gusts now</span>41 km/h</div><div class="row"><span class="g" style="color:var(--color-text-secondary)">Calmest next 24h</span>18 km/h at 10:00</div></div><div id="m3" style="margin-top:12px"></div></div><p class="cap">Detail sheet, opened from a tile.</p></div>
 </div></section>
+<section id="logo"><h2>Logo</h2><p class="intro">A temperature line with the sun at its peak. Dark for the app icon, light only on light pages.</p><p><img src="../docs/logo/huecast.svg" width="144" height="144" alt="Huecast logo on dark"> <img src="../docs/logo/huecast-light.svg" width="144" height="144" alt="Huecast logo on light"></p></section>
 <section id="rules"><h2>Do's and Don'ts</h2><div class="g2 dd"><div><h3>Do</h3><ul>{{DO}}</ul></div><div><h3>Don't</h3><ul>{{DONT}}</ul></div></div></section>

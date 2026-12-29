@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "app.nimbus"
+    namespace = "app.huecast"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.nimbus.weather"
+        applicationId = "app.huecast.weather"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

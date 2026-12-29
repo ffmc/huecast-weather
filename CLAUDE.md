@@ -1,7 +1,7 @@
-# Nimbus — project context for Claude
+# Huecast — project context for Claude
 
 Native Android weather app (Kotlin, Jetpack Compose, Glance widgets), with a clean, minute-by-minute forecast style.
-Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus`, applicationId `app.nimbus.weather`, min SDK 26, target/compile 35.
+Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.huecast`, applicationId `app.huecast.weather`, min SDK 26, target/compile 35.
 
 ## What the user asked for
 - Full running app: current weather + forecast, based on current location, plus search/save other cities.
@@ -15,8 +15,8 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 - `domain/` models (`WeatherBundle`, `Place`...), WMO code -> `Condition`, units, `MoonPhase`, `Summary` (natural-language sentences), `WarningDays` (home signs), `WarningTimeline` (the warnings sheet) and `WarningText` (their wording, also for notifications), `TimeFormat`.
 - `data/` `OpenMeteoApi` (forecast, air quality, geocoding), `AlertsApi` (NWS for US, MeteoAlarm for Europe), `SettingsStore` (DataStore: settings, saved cities, last location), `LocationProvider` (fused location + Geocoder), `WeatherRepository` (file cache, 15 min freshness).
 - `ui/` Compose: `home/` (pager of places; `WeatherPage`), `locations/` (search, drag reorder, swipe delete), `settings/`, `components/`, `icons/WeatherIconPainter` (one android.graphics painter used by the app, animated, and by widgets, as bitmaps), `theme/`, `preview/SampleData` (deterministic data for tests).
-- `widget/` Glance widgets: `NimbusWidget` ("Nimbus Hourly"), `DailyWidget` ("Nimbus Daily", same layout code with a day chart) and `OutlookWidget` ("Nimbus Glance": next-12-hours headline from `domain/Outlook`, colour by signal), `WidgetRefreshWorker` (WorkManager, also posts alert notifications), `WidgetScheduler`.
-- Hand-rolled DI in `NimbusApp.kt` (`AppGraph`); no Hilt/Room/Vico. Saved cities are JSON in DataStore; charts are drawn on Canvas.
+- `widget/` Glance widgets: `HuecastWidget` ("Huecast Hourly"), `DailyWidget` ("Huecast Daily", same layout code with a day chart) and `OutlookWidget` ("Huecast Glance": next-12-hours headline from `domain/Outlook`, colour by signal), `WidgetRefreshWorker` (WorkManager, also posts alert notifications), `WidgetScheduler`.
+- Hand-rolled DI in `HuecastApp.kt` (`AppGraph`); no Hilt/Room/Vico. Saved cities are JSON in DataStore; charts are drawn on Canvas.
 - Data: Open-Meteo, no API key. No other secrets anywhere.
 
 ## Design system
@@ -29,14 +29,14 @@ Built in a Claude Code cloud session on 2026-12-20 for Fran. Package `app.nimbus
 ## Widget layout rules
 - Resizing follows "Resizing" in `design.md`: growing a widget only adds, nothing moves, sizes come in steps. `WidgetResizeTest` checks this over many sizes.
 - Priority in the left column, most important first: place and temperature (condition icon to its right, as tall as the digits and level with them), feels like, high and low, wind, rain chance and amount (with room for three rows or fewer, rain replaces wind). Feels like is drawn just below the temperature, as a person icon and the value, without the word. Drop from the end when space runs out; shrink temperature and row heights before dropping rows.
-- Day rows below the hourly chart show rain chance, wind and humidity (the day's mean), in that order, never the rain amount. When width runs out humidity goes first, then the date, then wind, then rain chance. The temperature strip (the day's hours by colour, with a line under the wet ones) takes what is left, at least 72 dp while wind or humidity is shown. Moon, sunrise, sun and sunset icons above the strips mark the four parts of the day. Nimbus Daily's rows show only the rain chance.
-- Nimbus Daily's chart starts tomorrow; today is in the block beside or above it. As height grows, that block adds wind right below high and low, then rain, humidity, air quality, sunrise and sunset (with room for one row only, rain). From about 360 dp high the chart moves below a three-column grid of these plus UV. Between 250 and 290 dp wide Nimbus Daily lists the days instead of drawing the chart.
-- Nimbus Hourly and Daily share the same current-conditions block (`CurrentColumn`, `TodayMetrics`). Every metric has its own icon, never two values behind one. Icons line up in columns, rows are evenly spaced, and no text is cut off (a pair that does not fit is split).
+- Day rows below the hourly chart show rain chance, wind and humidity (the day's mean), in that order, never the rain amount. When width runs out humidity goes first, then the date, then wind, then rain chance. The temperature strip (the day's hours by colour, with a line under the wet ones) takes what is left, at least 72 dp while wind or humidity is shown. Moon, sunrise, sun and sunset icons above the strips mark the four parts of the day. Huecast Daily's rows show only the rain chance.
+- Huecast Daily's chart starts tomorrow; today is in the block beside or above it. As height grows, that block adds wind right below high and low, then rain, humidity, air quality, sunrise and sunset (with room for one row only, rain). From about 360 dp high the chart moves below a three-column grid of these plus UV. Between 250 and 290 dp wide Huecast Daily lists the days instead of drawing the chart.
+- Huecast Hourly and Daily share the same current-conditions block (`CurrentColumn`, `TodayMetrics`). Every metric has its own icon, never two values behind one. Icons line up in columns, rows are evenly spaced, and no text is cut off (a pair that does not fit is split).
 - The day chart gets rain bars (day totals, 20 mm full scale) when it is tall enough and a day shown has rain.
 - Rain amounts are written above their bars, never on them. No "mod"/"heavy" guide lines or words on the widgets. Bars use the dark-mode rain colour on a sky, `rainOnSky` on a clear or mostly clear day, and the app's rain colour on a plain background.
 - The last row on the left is always level with the last row of the chart on the right (`TodayMetrics` spaces its rows down to it, at most 30 dp apart).
 - Rain amounts keep their decimals. Low values are greyed only on plain backgrounds; on a sky all text is white.
-- Nimbus Hourly and Daily are separate widgets with no visible toggle. On the medium size (chart beside the current conditions, no day rows or grid), touching the chart swaps hours and days; the left column never changes. Touching anywhere else opens the app. `ForecastConfigActivity` explains this when the widget is added.
+- Huecast Hourly and Daily are separate widgets with no visible toggle. On the medium size (chart beside the current conditions, no day rows or grid), touching the chart swaps hours and days; the left column never changes. Touching anywhere else opens the app. `ForecastConfigActivity` explains this when the widget is added.
 - High and low are shown with the thermometer icons, coloured by temperature, not as "H"/"L" text. The condition name is not written out.
 - A thin line separates the temperature chart from the rain below it.
 - The lowest temperature stays well above that line (a third of the chart), and the number above the highest never touches the weather icons.
@@ -70,7 +70,7 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.p
 ## Status
 - Done and verified: compiles (debug + release/R8), 420 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
 - NOT verified: it has never run on a real device or emulator (no KVM in the container). First on-device check is still to do: location permission flow, widget refresh, notifications, drag-to-reorder.
-- Public on GitHub (ffmc/nimbus-weather). `Nimbus.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
+- Public on GitHub (ffmc/huecast-weather). `Huecast.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
 
 ## Known limitations
 - Unless a saved city is chosen in Settings > Widgets, widgets use the last location from when the app was opened; they do not request background location.

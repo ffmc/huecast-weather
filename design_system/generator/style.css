@@ -1,5 +1,5 @@
-@font-face{font-family:"Nimbus Inter";src:url(../app/src/main/res/font/inter_regular.ttf);font-weight:400}
-@font-face{font-family:"Nimbus Inter";src:url(../app/src/main/res/font/inter_medium.ttf);font-weight:500}
+@font-face{font-family:"Huecast Inter";src:url(../app/src/main/res/font/inter_regular.ttf);font-weight:400}
+@font-face{font-family:"Huecast Inter";src:url(../app/src/main/res/font/inter_medium.ttf);font-weight:500}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--color-background);color:var(--color-text-primary);font:var(--type-body);transition:background var(--motion-quick)}
 header,section{max-width:1080px;margin:auto;padding:32px 20px}section{border-top:1px solid var(--color-border)}
@@ -43,7 +43,7 @@ table{border-collapse:collapse;width:100%;max-width:640px}td,th{text-align:left;
 .sheet{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-card) var(--radius-card) 0 0;padding:10px var(--space-xl) var(--space-xxl);max-width:380px;margin:auto}.sheet:before{content:"";display:block;width:32px;height:4px;border-radius:2px;background:var(--color-border);margin:0 auto 18px}.sheet h4{font:var(--type-title);margin:0 0 8px}.sheet h5{font:var(--type-body);margin:16px 0 8px}
 .big{font:var(--type-display);letter-spacing:var(--type-display-tracking);margin:0 0 16px}
 .grip{color:var(--color-text-secondary)}.lift{box-shadow:0 8px 20px #0006;border:0!important;background:var(--color-surface);border-radius:var(--radius-card);padding:0 12px;margin:0 -12px;width:calc(100% + 24px)}
-.cap{font:var(--type-small);color:var(--color-text-secondary);margin:8px 4px 0}svg.c{width:100%;display:block}svg.c text{font-family:"Nimbus Inter",Inter,sans-serif}
+.cap{font:var(--type-small);color:var(--color-text-secondary);margin:8px 4px 0}svg.c{width:100%;display:block}svg.c text{font-family:"Huecast Inter",Inter,sans-serif}
 .dd ul{padding:0;margin:0;list-style:none}.dd li{padding:10px 0;border-bottom:1px solid var(--color-border)}
 @media(max-width:600px){.ty{grid-template-columns:1fr;gap:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

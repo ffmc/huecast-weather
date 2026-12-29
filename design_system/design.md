@@ -1,7 +1,7 @@
 ---
 version: alpha
-name: Nimbus
-description: The visual system for the Nimbus Android weather app and its Home Screen widgets.
+name: Huecast
+description: The visual system for the Huecast Android weather app and its Home Screen widgets.
 colors:
   background:    { light: "#F6F5F2", dark: "#0A0C0F" }
   surface:       { light: "#FFFFFF", dark: "#1B1F26" }
@@ -104,6 +104,7 @@ size:
   icon: { sm: 16, md: 20, lg: 24 }
   weatherIcon: { sm: 24, lg: 32 }
   switch: { width: 44, height: 26, knob: 20 }
+  logo: { width: 46, height: 28 }
   mark: 20
 motion:
   quick:  { ms: 180, easing: ease-out }
@@ -208,7 +209,7 @@ components:
     tokens: { height: "{chart.strip}", radius: "{chart.barRadius}", gap: "{chart.stripGap}", innerRadius: "{chart.stripInnerRadius}", rain: "{data.rain}", marker: "{colors.textPrimary}", track: "{colors.border}", past: "{chart.stripPastOpacity}", partIcon: "{size.icon.sm}", partIconColor: "{colors.textSecondary}" }
 ---
 
-# Nimbus Design System
+# Huecast Design System
 
 ## How to build with this
 
@@ -231,11 +232,11 @@ Sizes are dp, text is sp, letter spacing is em. Text always follows the phone's 
 
 ## Overview
 
-Nimbus answers "what is the weather about to do?" on a phone, usually in a few seconds. The interface is quiet so the forecast is the most noticeable thing on the screen. Colour belongs to the weather: a colour in a chart, icon or warning always tells you something. Interface controls stay neutral, with one exception, the sun.
+Huecast answers "what is the weather about to do?" on a phone, usually in a few seconds. The interface is quiet so the forecast is the most noticeable thing on the screen. Colour belongs to the weather: a colour in a chart, icon or warning always tells you something. Interface controls stay neutral, with one exception, the sun.
 
 The sun colour marks what is on or selected. It is also the colour of the sun in the app, which ties the controls to the subject instead of adding a brand colour from outside it.
 
-Nimbus should never look like a settings-heavy utility, a dashboard of competing colours, or a generic dark app with a neon accent.
+Huecast should never look like a settings-heavy utility, a dashboard of competing colours, or a generic dark app with a neon accent.
 
 ## Colors
 
@@ -287,10 +288,10 @@ Anything that can be tapped has a hit area of at least `size.hit`, even when it 
 **Settings** is one list with four groups: App, Forecast, Widgets and Help. Every row shows its current value, except the one in Help, which has none.
 - On/off, or two short options: change it in the row.
 - One choice from a longer list: open a `choice` sheet.
-- Several things to arrange or switch: open a page. Only Home cards and Nimbus Glance do this.
+- Several things to arrange or switch: open a page. Only Home cards and Huecast Glance do this.
 - Reference: Icons and colours opens a page of guide rows. It draws the app's own icons and colours, never pictures of them.
 - Explanations go in the sheet or page, not in the main list.
-- About is a single line at the bottom.
+- About is at the bottom: the logo and name, with one line of text below. Touching either opens the About sheet.
 
 | Group | Row | Control |
 |---|---|---|
@@ -305,14 +306,14 @@ Anything that can be tapped has a hit area of at least `size.hit`, even when it 
 | Widgets | City | Sheet |
 | Widgets | Background | Sheet: Weather, Plain |
 | Widgets | Refresh | Sheet: 30 min, 1 hour, 2 hours |
-| Widgets | Nimbus Glance | Page: alerts and chart |
+| Widgets | Huecast Glance | Page: alerts and chart |
 | Help | Icons and colours | Page: what each icon and colour means |
 
 **Widget layout** follows the rules in `CLAUDE.md`, "Widget layout rules". This file covers how widgets look, not what they show.
 
 ## Elevation & Depth
 
-Nimbus is flat. Cards are separated from the sky or background by a 1dp border, because shadows barely show on dark surfaces. The one shadow, `lifted`, appears while a row is being dragged. Sheets sit above a dimmed screen. No glows and no blur.
+Huecast is flat. Cards are separated from the sky or background by a 1dp border, because shadows barely show on dark surfaces. The one shadow, `lifted`, appears while a row is being dragged. Sheets sit above a dimmed screen. No glows and no blur.
 
 ## Shapes
 
@@ -382,7 +383,7 @@ These rules apply to every chart, in the app and on widgets.
 - `widget`: no guide lines or names. On any sky the bars use the dark-mode `rain`, whatever the phone's mode; on a clear blue sky they use `rainOnSky`.
 - `glance`: the next-hour chart's logarithmic scale, in the widget's own text colour, with a number on the highest bar only.
 
-**Next-hour chart.** This chart and Nimbus Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
+**Next-hour chart.** This chart and Huecast Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
 
 **Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `fill` is a single value filling a track.
 
@@ -398,21 +399,21 @@ These rules apply to every chart, in the app and on widgets.
 
 ### Widgets
 
-**Touch.** A touch on a widget opens the app. On Nimbus Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Both charts have the same left edge and width, and as many days as hours, but never fewer than four days where they fit. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
+**Touch.** A touch on a widget opens the app. On Huecast Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Both charts have the same left edge and width, and as many days as hours, but never fewer than four days where they fit. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
 
 **Resizing.** A widget is the same widget at every size. Making it larger only adds; making it smaller only takes away.
-- **Always there:** Nimbus Hourly and Daily show the place and current temperature at every size. Nimbus Glance shows the temperature and headline at every size, and the place from the first size with room for it.
+- **Always there:** Huecast Hourly and Daily show the place and current temperature at every size. Huecast Glance shows the temperature and headline at every size, and the place from the first size with room for it.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
 - **Nothing moves around.** The temperature comes first and its weather icon sits directly to its right, at every size. Metrics keep their order.
-- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the temperature strip and the high, in fixed columns. The strip fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean. When space runs out, the date leaves after humidity and before wind. Nimbus Daily's rows show only the rain chance, because the chart that replaces them on wider sizes has no wind.
+- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the temperature strip and the high, in fixed columns. The strip fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean. When space runs out, the date leaves after humidity and before wind. Huecast Daily's rows show only the rain chance, because the chart that replaces them on wider sizes has no wind.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
-- **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes, except that Nimbus Glance uses 8 dp above and below when it is less than 72 dp high, and less where the temperature and headline need it at large font sizes. Its smallest height is 60 dp.
-- **Even spacing.** Rows of metrics are at most 30 dp apart, times the font size. Nimbus Daily moves to its three-column layout as soon as it fits and the rows beside the chart would be further apart than that. Until it fits, spare height collects below the temperature.
-- **Short headlines.** Where a headline does not fit complete, Nimbus Glance shows its one-word form, such as "Warning" or "Gusts". Where "Warning" does not fit either, it shows "Alert".
+- **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes, except that Huecast Glance uses 8 dp above and below when it is less than 72 dp high, and less where the temperature and headline need it at large font sizes. Its smallest height is 60 dp.
+- **Even spacing.** Rows of metrics are at most 30 dp apart, times the font size. Huecast Daily moves to its three-column layout as soon as it fits and the rows beside the chart would be further apart than that. Until it fits, spare height collects below the temperature.
+- **Short headlines.** Where a headline does not fit complete, Huecast Glance shows its one-word form, such as "Warning" or "Gusts". Where "Warning" does not fit either, it shows "Alert".
 - **No leftovers.** A day list has at least two days, each with its icon, low and high, or it is not shown.
 - The phone's font size counts as a smaller widget: the same rules decide what leaves. No text is cut off, except a long place name, which ends in "…".
-- **Large fonts.** Nimbus Hourly shows at least two hours from 330 dp wide at every font size. Above 130%, where "11:00" does not fit twice, the hours are short ("11"). If they still do not fit, the rain amount leaves today's metrics, and narrower widgets leave it out too. The first two day rows come before today's wind.
-- **Tight text.** Where the temperature and headline of Nimbus Glance do not fit above each other, both are drawn without Android's extra space above and below text.
+- **Large fonts.** Huecast Hourly shows at least two hours from 330 dp wide at every font size. Above 130%, where "11:00" does not fit twice, the hours are short ("11"). If they still do not fit, the rain amount leaves today's metrics, and narrower widgets leave it out too. The first two day rows come before today's wind.
+- **Tight text.** Where the temperature and headline of Huecast Glance do not fit above each other, both are drawn without Android's extra space above and below text.
 - **Chart icons.** Where the numbers of the hourly chart would touch its weather icons, or the line would be squeezed, the icons use the smallest step. The number above the highest point is always clear of the icons. The weather icon beside the temperature leaves only where the temperature fills the width.
 
 **On a weather background**, the gradient runs from the top left to the bottom right.
@@ -422,7 +423,23 @@ These rules apply to every chart, in the app and on widgets.
 
 **On a plain background**, widgets use `widget.background` with the light or dark inks, following the phone's mode. Rain uses the app's `rain`.
 
- Nimbus Glance takes one background and two text colours from its current signal, listed as background, text, supporting text.
+ Huecast Glance takes one background and two text colours from its current signal, listed as background, text, supporting text.
+
+## Logo
+
+The Huecast logo is a temperature line with the sun at its peak: a day that warms up and cools down.
+
+- **Line:** one smooth curve, from 5° at the left to 33° at the peak and milder again at the right. Its colours are those temperatures on the default palette. They do not change with the palette the user chose. The left end is always lower than the right, so the shape is not symmetrical.
+- **Sun:** `sun`, in its light or dark value. It is the only other thing in the logo.
+- **Gap:** the background shows between the sun and the line, as it does around chart dots.
+- **Thickness:** much thicker than `chart.line`, so it holds up as a small icon.
+- **App icon:** on dark `surface`. Use light `surface` only where the logo sits on a light page.
+- **One colour:** line and sun in a single colour, with the gap kept, for Android themed icons.
+- **Name:** "Huecast" in `textPrimary`, to the right of the logo. It uses `display`, or `titleLg` with the logo at `size.logo` in Settings.
+- **In the app:** drawn straight on the background, without the icon's square. The sun follows the app's light or dark theme.
+- Never add a baseline, a shadow, a glow, an outline or other colours.
+
+The files are `docs/logo/huecast.svg` and `huecast-light.svg`, the launcher icon in `res/drawable/ic_launcher_*.xml`, and the line for the app in `res/drawable/logo_line.xml`. They hold the colours as plain values, so update them if the default palette, `sun` or `surface` changes.
 
 ## Do's and Don'ts
 

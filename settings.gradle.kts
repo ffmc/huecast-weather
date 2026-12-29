@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nimbus"
+rootProject.name = "Huecast"
 include(":app")

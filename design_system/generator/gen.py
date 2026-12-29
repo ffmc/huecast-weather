@@ -17,7 +17,7 @@ for k in('ink','inkSecondary','background'):
 root.append(f"--data-rain-sky-bars:{d['data']['rain']['dark']}")
 root.append(f"--widget-rain-on-sky:{d['widget']['rainOnSky']}")
 for k,v in d['typography']['scale'].items():
-    n=kb(k); root+=[f"--type-{n}:{v['weight']} {v['size']}px/{v['lineHeight']}px Nimbus Inter,Inter,sans-serif".replace('Nimbus Inter','"Nimbus Inter"'),f"--type-{n}-tracking:{v['letterSpacing']}em"]
+    n=kb(k); root+=[f"--type-{n}:{v['weight']} {v['size']}px/{v['lineHeight']}px Huecast Inter,Inter,sans-serif".replace('Huecast Inter','"Huecast Inter"'),f"--type-{n}-tracking:{v['letterSpacing']}em"]
 root+=[f'--space-{k}:{v}px' for k,v in d['spacing'].items()]+[f'--radius-{k}:{v}px' for k,v in d['radius'].items()]
 sz=d['size'];root+=[f"--size-hit:{sz['hit']}px",f"--size-mark:{sz['mark']}px"]+[f"--size-icon-{k}:{v}px" for k,v in sz['icon'].items()]+[f"--switch-{k}:{v}px" for k,v in sz['switch'].items()]
 root+=[f"--motion-{k}:{v['ms']}ms {v['easing']}" for k,v in d['motion'].items()]
@@ -33,7 +33,7 @@ cols+='<h3>Levels: good to extreme</h3><div class="sws">'+''.join(swatch(f'--lev
 cols+='<h3>Ramps: meters only</h3>'+''.join(f'<div class="ramp"><b>{k}</b>'+''.join(f'<i style="background:var(--ramp-{k}-{i+1})"><span>{c}</span></i>' for i,c in enumerate(v))+'</div>' for k,v in d['ramps'].items())
 cols+='<h3>Drawings: sun strip, visibility view and moon only</h3><div class="sws">'+''.join(swatch(f'--drawing-{kb(k)}',k,v) for k,v in d['drawings'].items())+''.join(swatch(f'--drawing-{kb(k)}-{m}',f'{k} {m}',v[m]) for k,v in d['moon'].items() for m in v)+'</div>'
 gl=d['widget']['glance']
-cols+='<h3>Nimbus Glance signals</h3><div class="g3 gl">'+''.join(f'<div style="background:{t[0]};color:{t[1]}"><b>{s.capitalize()}, {m}</b><span style="color:{t[2]}">Supporting text</span><small style="color:{t[2]}">{" ".join(t)}</small></div>' for s,x in gl.items() for m,t in x.items())+'</div>'
+cols+='<h3>Huecast Glance signals</h3><div class="g3 gl">'+''.join(f'<div style="background:{t[0]};color:{t[1]}"><b>{s.capitalize()}, {m}</b><span style="color:{t[2]}">Supporting text</span><small style="color:{t[2]}">{" ".join(t)}</small></div>' for s,x in gl.items() for m,t in x.items())+'</div>'
 w=d['widget']
 sk=w['daySky']
 cols+='<h3>Widget daytime skies</h3><div class="g3 gl">'+''.join(f'<div style="background:linear-gradient(135deg,{a},{b});color:{w["ink"]["sky"]}"><b>{k}</b><small>{a} {b}</small></div>' for k,(a,b) in sk.items())+'</div>'
@@ -52,7 +52,7 @@ for k,v in dict(COLORS=cols,TYPE=typ,SPACE=spc,RADIUS=rad,ELEV=elev,MOTION=mot,C
 css=open('style.css').read()
 js='const T='+json.dumps(dict(chart=d['chart'],sky=d['widget']['daySky']))+';\n'+open('widget.js').read()+open('page.js').read()
 html=f'''<!DOCTYPE html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nimbus Design System</title>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Huecast Design System</title>
 <!-- Generated from design.md. Edit design.md and regenerate this file; do not edit it by hand. -->
 <style>
 :root{{{';'.join(root)}}}
@@ -88,12 +88,12 @@ w_+=['val glance = mapOf(']+[f'    "{k}" to ({tone(v["light"])} to {tone(v["dark
 parts.append(obj('Widget',w_))
 parts.append(obj('Space',[f'val {k} = {dp(v)}' for k,v in d['spacing'].items()]))
 parts.append(obj('Radius',[f'val {k} = {dp(v)}' for k,v in d['radius'].items()]))
-parts.append(obj('Size',[f"val hit = {dp(sz['hit'])}",f"val mark = {dp(sz['mark'])}"]+[f'val icon{k.capitalize()} = {dp(v)}' for k,v in sz['icon'].items()]+[f'val weatherIcon{k.capitalize()} = {dp(v)}' for k,v in sz['weatherIcon'].items()]+[f'val switch{k.capitalize()} = {dp(v)}' for k,v in sz['switch'].items()]))
+parts.append(obj('Size',[f"val hit = {dp(sz['hit'])}",f"val mark = {dp(sz['mark'])}"]+[f'val icon{k.capitalize()} = {dp(v)}' for k,v in sz['icon'].items()]+[f'val weatherIcon{k.capitalize()} = {dp(v)}' for k,v in sz['weatherIcon'].items()]+[f'val switch{k.capitalize()} = {dp(v)}' for k,v in sz['switch'].items()]+[f'val logo{k.capitalize()} = {dp(v)}' for k,v in sz['logo'].items()]))
 parts.append(obj('Motion',[f"const val {k} = {v['ms']}" for k,v in d['motion'].items()]))
 parts.append(obj('Chart',[f"const val dashOn = {fl(ch['dash'][0])}",f"const val dashOff = {fl(ch['dash'][1])}"]+[f'const val {k} = {fl(v)}' for k,v in ch.items() if k!='dash']))
 styles='\n'.join(f"    val {k} = style({v['size']}, {v['lineHeight']}, {v['weight']}, {v['letterSpacing']:.2f})" for k,v in T.items())
 kt=f"""// Generated from design_system/design.md by design_system/generator/gen.py. Do not edit by hand.
-package app.nimbus.ui.theme
+package app.huecast.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -102,7 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** Background, text and supporting text of a Nimbus Glance signal. */
+/** Background, text and supporting text of a Huecast Glance signal. */
 class GlanceTone(val back: Int, val text: Int, val soft: Int)
 
 object Tokens {{
@@ -110,7 +110,7 @@ object Tokens {{
 
 {chr(10).join(parts)}}}
 
-object NimbusType {{
+object HuecastType {{
     private fun style(size: Int, line: Int, weight: Int, tracking: Double) = TextStyle(
         fontFamily = Inter, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.em,
     )
@@ -118,7 +118,7 @@ object NimbusType {{
 {styles}
 }}
 """
-open('../../app/src/main/java/app/nimbus/ui/theme/Tokens.kt','w').write(kt)
+open('../../app/src/main/java/app/huecast/ui/theme/Tokens.kt','w').write(kt)
 def l(h):
  v=[int(h[i:i+2],16)/255 for i in(1,3,5)];v=[x/12.92 if x<=.04045 else((x+.055)/1.055)**2.4 for x in v];return .2126*v[0]+.7152*v[1]+.0722*v[2]
 def c(a,b):

@@ -1,6 +1,8 @@
-# Nimbus
+<img src="docs/logo/huecast.svg" width="96" alt="Huecast logo">
 
-**Know the weather in one glance.** Nimbus is an Android weather app built around clear charts, so you can see what it's like now and what's coming in a couple of seconds, from the app or from a widget on your Home Screen.
+# Huecast
+
+**Know the weather in one glance.** Huecast is an Android weather app built around clear charts, so you can see what it's like now and what's coming in a couple of seconds, from the app or from a widget on your Home Screen.
 
 It's free, with no account, no ads and no API key.
 
@@ -55,24 +57,24 @@ It's free, with no account, no ads and no API key.
 
 There are three widgets, and you can resize each one from a small tile to most of the screen.
 
-**Nimbus Hourly** shows the current weather and the next hours, plus a list of the coming days with the chance of rain and wind when large, and humidity when there is room.
+**Huecast Hourly** shows the current weather and the next hours, plus a list of the coming days with the chance of rain and wind when large, and humidity when there is room.
 
-<img src="docs/screenshots/hourly_sizes.png" width="820" alt="Nimbus Hourly at five sizes, from 2x2 to 4x4">
+<img src="docs/screenshots/hourly_sizes.png" width="820" alt="Huecast Hourly at five sizes, from 2x2 to 4x4">
 
-**Nimbus Daily** shows the current weather and the coming days: a line of highs, a line of lows, and the chance of rain. Taller sizes add wind, humidity, air quality, sunrise, sunset and bars for the amount of rain.
+**Huecast Daily** shows the current weather and the coming days: a line of highs, a line of lows, and the chance of rain. Taller sizes add wind, humidity, air quality, sunrise, sunset and bars for the amount of rain.
 
-<img src="docs/screenshots/daily_sizes.png" width="820" alt="Nimbus Daily at five sizes, from 2x2 to 4x4">
+<img src="docs/screenshots/daily_sizes.png" width="820" alt="Huecast Daily at five sizes, from 2x2 to 4x4">
 
-On the medium size, touching the chart of Nimbus Hourly or Daily switches between hours and days. Touching anywhere else opens the app.
+On the medium size, touching the chart of Huecast Hourly or Daily switches between hours and days. Touching anywhere else opens the app.
 
-**Nimbus Glance** says what is coming in the next 12 hours in one or two lines, and its background colour shows which kind: red for severe official warnings, amber for gusts from 50 km/h, blue for rain, orange for 32° or more, violet for a drop of 6° within 3 hours, and neutral when nothing is coming. It goes from 2x1 to 4x4, where it adds a chart: rain and wind when either is coming, temperature otherwise, or always the one you pick. You choose the alerts and the chart when you add it, and can change them later in Settings > Widgets.
+**Huecast Glance** says what is coming in the next 12 hours in one or two lines, and its background colour shows which kind: red for severe official warnings, amber for gusts from 50 km/h, blue for rain, orange for 32° or more, violet for a drop of 6° within 3 hours, and neutral when nothing is coming. It goes from 2x1 to 4x4, where it adds a chart: rain and wind when either is coming, temperature otherwise, or always the one you pick. You choose the alerts and the chart when you add it, and can change them later in Settings > Widgets.
 
-<img src="docs/screenshots/glance_sizes.png" width="820" alt="Nimbus Glance at five sizes, with rain and gusts coming">
+<img src="docs/screenshots/glance_sizes.png" width="820" alt="Huecast Glance at five sizes, with rain and gusts coming">
 
 <p>
-  <img src="docs/screenshots/glance_warning.png" width="266" alt="Nimbus Glance in red for a severe warning">
-  <img src="docs/screenshots/glance_heat.png" width="266" alt="Nimbus Glance in orange for heat">
-  <img src="docs/screenshots/glance_calm.png" width="266" alt="Nimbus Glance when nothing is coming">
+  <img src="docs/screenshots/glance_warning.png" width="266" alt="Huecast Glance in red for a severe warning">
+  <img src="docs/screenshots/glance_heat.png" width="266" alt="Huecast Glance in orange for heat">
+  <img src="docs/screenshots/glance_calm.png" width="266" alt="Huecast Glance when nothing is coming">
 </p>
 
 The background can follow the weather, or be plain dark or light:
@@ -91,12 +93,14 @@ Widgets show your current location (the last one the app saw), or your first sav
 
 Requires Android 8.0 (API 26) or newer.
 
-1. Download [`Nimbus.apk`](Nimbus.apk) on your phone (use the "Download raw file" button on GitHub).
+1. Download [`Huecast.apk`](Huecast.apk) on your phone (use the "Download raw file" button on GitHub).
 2. Open it. When Android asks, allow installing apps from your browser or file manager ("Install unknown apps").
-3. Open Nimbus and allow location access to see your local weather. You can skip it and search for a city instead.
-4. For widgets: long-press the Home Screen, choose Widgets, and look for Nimbus.
+3. Open Huecast and allow location access to see your local weather. You can skip it and search for a city instead.
+4. For widgets: long-press the Home Screen, choose Widgets, and look for Huecast.
 
 The APK is signed with a debug key, so it is not on the Play Store and cannot be updated over a Play Store version. To update, install a newer APK over it.
+
+Huecast was called Nimbus until December 2026. Android treats it as a new app, so it does not update an installed Nimbus: add your cities and widgets again, then uninstall Nimbus.
 
 ### Permissions
 
@@ -108,7 +112,7 @@ The APK is signed with a debug key, so it is not on the Play Store and cannot be
 
 ## Privacy
 
-Nimbus has no account, analytics or ads. Forecasts and city searches go to [Open-Meteo](https://open-meteo.com) (no API key) and alerts to the National Weather Service or MeteoAlarm. Those requests contain the coordinates of the place you are looking at, and your search text when you search for a city. Saved cities and settings stay on the phone.
+Huecast has no account, analytics or ads. Forecasts and city searches go to [Open-Meteo](https://open-meteo.com) (no API key) and alerts to the National Weather Service or MeteoAlarm. Those requests contain the coordinates of the place you are looking at, and your search text when you search for a city. Saved cities and settings stay on the phone.
 
 ## Data sources
 
@@ -136,7 +140,7 @@ Requires JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `loca
 
 ## Project layout
 
-Kotlin, Jetpack Compose and Glance, with hand-written dependency injection (no Hilt or Room). Package `app.nimbus`.
+Kotlin, Jetpack Compose and Glance, with hand-written dependency injection (no Hilt or Room). Package `app.huecast`.
 
 - `domain/` models, weather code mapping, units, moon phase, summary sentences
 - `data/` Open-Meteo and alerts clients, settings (DataStore), location, repository with file cache

@@ -8,13 +8,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:name=".NimbusApp"
+        android:name=".HuecastApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Nimbus">
+        android:theme="@style/Theme.Huecast">
 
         <activity
             android:name=".MainActivity"
@@ -28,7 +28,7 @@
         </activity>
 
         <receiver
-            android:name=".widget.NimbusWidgetReceiver"
+            android:name=".widget.HuecastWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_name">
             <intent-filter>
@@ -50,7 +50,7 @@
         <activity
             android:name=".widget.ForecastConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.Nimbus">
+            android:theme="@style/Theme.Huecast">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -59,7 +59,7 @@
         <activity
             android:name=".widget.OutlookConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.Nimbus">
+            android:theme="@style/Theme.Huecast">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
