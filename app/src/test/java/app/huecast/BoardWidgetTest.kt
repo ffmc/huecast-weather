@@ -12,6 +12,7 @@ import app.huecast.domain.ColorSet
 import app.huecast.ui.preview.SampleData
 import app.huecast.ui.components.BoardColors
 import app.huecast.widget.BoardDrawing
+import app.huecast.widget.BoardWidget
 import app.huecast.widget.TextScale
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -138,6 +139,37 @@ class BoardWidgetTest {
             }
         }
         sheet.captureRoboImage("screenshots/board_windy_days.png")
+    }
+
+    /** From 6 to 7 degrees the line goes up, also when the change is under half a degree. */
+    @Test fun smallChanges() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val b = SampleData.rainy()
+        val first = b.hourly.indexOfFirst { it.time > SampleData.NOW }
+        val sheet = Bitmap.createBitmap(1720, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+        listOf(listOf(6.3, 6.3, 6.4, 6.6, 6.7), listOf(6.0, 6.0, 8.0, 10.0, 12.0)).forEachIndexed { i, temps ->
+            val model = widgetModel(b.copy(hourly = b.hourly.mapIndexed { k, hour -> temps.getOrNull(k - first)?.let { hour.copy(temperature = it) } ?: hour }))
+            canvas.save()
+            canvas.translate(10f + 425 * i, 10f)
+            BoardDrawing(context, canvas, false, TextScale(1f, context.resources.displayMetrics), 414f, 180f).draw(model, false)
+            canvas.restore()
+        }
+        sheet.captureRoboImage("screenshots/board_small_changes.png")
+    }
+
+    /** A touch on the forecast swaps it, and the rest of the widget opens the app. */
+    @Test fun touchSwaps() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        fun shown(w: Float, h: Float) = BoardWidget.view(context, 7, widgetModel(SampleData.rainy()), w, h).apply(context, android.widget.FrameLayout(context))
+        fun swap(view: android.view.View) = view.findViewById<android.view.View>(R.id.board_swap)
+        val medium = shown(414f, 180f)
+        assertEquals("Show days", swap(medium).contentDescription)
+        assertEquals(true, medium.findViewById<android.view.View>(R.id.board_forecast).paddingLeft > 0)
+        assertEquals(true, swap(medium).hasOnClickListeners() && medium.findViewById<android.view.View>(R.id.board_image).hasOnClickListeners())
+        BoardWidget.swap(context, 7)
+        assertEquals("Show hours", swap(shown(414f, 180f)).contentDescription)
+        assertEquals("with both shown there is nothing to swap", android.view.View.GONE, shown(414f, 428f).findViewById<android.view.View>(R.id.board_forecast).visibility)
     }
 
     /** Chance and amount that disagree, as in real forecasts, with the warmest hour in the middle. */

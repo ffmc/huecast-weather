@@ -14,7 +14,7 @@ enum class Signal(val label: String) {
 /** One thing that is coming. [words] get shorter, [note] adds to the first of them, and it holds from [start] to [end]. */
 class OutlookLine(val signal: Signal, val words: List<String>, val note: String? = null, val start: Long = 0, val end: Long = 0, val snow: Boolean = false, val hazard: Hazard = Hazard.Other, val severity: Severity = Severity.Unknown)
 
-class OutlookHour(val start: Long, val temperature: Double, val rain: Double, val likely: Boolean, val gust: Double, val wind: Double, val direction: Int, val snow: Boolean) {
+class OutlookHour(val start: Long, val temperature: Double, val rain: Double, val likely: Boolean, val gust: Double, val wind: Double, val direction: Int, val snow: Boolean, val chance: Int = 0) {
     val end get() = start + 3600
 }
 
@@ -60,7 +60,7 @@ class Outlook(
                 OutlookHour(
                     it.time, current?.takeIf { i == 0 } ?: it.temperature, it.precipitation,
                     if (hasChance) it.precipProbability >= CHANCE else it.precipitation >= Intensity.LIGHT,
-                    it.windGust, it.windSpeed, it.windDirection, it.condition.isSnow,
+                    it.windGust, it.windSpeed, it.windDirection, it.condition.isSnow, it.precipProbability,
                 )
             }
             val end = hours.lastOrNull()?.end ?: now

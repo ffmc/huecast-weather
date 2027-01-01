@@ -83,6 +83,9 @@ internal fun windWords(kmh: Double, gust: Double): List<String> = when (Tokens.S
 }
 /** The most dp a degree takes on the app's curve. */
 private const val STEEPEST = 12f
+
+/** The fewest degrees, in Celsius, that the chart's height covers. */
+private const val LEAST_SPAN = 3.0
 internal const val READABLE = 4.5
 /** Contrast for text from [LARGE_TEXT] sp. */
 internal const val READABLE_LARGE = 3.0
@@ -441,7 +444,9 @@ internal open class BlockPainter(
         val low = lows?.min() ?: cells.minOf { it.temperature }
         val room = end - first - numberRow
         val drop = if (lows != null) room else (room * .5f).coerceAtLeast(0f)
-        fun y(t: Double) = if (high - low < .5) first else first + drop * ((high - t) / (high - low)).toFloat()
+        // By the numbers shown, so a number that changes always moves the line, and a small change stays small.
+        val span = maxOf(units.tempValue(high) - units.tempValue(low), units.tempValue(LEAST_SPAN) - units.tempValue(0.0))
+        fun y(t: Double) = first + drop * (units.tempValue(high) - units.tempValue(t)) / span
         // Highs keep room for their number above the lows, and lows for theirs above the end.
         val highY = cells.map { if (lows != null) minOf(y(it.temperature), end - numberRow * 2) else y(it.temperature) }
         val lowY = lows?.mapIndexed { i, it -> y(it).coerceIn(highY[i] + numberRow, end - numberRow) }

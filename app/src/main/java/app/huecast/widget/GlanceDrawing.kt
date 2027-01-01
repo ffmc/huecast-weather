@@ -14,6 +14,7 @@ import app.huecast.ui.components.BoardColors
 import app.huecast.ui.components.GAP
 import app.huecast.ui.components.LARGE_TEXT
 import app.huecast.ui.components.SPACE
+import app.huecast.ui.components.STRONG
 import app.huecast.ui.components.WET
 import app.huecast.ui.components.dayCell
 import app.huecast.ui.components.hazardMark
@@ -84,28 +85,59 @@ internal class GlanceDrawing(
             words(line, PAD_X, padY + tall + gap + size * .67f, full, sentence)
             row(line, PAD_X, h - padY - under - blocks, full, blocks, named = true)
         }
-        return (listOfNotNull(place, now, line.words.first(), line.note) + m.outlook.week.take(days).map { "${it.name} ${if (it.wet) "rain" else it.point.condition.label}" }).joinToString(", ")
+        return (listOfNotNull(place, now, line.words.first(), highest(line), line.note) + m.outlook.week.take(days).map { "${it.name} ${if (it.wet) "${it.point.precipProbability}% rain" else it.point.condition.label}" }).joinToString(", ")
     }
 
     /** The days of a quiet week, or the next 12 hours, with their names below. */
-    private fun row(line: OutlookLine, x: Float, y: Float, width: Float, height: Float, named: Boolean, most: Int = 7) {
+    private fun row(line: OutlookLine, x: Float, y: Float, width: Float, room: Float, named: Boolean, most: Int = 7) {
         val week = m.outlook.week
+        // Strong wind that the sentence is not about has its arrows below the blocks, which get lower to make room.
+        val gusty = m.outlook.hours.indices.filter { m.outlook.hours[it].let { h -> windStep(h.wind, h.gust) >= STRONG } }
+        fun arrows(windy: Boolean) = if (windy && room >= row * 2) row else 0f
         if (week.isEmpty()) {
             if (m.outlook.hours.isEmpty()) return
+            val arrows = arrows(gusty.isNotEmpty() && line.signal != Signal.Gusts && line.signal != Signal.Warning)
+            val height = room - arrows
+            val each = column(width)
             if (line.signal in TEMPERATURES) steps(x, y, width, height)
-            else m.outlook.hours.forEachIndexed { i, hour -> fallBlock(x + i * (column(width) + GAP), y, column(width), height, color(line, hour)) }
-            if (named) times(x, y + height + GAP + axis * .65f, width)
+            else m.outlook.hours.forEachIndexed { i, hour ->
+                val color = color(line, hour)
+                fallBlock(x + i * (each + GAP), y, each, height, color)
+                if (line.signal == Signal.Rain && color != c.quiet) chance(hour.chance, x + i * (each + GAP), y, each, height, color)
+            }
+            if (arrows > 0) m.outlook.hours[gusty.maxBy { m.outlook.hours[it].gust }].let {
+                val step = windStep(it.wind, it.gust)
+                val from = x + gusty.first() * (each + GAP)
+                val to = x + gusty.last() * (each + GAP) + each
+                val wide = windWidth(step)
+                wind(step, it.direction, ((from + to - wide) / 2).coerceIn(x, x + width - wide), y + height + GAP / 2, wide, row)
+            }
+            if (named) times(x, y + room + GAP + axis * .65f, width)
             return
         }
         val narrowest = week.maxOf { width(it.name, axis) }
         days = ((width + GAP) / (narrowest + GAP)).toInt().coerceIn(1, minOf(most, week.size))
         val each = (width - GAP * (days - 1)) / days
+        val cells = week.take(days).map { dayCell(it.point, it.strip, it.name, m.units, night = it.night) }
+        val arrows = arrows(cells.any { it.step >= STRONG })
+        val height = room - arrows
         week.take(days).forEachIndexed { i, day ->
             val left = x + i * (each + GAP)
-            val cell = dayCell(day.point, day.strip, day.name, m.units, night = day.night)
-            if (cell.wet) fallBlock(left, y, each, height, c.falling(cell.likely, cell.snow)) else skyBlock(left, y, each, height, cell.sky, cell.day)
-            if (named) label(day.name, left + each / 2, y + height + GAP + axis * .65f, axis, if (i == 0) c.ink else c.secondary, align = Paint.Align.CENTER)
+            val cell = cells[i]
+            if (cell.wet) c.falling(cell.likely, cell.snow).let {
+                fallBlock(left, y, each, height, it)
+                chance(cell.chance, left, y, each, height, it)
+            } else skyBlock(left, y, each, height, cell.sky, cell.day)
+            if (arrows > 0 && cell.step >= STRONG) minOf(each, windWidth(cell.step)).let { wind(cell.step, cell.direction, left + (each - it) / 2, y + height + GAP / 2, it, row) }
+            if (named) label(day.name, left + each / 2, y + room + GAP + axis * .65f, axis, if (i == 0) c.ink else c.secondary, align = Paint.Align.CENTER)
         }
+    }
+
+    /** The chance of rain in its block, where it fits. */
+    private fun chance(chance: Int, x: Float, y: Float, w: Float, h: Float, back: Int) {
+        val said = "$chance%"
+        if (chance == 0 || h < row || width(said, axis) > w - 1) return
+        label(said, x + w / 2, y + h / 2, axis, if (back == c.snow) c.onSnow else c.on(back), align = Paint.Align.CENTER)
     }
 
     private fun column(width: Float) = (width - GAP * 11) / 12
@@ -147,7 +179,13 @@ internal class GlanceDrawing(
     private fun words(line: OutlookLine, x: Float, y: Float, room: Float, step: Int) {
         val sizes = (Tokens.Widget.glanceSentenceSizes.drop(step) + Tokens.Widget.smallSize + Tokens.Widget.axisSize).map { fs.dp(it) }
         val whole = if (line.signal == Signal.Calm) line.words else line.words.dropLast(1)
-        for (size in sizes) whole.firstOrNull { width(it, size, true) <= room }?.let { return label(it, x, y, size, c.ink, true) }
+        for (size in sizes) whole.firstOrNull { width(it, size, true) <= room }?.let {
+            label(it, x, y, size, c.ink, true)
+            val chance = highest(line) ?: return
+            val small = fs.dp(Tokens.Widget.metricSize)
+            if (width(it, size, true) + SPACE * 2 + width(chance, small) <= room) label(chance, x + room, y, small, c.secondary, align = Paint.Align.RIGHT)
+            return
+        }
         for (size in sizes) {
             val lead = signWidth(line, size) + SPACE * 1.5f
             if (lead + width(line.words.last(), size, true) > room) continue
@@ -156,6 +194,10 @@ internal class GlanceDrawing(
         }
         if (signWidth(line, sizes.last()) <= room) sign(line, x, y, sizes.last())
     }
+
+    /** The highest chance of the rain the sentence is about, as an hour's block is too narrow for its own on most sizes. */
+    private fun highest(line: OutlookLine) = m.outlook.hours.takeIf { line.signal == Signal.Rain && column(w - PAD_X * 2) <= width("100%", axis) }
+        ?.filter { it.end > line.start && it.start < line.end }?.maxOfOrNull { it.chance }?.takeIf { it > 0 }?.let { "$it%" }
 
     private fun arrows(line: OutlookLine) = m.outlook.hours.filter { it.gust >= app.huecast.domain.Outlook.GUST && it.end > line.start }.maxByOrNull { it.gust }
 

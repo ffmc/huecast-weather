@@ -63,7 +63,7 @@ class GlanceWidgetTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val snow = wetAndWindy().let { b -> b.copy(hourly = b.hourly.map { if (it.precipitation > 0) it.copy(weatherCode = 73) else it }) }
     private val kinds = listOf(
-        "rain and gusts" to wetAndWindy(), "warning" to ahead(rain = true, gust = 80.0, warning = true), "gusts" to ahead(gust = 75.0), "calm" to ahead(),
+        "rain and gusts" to wetAndWindy(), "warning" to ahead(rain = true, gust = 80.0, warning = true), "gusts" to ahead(gust = 75.0), "calm" to ahead().let { b -> b.copy(daily = b.daily.mapIndexed { i, d -> if (i == 3 || i == 5) d.copy(gustMax = 65.0) else d }) },
         "heat" to hot(), "drop" to ahead(evening = 9.0), "snow" to snow, "no data" to ahead().copy(hourly = emptyList(), minutely = emptyList()),
     )
 

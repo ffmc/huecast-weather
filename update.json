@@ -1,9 +1,11 @@
 {
-  "versionCode": 19,
-  "versionName": "1.11.2",
-  "size": 3607324,
-  "sha256": "6637469e0fd550a0ddffcf57cf56d1ecad95db4b0b202eb92d1a19066a571cad",
+  "versionCode": 20,
+  "versionName": "1.11.3",
+  "size": 3607925,
+  "sha256": "ceee251247db6e1830040e69d4b985a1b3fa303093a98e663b798bea81e95757",
   "changes": [
-    "In the Huecast widget, strong wind is below the sky of each day, so the temperatures keep their full width"
+    "The Huecast widget swaps hours and days much faster",
+    "A change of one degree shows in the height of the temperature chart",
+    "Huecast Glance shows the chance of rain, and arrows for strong wind"
   ]
 }

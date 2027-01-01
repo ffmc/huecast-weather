@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.LocalContext
 import androidx.glance.layout.size
@@ -97,7 +96,11 @@ internal class TextScale(val rows: Float, private val metrics: DisplayMetrics) {
 internal const val LARGE = 1.3f
 
 @Composable
-internal fun textScale() = LocalContext.current.resources.let { TextScale(it.configuration.fontScale.coerceAtLeast(1f), it.displayMetrics) }
+internal fun textScale() = textScale(LocalContext.current)
+
+internal fun textScale(context: Context) = context.resources.let { TextScale(it.configuration.fontScale.coerceAtLeast(1f), it.displayMetrics) }
+
+internal fun isNight(context: Context) = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 /** Measured at 100 px, because letter widths are rounded at small sizes. */
 internal fun textWidth(text: String, fs: TextScale, size: Int = Tokens.Widget.metricSize, medium: Boolean = false) = Paint().apply {
@@ -106,5 +109,3 @@ internal fun textWidth(text: String, fs: TextScale, size: Int = Tokens.Widget.me
 }.measureText(text) * fs.dp(size) / 100
 
 internal val REFRESH_KEY = longPreferencesKey("refreshed")
-/** Whether the widget shows days in place of hours. */
-internal val SWAPPED_KEY = booleanPreferencesKey("swapped")

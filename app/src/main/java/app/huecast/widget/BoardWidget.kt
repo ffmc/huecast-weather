@@ -1,109 +1,118 @@
 package app.huecast.widget
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
-import android.content.res.Configuration
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.Preferences
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.currentState
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.width
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
 import app.huecast.MainActivity
+import app.huecast.R
 import app.huecast.graph
+import kotlinx.coroutines.launch
 
-/** This moment on the left, the forecast on the right, drawn on one bitmap. */
-class BoardWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+private const val SWAP = "app.huecast.SWAP_BOARD"
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = WidgetData.load(context, fetch = false) ?: WidgetData.load(context)
-        val settings = context.graph.settings
-        provideContent {
-            val current by settings.settings.collectAsState(initial = null)
-            val state = currentState<Preferences>()
-            var model by remember { mutableStateOf(first) }
-            LaunchedEffect(current, state[REFRESH_KEY]) {
-                if (current != null) WidgetData.load(context)?.let { model = it }
-            }
-            Content(model, state[SWAPPED_KEY] ?: false)
-        }
+/**
+ * This moment on the left, the forecast on the right, drawn on one bitmap. Made without Glance, which starts a background
+ * session before it answers a touch.
+ */
+object BoardWidget {
+    private fun swapped(context: Context) = context.getSharedPreferences("board", Context.MODE_PRIVATE)
+    private fun days(context: Context, id: Int) = swapped(context).getBoolean("$id", false)
+
+    fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, BoardWidgetReceiver::class.java))
+
+    fun swap(context: Context, id: Int) = swapped(context).edit().putBoolean("$id", !days(context, id)).apply()
+
+    fun forget(context: Context, ids: IntArray) = swapped(context).edit().apply { ids.forEach { remove("$it") } }.apply()
+
+    /** Draws [ids] with the stored forecast at once, and again if there was a newer one to fetch. */
+    suspend fun update(context: Context, ids: IntArray = ids(context)) {
+        if (ids.isEmpty()) return
+        val stored = WidgetData.load(context, fetch = false)
+        if (stored != null) draw(context, ids, stored)
+        val fresh = WidgetData.load(context)
+        if (fresh == null || fresh.bundle !== stored?.bundle) draw(context, ids, fresh)
     }
 
-    @Composable
-    internal fun Content(model: WidgetModel?, days: Boolean) {
-        val size = LocalSize.current
-        val resources = LocalContext.current.resources
-        val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-        val density = resources.displayMetrics.density
-        val w = size.width.value
-        val h = size.height.value
+    suspend fun drawStored(context: Context, id: Int) = draw(context, intArrayOf(id), WidgetData.load(context, fetch = false))
+
+    private fun draw(context: Context, ids: IntArray, model: WidgetModel?) {
+        val manager = AppWidgetManager.getInstance(context)
+        for (id in ids) manager.updateAppWidget(id, views(context, id, model, manager.getAppWidgetOptions(id)))
+    }
+
+    private fun views(context: Context, id: Int, model: WidgetModel?, options: Bundle): RemoteViews {
+        fun at(w: String, h: String) = view(context, id, model, options.getInt(w).toFloat(), options.getInt(h).toFloat())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().distinct()
+            if (sizes.isNotEmpty()) return RemoteViews(sizes.associateWith { view(context, id, model, it.width, it.height) })
+        }
+        return RemoteViews(
+            at(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            at(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+        )
+    }
+
+    /** One widget at [w] by [h] dp. Touching the forecast swaps hours and days, and the rest opens the app. */
+    internal fun view(context: Context, id: Int, model: WidgetModel?, w: Float, h: Float): RemoteViews {
+        val density = context.resources.displayMetrics.density
+        val days = days(context, id)
         val bitmap = Bitmap.createBitmap((w * density).toInt().coerceAtLeast(1), (h * density).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val drawing = BoardDrawing(LocalContext.current, Canvas(bitmap).apply { scale(density, density) }, light, textScale(), w, h)
-        val description = drawing.draw(model, days)
-        val open = GlanceModifier.clickable(actionStartActivity<MainActivity>())
-        val swap = GlanceModifier.clickable(actionRunCallback<SwapBoardAction>()).semantics { contentDescription = if (days) "Show hours" else "Show days" }
-        Box(GlanceModifier.fillMaxSize()) {
-            Image(ImageProvider(bitmap), contentDescription = description, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
-            when {
-                model == null || drawing.both || drawing.alone -> Box(open.fillMaxSize()) {}
-                drawing.stacked -> Column(GlanceModifier.fillMaxSize()) {
-                    Box(open.fillMaxWidth().height(drawing.forecastTop.dp)) {}
-                    Box(swap.fillMaxWidth().defaultWeight()) {}
-                }
-                else -> Row(GlanceModifier.fillMaxSize()) {
-                    Box(open.width(drawing.forecastLeft.dp).fillMaxHeight()) {}
-                    Box(swap.defaultWeight().fillMaxHeight()) {}
-                }
-            }
+        val drawing = BoardDrawing(context, Canvas(bitmap).apply { scale(density, density) }, !isNight(context), textScale(context), w, h)
+        val said = drawing.draw(model, days)
+        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return RemoteViews(context.packageName, R.layout.widget_board).apply {
+            setImageViewBitmap(R.id.board_image, bitmap)
+            setContentDescription(R.id.board_image, said)
+            setOnClickPendingIntent(R.id.board_image, open)
+            val swaps = model != null && !drawing.both && !drawing.alone
+            setViewVisibility(R.id.board_forecast, if (swaps) View.VISIBLE else View.GONE)
+            if (!swaps) return@apply
+            val left = if (drawing.stacked) 0f else drawing.forecastLeft
+            val top = if (drawing.stacked) drawing.forecastTop else 0f
+            setViewPadding(R.id.board_forecast, (left * density).toInt(), (top * density).toInt(), 0, 0)
+            setContentDescription(R.id.board_swap, if (days) "Show hours" else "Show days")
+            val swap = Intent(context, BoardWidgetReceiver::class.java).setAction(SWAP).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            setOnClickPendingIntent(R.id.board_swap, PendingIntent.getBroadcast(context, id, swap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
     }
 }
 
-class SwapBoardAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        updateAppWidgetState(context, glanceId) { it[SWAPPED_KEY] = !(it[SWAPPED_KEY] ?: false) }
-        BoardWidget().update(context, glanceId)
+class BoardWidgetReceiver : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != SWAP) return super.onReceive(context, intent)
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        BoardWidget.swap(context, id)
+        draw(context, intArrayOf(id))
     }
-}
 
-class BoardWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = BoardWidget()
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        draw(context, ids)
         WidgetScheduler.refreshNow(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = draw(context, intArrayOf(id))
+
+    override fun onDeleted(context: Context, ids: IntArray) = BoardWidget.forget(context, ids)
+
+    private fun draw(context: Context, ids: IntArray) {
+        val pending = goAsync()
+        context.graph.scope.launch {
+            try {
+                ids.forEach { BoardWidget.drawStored(context, it) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

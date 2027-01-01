@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import app.huecast.R
 import app.huecast.data.ThemeMode
@@ -96,7 +95,7 @@ class ForecastConfigActivity : ComponentActivity() {
                         saving = true
                         lifecycleScope.launch {
                             // Android sends no first update to a widget with a setup screen.
-                            BoardWidget().update(this@ForecastConfigActivity, GlanceAppWidgetManager(this@ForecastConfigActivity).getGlanceIdBy(widgetId))
+                            BoardWidget.update(this@ForecastConfigActivity, intArrayOf(widgetId))
                             setResult(RESULT_OK, result)
                             finish()
                         }
