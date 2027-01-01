@@ -392,17 +392,20 @@ class ScreenshotTest {
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetWindDay() {
         sheet(HomeCard.Wind, name = "sheet_wind_day_light", dark = false, touch = "Tue")
-        compose.onNodeWithText("Tuesday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("· Tuesday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("Tuesday, hour by hour").assertExists()
     }
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetAirQualityDay() {
         sheet(HomeCard.AirQuality, name = "sheet_airquality_day_light", dark = false, touch = "Thu")
-        compose.onNodeWithText("Thursday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("· Thursday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("Thursday, hour by hour").assertExists()
     }
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetPollenDay() {
         sheet(HomeCard.Pollen, name = "sheet_pollen_day_light", dark = false, touch = "Wed")
-        compose.onNodeWithText("Wednesday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("· Wednesday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("Wednesday, hour by hour").assertExists()
         compose.onNodeWithText("Thu").assertDoesNotExist()
     }
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")

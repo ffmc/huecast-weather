@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,10 +58,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
 import app.huecast.domain.AirQuality
 import app.huecast.domain.ColorSet
 import app.huecast.ui.theme.LocalColorSet
+import app.huecast.ui.theme.LocalHuecastColors
 import kotlin.math.abs
 
 private val sheetCards = setOf(
@@ -73,6 +78,8 @@ fun hasSheet(card: HomeCard) = card in sheetCards
 fun hasSheet(card: HomeCard, bundle: WeatherBundle, now: Long) =
     hasSheet(card) && (card != HomeCard.AirQuality || bundle.air?.europeanAqi != null) &&
         (card == HomeCard.Sun || card == HomeCard.Moon || bundle.hourly.any { it.time + 3600 > now })
+
+private const val NEXT = "Next 24 hours"
 
 /** The next 24 hours, or a day when [date] is set, in the row above the chart. */
 private class Period(val date: Long?, val name: String, val value: String, val color: Color, val wind: Pair<Int, Int>? = null)
@@ -89,6 +96,8 @@ private class SheetData(
     /** The direction of the arrows above the levels of the wind. */
     val arrows: Int? = null,
     val extra: (@Composable () -> Unit)? = null,
+    /** The hours in the chart when no day is chosen. */
+    val span: String = NEXT,
     val chart: (@Composable () -> Unit)?,
 )
 
@@ -120,11 +129,14 @@ fun DetailSheetContent(card: HomeCard, bundle: WeatherBundle, now: Long, modifie
         if (data.about != null) Text(data.about, style = HuecastType.body, color = c.textSecondary)
         Spacer(Modifier.height(Tokens.Space.md))
         if (periods.size > 1) {
-            PeriodRow(periods, day) { picked = it }
-            Spacer(Modifier.height(Tokens.Space.lg))
+            PeriodRow(periods, day, joined = data.chart != null) { picked = it }
+            if (data.chart == null) Spacer(Modifier.height(Tokens.Space.lg))
         }
         data.chart?.let {
-            it()
+            if (periods.size > 1) HoursPanel(
+                if (day == null) data.span else time.weekday(day + 12 * 3600, short = false), data.span == NEXT && day == null,
+                first = day == periods.first().date, last = day == periods.last().date, it,
+            ) else it()
             Spacer(Modifier.height(Tokens.Space.lg))
         }
         data.facts.forEachIndexed { i, (k, v) ->
@@ -157,19 +169,43 @@ private fun Arrows(winds: List<Pair<Int, Int>>) {
     }
 }
 
-/** The next 24 hours and the days after today, each with its value. Touching one shows it in the chart. Scrolls when they do not fit. */
+/** The chart of the chosen tab, on a panel joined to it, under the name of its day. Square where the [first] or [last] tab meets its corner. */
 @Composable
-private fun PeriodRow(periods: List<Period>, selected: Long?, onSelect: (Long?) -> Unit) {
+private fun HoursPanel(name: String, whole: Boolean, first: Boolean, last: Boolean, chart: @Composable () -> Unit) {
+    val c = Huecast.colors
+    val r = Tokens.Radius.sm
+    val square = 0.dp
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(if (first) square else r, if (last) square else r, r, r)).background(c.surfaceRaised)
+            .padding(horizontal = Tokens.Space.sm, vertical = Tokens.Space.md),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm),
+    ) {
+        Text(
+            buildAnnotatedString {
+                append(name)
+                if (!whole) withStyle(SpanStyle(color = c.textSecondary)) { append(", hour by hour") }
+            },
+            style = HuecastType.label, color = c.text,
+        )
+        CompositionLocalProvider(LocalHuecastColors provides c.copy(surface = c.surfaceRaised, surfaceRaised = c.surface)) { Column { chart() } }
+    }
+}
+
+/** The next 24 hours and the days after today as tabs, each with its value. Touching one shows its hours below, [joined] to it. Scrolls when they do not fit. */
+@Composable
+private fun PeriodRow(periods: List<Period>, selected: Long?, joined: Boolean, onSelect: (Long?) -> Unit) {
     val c = Huecast.colors
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widest = periods.maxOf { maxOf(measurer.measure(it.value, HuecastType.label).size.width, measurer.measure(it.name, HuecastType.small).size.width) }
         val column = maxOf(maxWidth / periods.size, with(LocalDensity.current) { widest.toDp() } + Tokens.Space.md)
+        val r = Tokens.Radius.sm
+        val shape = if (joined) RoundedCornerShape(topStart = r, topEnd = r) else RoundedCornerShape(r)
         Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup()) {
             periods.forEach { p ->
                 val on = p.date == selected
                 Column(
-                    Modifier.width(column).padding(horizontal = 1.dp).clip(RoundedCornerShape(Tokens.Radius.sm))
+                    Modifier.width(column).clip(shape)
                         .background(if (on) c.surfaceRaised else Color.Transparent)
                         .selectable(on, role = Role.Tab) { onSelect(p.date) }
                         .heightIn(min = Tokens.Size.hit).padding(Tokens.Space.xs),
@@ -307,6 +343,7 @@ private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Lo
                 },
                 listOf("Sun protection" to if (exposed.isEmpty()) "Not needed" else "${time.hour(exposed.first().time)}–${time.hour(exposed.last().time + 3600)}"),
                 bands = uvBands(palette), level = value, start = { "${it.roundToInt()}" },
+                span = if (midnight > now) "Tomorrow" else "Today",
                 chart = if (day.size < 2 || top.uvIndex < .5) null else chart {
                     UvChart(day.map { it.uvIndex }, day.map { time.hour(it.time) }, day.indexOfFirst { it.time == ahead[0].time }.takeIf { it >= 0 })
                 },

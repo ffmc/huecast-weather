@@ -1,11 +1,10 @@
 {
-  "versionCode": 20,
-  "versionName": "1.11.3",
+  "versionCode": 21,
+  "versionName": "1.11.4",
   "size": 3607925,
-  "sha256": "ceee251247db6e1830040e69d4b985a1b3fa303093a98e663b798bea81e95757",
+  "sha256": "9436255a491c07523c3739ed9c419ab7d0260e4b33ed635c2555476e85ac5890",
   "changes": [
-    "The Huecast widget swaps hours and days much faster",
-    "A change of one degree shows in the height of the temperature chart",
-    "Huecast Glance shows the chance of rain, and arrows for strong wind"
+    "On the page behind a card, the days are tabs joined to the chart with their hours",
+    "In the Huecast widget, rain on another day has its day, such as Sat 13:00"
   ]
 }

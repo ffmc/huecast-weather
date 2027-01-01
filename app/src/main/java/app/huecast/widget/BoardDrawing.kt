@@ -99,7 +99,8 @@ internal class BoardDrawing(
         val direction = if (m.stale) hour?.windDirection ?: now.windDirection else now.windDirection
         val falling = if (m.stale) hour?.precipitation ?: 0.0 else now.precipitation
         val snowing = (if (falling >= WET) m.condition else m.hours.drop(1).take(24).firstOrNull { it.precipitation >= WET }?.condition)?.isSnow == true
-        val (rain) = rainSoon(falling, m.condition, m.hours.drop(1), m.time::hour)
+        val rain = rainSoon(falling, m.condition, m.hours.drop(1), m.now, m.time)
+        val soon = rain.drop(1)
         val gust = if (m.stale) hour?.windGust ?: 0.0 else now.windGust
         val step = windStep(speed, gust)
         val kind = sky(m.condition, hour?.cloudCover)
@@ -131,7 +132,8 @@ internal class BoardDrawing(
                 name(if (m.condition == Condition.Thunderstorm) listOf(said, "Thunder") else listOf(said), from, 0)
             }
             icon(mark, x + lead / 2, line(1), metric * 1.3f, c.secondary)
-            name(listOf(rain.last()), from, 1)
+            // Without its hour only where it does not fit in the small size either.
+            name(soon.filter { width(it, axis) <= x + width - from }.take(1), from, 1)
             val arrows = maxOf(windWidth(step), lead)
             wind(step, direction, x, line(2) - each / 2, arrows, each)
             name(words, x + arrows + SPACE, 2)
@@ -145,7 +147,7 @@ internal class BoardDrawing(
             val size = axis * 1.35f
             icon(mark, x + size / 2, line, size, c.secondary)
             val from = x + size + SPACE
-            val next = rain.last()
+            val next = soon.firstOrNull { from + width(it, axis) + SPACE + windWidth(step) * .6f <= x + width } ?: soon.last()
             label(next, from, line, axis, c.ink)
             val end = from + width(next, axis) + SPACE
             val free = x + width - end

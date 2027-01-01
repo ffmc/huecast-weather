@@ -46,6 +46,7 @@ import app.huecast.domain.Condition
 import app.huecast.domain.HourPoint
 import app.huecast.domain.ColorSet
 import app.huecast.domain.Severity
+import app.huecast.domain.TimeFormat
 import app.huecast.domain.UnitFormatter
 import app.huecast.ui.theme.DarkHuecast
 import app.huecast.ui.theme.LightHuecast
@@ -209,12 +210,15 @@ internal class BoardColors(
     }
 }
 
-/** When it rains next, in words that get shorter, and how much then. */
-internal fun rainSoon(falling: Double, condition: Condition, coming: List<HourPoint>, hour: (Long) -> String): Pair<List<String>, Double> {
-    if (falling >= WET) return listOf(if (condition.isSnow) "Snowing" else "Raining", "Now") to falling
-    val next = coming.take(24).firstOrNull { it.precipitation >= WET } ?: return listOf("Dry") to 0.0
+/** When it rains next: a sentence, then the words beside the umbrella, which get shorter. An hour of another day has its day. */
+internal fun rainSoon(falling: Double, condition: Condition, coming: List<HourPoint>, now: Long, time: TimeFormat): List<String> {
+    if (falling >= WET) return listOf(if (condition.isSnow) "Snowing" else "Raining", "Now")
+    val next = coming.take(24).firstOrNull { it.precipitation >= WET } ?: return listOf("Dry", "Dry")
     val noun = if (next.condition.isSnow) "Snow" else "Rain"
-    return hour(next.time).let { listOf("$noun at $it", "$noun $it", it) } to next.precipitation
+    val hour = time.hour(next.time)
+    if (time.startOfDay(next.time) == time.startOfDay(now)) return listOf("$noun at $hour", hour)
+    val day = time.weekday(next.time)
+    return listOf("$noun $day $hour", "$day $hour", day)
 }
 
 /** Draws the weather blocks and the temperature chart, in dp, for the app and the widget. [axis] is the size of their small text. */
@@ -659,7 +663,7 @@ internal fun dayCell(day: DayPoint, hours: List<StripHour>, name: String, units:
 internal fun boardColors(background: Color): BoardColors {
     val c = Huecast.colors
     val palette = LocalColorSet.current
-    return remember(c, palette, background) { BoardColors(!c.isDark, palette, background.toArgb(), c.text.toArgb(), c.textSecondary.toArgb(), if (c.isDark) c.surfaceRaised.toArgb() else Tokens.Board.quietLight) }
+    return remember(c, palette, background) { BoardColors(!c.isDark, palette, background.toArgb(), c.text.toArgb(), c.textSecondary.toArgb(), if (c.isDark || c.surfaceRaised == LightHuecast.surface) c.surfaceRaised.toArgb() else Tokens.Board.quietLight) }
 }
 
 /** The size of [style] in dp, with the phone's font size. */

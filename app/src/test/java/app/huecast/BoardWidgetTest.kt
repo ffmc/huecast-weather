@@ -172,6 +172,29 @@ class BoardWidgetTest {
         assertEquals("with both shown there is nothing to swap", android.view.View.GONE, shown(414f, 428f).findViewById<android.view.View>(R.id.board_forecast).visibility)
     }
 
+    /** Rain tomorrow has its day, so its hour is not taken for today's. */
+    @Test fun rainTomorrow() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val b = SampleData.rainy()
+        val first = b.hourly.indexOfFirst { it.time > SampleData.NOW }
+        val model = widgetModel(b.copy(hourly = b.hourly.mapIndexed { i, hour -> hour.copy(precipitation = if (i == first + 20) 1.0 else 0.0, precipProbability = if (i == first + 20) 80 else 0) }))
+        val sheet = Bitmap.createBitmap(1720, 1120, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+        listOf(1f, 1.3f).forEachIndexed { i, scale ->
+            val fs = TextScale(scale, context.resources.displayMetrics)
+            var y = 10f
+            for ((w, h) in listOf(414f to 180f, 290f to 80f, 150f to 230f)) {
+                canvas.save()
+                canvas.translate(10f + 425 * i, y)
+                val said = BoardDrawing(context, canvas, i == 1, fs, w, h).draw(model, false)
+                canvas.restore()
+                assertEquals(said, true, Regex("Rain [A-Z][a-z]{2} \\d\\d:00$").containsMatchIn(said))
+                y += h + 10
+            }
+        }
+        sheet.captureRoboImage("screenshots/board_rain_tomorrow.png")
+    }
+
     /** Chance and amount that disagree, as in real forecasts, with the warmest hour in the middle. */
     @Test fun rains() {
         val context = ApplicationProvider.getApplicationContext<Application>()
