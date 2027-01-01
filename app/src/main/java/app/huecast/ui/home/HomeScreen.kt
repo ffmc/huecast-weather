@@ -183,7 +183,7 @@ private fun TopBar(
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Icon(painterResource(R.drawable.ic_near_me), contentDescription = "Current location", tint = c.text, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(R.drawable.ic_pin), contentDescription = "Current location", tint = c.text, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

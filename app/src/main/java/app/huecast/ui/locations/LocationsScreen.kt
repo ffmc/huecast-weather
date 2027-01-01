@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +51,10 @@ import app.huecast.ui.components.LocalFormats
 import app.huecast.ui.components.ReorderList
 import app.huecast.ui.components.SectionLabel
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import app.huecast.ui.components.BlockCanvas
 import app.huecast.ui.components.Cell
 import app.huecast.ui.components.blockRow
@@ -105,7 +110,8 @@ fun LocationsScreen(
                     title = "My location",
                     subtitle = last?.name ?: "Uses your device location",
                     bundle = last?.let { previews[it.id] },
-                    leading = { Icon(painterResource(R.drawable.ic_near_me), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm)) },
+                    numberWidth = temperatureWidth(previews),
+                    leading = { Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm)) },
                     onClick = { onOpenPage(0) },
                 )
                 Spacer(Modifier.height(Tokens.Space.xxl))
@@ -225,12 +231,14 @@ internal fun ReorderableSaved(
     onRemove: (Place) -> Unit,
     onReorder: (List<Place>) -> Unit,
 ) {
+    val numberWidth = temperatureWidth(previews)
     ReorderList(saved, key = { it.id }, name = { it.name }, onReorder = onReorder, spacing = Tokens.Space.sm) { place, handle ->
         DismissibleRow(place, onRemove) {
             PlaceRow(
                 title = place.name,
                 subtitle = listOfNotNull(place.region, place.country).distinct().joinToString(", "),
                 bundle = previews[place.id],
+                numberWidth = numberWidth,
                 onClick = { onOpen(saved.indexOf(place)) },
                 handle = handle,
             )
@@ -265,11 +273,22 @@ private fun DismissibleRow(place: Place, onRemove: (Place) -> Unit, content: @Co
     ) { content() }
 }
 
+/** The width of the widest temperature, so the weather blocks of all rows line up. */
+@Composable
+private fun temperatureWidth(previews: Map<String, WeatherBundle>): Dp {
+    val measurer = rememberTextMeasurer()
+    val u = LocalFormats.current.units
+    val style = MaterialTheme.typography.headlineMedium
+    val widest = previews.values.maxOfOrNull { measurer.measure(u.temp(it.current.temperature), style).size.width } ?: 0
+    return with(LocalDensity.current) { widest.toDp() }
+}
+
 @Composable
 private fun PlaceRow(
     title: String,
     subtitle: String,
     bundle: WeatherBundle?,
+    numberWidth: Dp,
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
     handle: Modifier? = null,
@@ -324,7 +343,7 @@ private fun PlaceRow(
                 weatherBlock(Cell("", sky(now.condition, null), now.isDay, 0, now.precipitation, 0.0, 0, 0.0, null, snow = now.condition.isSnow), 0f, 0f, w, high)
             }
             Spacer(Modifier.width(8.dp))
-            Text(u.temp(now.temperature), style = MaterialTheme.typography.headlineMedium, color = Color(colors.temperatureText(now.temperature, large = true)))
+            Text(u.temp(now.temperature), Modifier.widthIn(min = numberWidth), textAlign = TextAlign.End, style = MaterialTheme.typography.headlineMedium, color = Color(colors.temperatureText(now.temperature, large = true)))
         }
     }
 }

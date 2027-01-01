@@ -556,7 +556,7 @@ class ScreenshotTest {
             HuecastTheme(true) {
                 CompositionLocalProvider(LocalFormats provides formats) {
                     Box(Modifier.background(Huecast.colors.background).padding(16.dp)) {
-                        app.huecast.ui.locations.ReorderableSaved(cities, mapOf("Porto" to SampleData.rainy(), "Braga" to heavyRain(), "Faro" to dry().let { b -> b.copy(current = b.current.copy(weatherCode = 0, temperature = 19.0)) }), {}, {}, {})
+                        app.huecast.ui.locations.ReorderableSaved(cities, mapOf("Porto" to SampleData.rainy(), "Braga" to heavyRain().let { b -> b.copy(current = b.current.copy(temperature = 7.0)) }, "Faro" to dry().let { b -> b.copy(current = b.current.copy(weatherCode = 0, temperature = 19.0)) }), {}, {}, {})
                     }
                 }
             }

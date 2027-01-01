@@ -1,10 +1,10 @@
 {
-  "versionCode": 21,
-  "versionName": "1.11.4",
-  "size": 3607925,
-  "sha256": "9436255a491c07523c3739ed9c419ab7d0260e4b33ed635c2555476e85ac5890",
+  "versionCode": 22,
+  "versionName": "1.11.5",
+  "size": 3607952,
+  "sha256": "21601d01741716c96b1b7326db77ba9787ca8c21fe1bc1b8087dad2d52885dac",
   "changes": [
-    "On the page behind a card, the days are tabs joined to the chart with their hours",
-    "In the Huecast widget, rain on another day has its day, such as Sat 13:00"
+    "The current location has a map pin as its icon",
+    "In the list of cities, the weather lines up"
   ]
 }

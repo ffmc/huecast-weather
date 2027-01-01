@@ -355,7 +355,7 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Guide row.** Explains one icon or colour on the pages linked from the help page: the icon or a round swatch on the left, its name in `body`, and an optional line in `small`. It cannot be tapped. Icons that stand for two things share one row that names both.
 
-**Reorder row.** Used for home cards (`switch`) and the city list (`city`). The drag handle is always on the left. City rows can be swiped to remove, on `danger`. Screen readers get "Move up" and "Move down" actions.
+**Reorder row.** Used for home cards (`switch`) and the city list (`city`). The drag handle is always on the left. City rows can be swiped to remove, on `danger`. Their weather blocks line up: every temperature has the width of the widest one and ends at the same edge. Screen readers get "Move up" and "Move down" actions.
 
 **Sheet.** Slides up over the page. `choice` has a title in `title`, select rows and optional help text, and closes once a choice is made. `detail` has a section label, one `display` value, a chart, facts, then a meter.
 

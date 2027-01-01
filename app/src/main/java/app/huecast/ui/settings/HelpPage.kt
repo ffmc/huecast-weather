@@ -89,7 +89,7 @@ private val ICONS = listOf(
     R.drawable.ic_sunrise to "Sunrise, morning",
     R.drawable.ic_sunset to "Sunset, evening",
     R.drawable.ic_leaf to "Air quality",
-    R.drawable.ic_near_me to "Current location",
+    R.drawable.ic_pin to "Current location",
 )
 
 private val SCALE_TEMPS = listOf(-5.0, 5.0, 13.0, 20.0, 26.0, 33.0)
