@@ -412,16 +412,16 @@ These rules apply to every chart, in the app and on widgets.
 - **Pressure** is a plain line with up to nine hours of the past faded and a dot on now. A change under 10 hPa never fills the height.
 - **Visibility** has blocks that fill with `air` as the fog thickens, so a clear day is almost empty. Its levels take the same colours, on the scale and on the tile.
 
-**Period row.** Above the chart on a detail sheet: "24 h" and the next five full days as columns, each with its name in `small`, its value in `label` and a track in the colour of its level (the wind arrows for wind). The value is the strongest wind, highest UV, warmest, worst air or pollen, rain total, or mean humidity. Touching one shows it in the label, the value, the chart and the facts. The selected one is on `surfaceRaised` with `radius.sm`. Air quality reaches four days and pollen three, as far as their forecast goes. Pressure and visibility have no row: pressure is about the next hours, and visibility cannot be forecast well for days. The row scrolls when the texts do not fit.
+**Period row.** Above the chart on a detail sheet: "24 h" and the next five days with hours until midnight at least, from 06:00 to 06:00, as columns, each with its name in `small`, its value in `label` and a track in the colour of its level (the wind arrows for wind). The value is the strongest wind, highest UV, warmest, worst air or pollen, rain total, or mean humidity. Touching one shows it in the label, the value, the chart and the facts. The selected one is on `surfaceRaised` with `radius.sm`. Air quality reaches four days and pollen three, as far as their forecast goes. Pressure and visibility have no row: pressure is about the next hours, and visibility cannot be forecast well for days. The row scrolls when the texts do not fit.
 
 **Meter.** `levels` is a row of tracks, one for each level, with its name and where it starts below; the current one is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `fill` is a single value filling a track.
 
-**Temperature strip.** One day in the app's daily list or in the Huecast widget's day rows, midnight to midnight, in four blocks of six hours: night, morning, afternoon and evening.
+**Temperature strip.** One day in the app's daily list or in the Huecast widget's day rows, from 06:00 to 06:00 the next day, in four blocks of six hours: morning, afternoon, evening and night. The low, high, weather, rain and wind beside it count the same hours.
 - The four are tracks, `board.track` high.
 - Hours take the chosen temperature colours, each blended with the two hours on either side. Hours without a forecast show the track.
 - A line above the strip covers the hours with at least 0.1 mm, coloured by amount with the rain ramp.
 - Today has the meter's marker at the current time, and the hours before it are dimmed, fading in over the last three hours.
-- The blocks are named once, above the first day, by small outline icons centred on them: moon, sunrise, sun and sunset. They are always `textSecondary`, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
+- The blocks are named once, above the first day, by small outline icons centred on them: sunrise, sun, sunset and moon. They are always `textSecondary`, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
 - The low is on the left of the strip, the high on the right. In the app both have their temperature colour, and the weather block takes the place of the weather icon and rain chance.
 - In the app the strip leaves when less than 32 dp is free.
 
@@ -434,6 +434,8 @@ These rules apply to every chart, in the app and on widgets.
   - The curve takes at most 12 dp per degree and never touches the temperature now or the blocks. Its numbers sit below the line.
 - **Columns.** Days in the line view are equal columns. Five days always fit the card and do not move, unless the phone's font is so large that their text would not fit. Ten days scroll sideways. Where a rain amount does not fit its column, all amounts leave. Each column has: name, weather block, temperature chart and wind arrows, with the speed below them only from strong wind. Here the weather blocks are one text row higher, for the rain amount below the chance. "Now", "Today" and midnight's day name are in `textPrimary`. Each column is read out as one item.
 - **Day list.** Each row has the weather block, then the temperature strip. When a day shown has strong wind or gusts from 50 km/h, its block is as low as a text row and its wind arrows stand below it; the other days keep the full block. An opened day names its values with words, with Gusts and their speed in place of Wind when only they are strong.
+  - After midnight the first row is "Tonight", with "to 06:00" in place of the date. It has only the hours from midnight, in the strip's last block.
+  - Touching a day opens it: its hours as columns, sideways, then its values. Today's hours start at "Now". In the line view they open below the days, under the day's name.
 
 ### Widgets
 

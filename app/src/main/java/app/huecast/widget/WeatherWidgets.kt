@@ -18,6 +18,7 @@ import androidx.glance.LocalContext
 import androidx.glance.layout.size
 import app.huecast.domain.Condition
 import app.huecast.domain.DayPoint
+import app.huecast.domain.ForecastDay
 import app.huecast.domain.HourPoint
 import app.huecast.domain.Outlook
 import app.huecast.domain.Signal
@@ -25,6 +26,7 @@ import app.huecast.domain.ColorSet
 import app.huecast.domain.TimeFormat
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.WeatherBundle
+import app.huecast.domain.forecastDays
 import app.huecast.graph
 import app.huecast.ui.theme.Tokens
 import kotlinx.coroutines.flow.first
@@ -43,14 +45,14 @@ class WidgetModel(
     val hiddenSignals: Set<Signal> = emptySet(),
 ) {
     val hours: List<HourPoint> = bundle.hourly.filter { it.time + 3600 > now }
-    val days: List<DayPoint> = bundle.daily.filter { it.date + 86400 > now }
+    val days: List<ForecastDay> = forecastDays(bundle, now)
 
     /** Current conditions, or the forecast for this hour if the data is old. */
     val stale = now - bundle.fetchedAt > 90 * 60
     val temperature: Double = if (stale) hours.firstOrNull()?.temperature ?: bundle.current.temperature else bundle.current.temperature
     val condition: Condition = if (stale) hours.firstOrNull()?.condition ?: bundle.current.condition else bundle.current.condition
     val isDay: Boolean = if (stale) hours.firstOrNull()?.isDay ?: bundle.current.isDay else bundle.current.isDay
-    val today: DayPoint? = days.firstOrNull()
+    val today: DayPoint? = days.firstOrNull()?.point
     val feelsLike: Double? = if (stale) null else bundle.current.feelsLike
     val outlook: Outlook by lazy { Outlook.of(bundle, now, units, time, hiddenSignals) }
 }

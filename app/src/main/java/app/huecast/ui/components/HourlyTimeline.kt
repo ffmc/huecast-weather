@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.huecast.domain.CurrentConditions
+import app.huecast.domain.HourPoint
 import app.huecast.domain.Summary
+import app.huecast.domain.TimeFormat
+import app.huecast.domain.UnitFormatter
 import app.huecast.domain.WeatherBundle
 import app.huecast.ui.theme.Tokens
 
@@ -30,17 +34,7 @@ fun NowAndNext(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifier) 
     val cur = bundle.current
     val hours = bundle.hourly.filter { it.time + 3600 > now }.take(25)
     if (hours.isEmpty()) return
-    val cells = hours.mapIndexed { i, h ->
-        val midnight = time.hourOfDay(h.time) == 0
-        if (i == 0) hourCell(
-            h.copy(
-                temperature = cur.temperature, weatherCode = cur.weatherCode, isDay = cur.isDay,
-                windSpeed = cur.windSpeed, windGust = cur.windGust, windDirection = cur.windDirection,
-            ),
-            "Now", f.units, strong = true,
-        )
-        else hourCell(h, if (midnight) time.weekday(h.time) else time.hour(h.time), f.units, strong = midnight)
-    }
+    val cells = hourCells(hours, cur, now, f.units, time)
     val past = bundle.stripHours.filter { it.time < hours[0].time }.takeLast(PAST).map { it.temperature }
     val colors = boardColors(Huecast.colors.background)
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -66,6 +60,19 @@ fun NowAndNext(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifier) 
         ColumnDescriptions(cells, Modifier.matchParentSize().padding(start = lead))
         Box(Modifier.width(lead).height(HEIGHT * scale).semantics { contentDescription = "Now ${f.units.temp(cur.temperature)}, ${cur.condition.label}, feels like ${f.units.temp(cur.feelsLike)}${extra?.let { ", $it" } ?: ""}" })
     }
+}
+
+/** An hour that has started is now, with the [current] weather. Midnight has the name of its day. */
+internal fun hourCells(hours: List<HourPoint>, current: CurrentConditions, now: Long, units: UnitFormatter, time: TimeFormat) = hours.map { h ->
+    val midnight = time.hourOfDay(h.time) == 0
+    if (h.time <= now) hourCell(
+        h.copy(
+            temperature = current.temperature, weatherCode = current.weatherCode, isDay = current.isDay,
+            windSpeed = current.windSpeed, windGust = current.windGust, windDirection = current.windDirection,
+        ),
+        "Now", units, strong = true,
+    )
+    else hourCell(h, if (midnight) time.weekday(h.time) else time.hour(h.time), units, strong = midnight)
 }
 
 private const val PAST = 2

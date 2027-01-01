@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.huecast.domain.MORNING
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.UnitSystem
 import app.huecast.ui.components.Band
@@ -92,16 +93,20 @@ class ReadabilityTest {
     private fun dailyList(scale: Float) {
         RuntimeEnvironment.setFontScale(scale)
         val cold = SampleData.rainy().let { b ->
-            b.copy(daily = b.daily.mapIndexed { i, d -> if (i == 1) d.copy(tempMin = -12.0, tempMax = -10.0, precipProbability = 100) else d })
+            val monday = (b.daily[1].date + MORNING).let { it until it + 86_400 }
+            b.copy(
+                hourly = b.hourly.map { if (it.time in monday) it.copy(precipProbability = 100) else it },
+                stripHours = b.stripHours.map { if (it.time in monday) it.copy(temperature = if (it.time == monday.first) -10.0 else -12.0) else it },
+            )
         }
         compose.setContent {
             HuecastTheme(true) {
                 CompositionLocalProvider(LocalFormats provides formats) { DailyCard(cold, SampleData.NOW, false, {}, Modifier.width(328.dp)) }
             }
         }
-        listOf("Today", "Mon", "-12°", "-10°", "10°", "16°", "20°").forEach { checkWhole(it, "font $scale") }
+        listOf("Today", "Mon", "-12°", "-10°", "9°", "10°", "16°", "20°").forEach { checkWhole(it, "font $scale") }
         // The chance is drawn in the weather block, which is as wide as "100%" needs.
-        listOf("80%", "100%").forEach { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("$it chance of rain", substring = true)).onLast().assertExists() }
+        listOf("85%", "100%").forEach { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("$it chance of rain", substring = true)).onLast().assertExists() }
     }
 
     @Test fun dailyListAtNormalFont() = dailyList(1f)

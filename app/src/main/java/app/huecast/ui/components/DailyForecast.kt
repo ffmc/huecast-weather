@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,24 +53,27 @@ import app.huecast.domain.DayPoint
 import app.huecast.domain.TempStrip
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.WeatherBundle
+import app.huecast.domain.forecastDays
 import app.huecast.domain.tempStrip
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
 
-/** Five- or ten-day forecast: a temperature strip for each day, with tap-to-expand details. */
+/** Five- or ten-day forecast: a temperature strip for each day. Touching a day shows its hours and details. */
 @Composable
 fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val f = LocalFormats.current
     val time = f.time(bundle)
-    val days = bundle.daily.take(if (tenDays) 10 else 5)
+    val forecast = remember(bundle, now / 3600) { forecastDays(bundle, now) }.take(if (tenDays) 10 else 5)
+    val days = forecast.map { it.point }
     if (days.isEmpty()) return
     var expanded by rememberSaveable(bundle.place.id) { mutableIntStateOf(-1) }
     var line by rememberSaveable { mutableStateOf(false) }
-    val labels = days.map { time.relativeDay(it.date + 12 * 3600, now) }
-    val cells = days.mapIndexed { i, day -> dayCell(day, bundle.stripHours, labels[i], f.units, strong = i == 0) }
-    val columns = dayColumns(days, labels, cells)
-    val strips = remember(bundle.stripHours, days) { days.map { tempStrip(it.date, bundle.stripHours) } }
+    val labels = forecast.map { if (it.tonight) "Tonight" else time.relativeDay(it.point.date + 12 * 3600, now) }
+    val under = forecast.map { if (it.tonight) "to ${time.hour(it.point.date)}" else "${time.dayOfMonth(it.point.date)}" }
+    val cells = days.mapIndexed { i, day -> dayCell(day, forecast[i].strip, labels[i], f.units, strong = i == 0, night = forecast[i].tonight) }
+    val columns = dayColumns(days, labels, under, cells)
+    val strips = remember(forecast) { forecast.map { tempStrip(it.point.date, it.strip) } }
     val hasStrips = strips.any { !it.empty }
     HuecastCard(modifier, padding = 0.dp) {
         Row(
@@ -82,7 +86,22 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 selected = if (line) 1 else 0, onSelect = { line = it == 1 },
             )
         }
-        if (line) DayLines(cells)
+        val open: @Composable (Int) -> Unit = { i ->
+            val left = forecast[i].hours.filter { it.time + 3600 > now }
+            if (left.size > 1) DayHours(hourCells(left, bundle.current, now, f.units, time))
+            DayDetails(days[i], f.units, time.clock(days[i].sunrise), time.clock(days[i].sunset))
+        }
+        if (line) {
+            DayLines(cells) { expanded = if (expanded == it) -1 else it }
+            if (expanded in days.indices) {
+                HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Huecast.colors.border)
+                Text(
+                    "${labels[expanded]} ${under[expanded]}", style = MaterialTheme.typography.bodyLarge, color = Huecast.colors.text,
+                    modifier = Modifier.padding(horizontal = 18.dp).padding(top = Tokens.Space.md, bottom = Tokens.Space.xs),
+                )
+                key(expanded) { open(expanded) }
+            }
+        }
         else StripRow(columns, Modifier.padding(horizontal = 18.dp).padding(top = Tokens.Space.xs).offset(y = Tokens.Space.sm)) {
             BoxWithConstraints(it) { if (hasStrips && maxWidth >= Tokens.Size.iconSm * 4) DayPartIcons(Modifier.fillMaxWidth()) }
         }
@@ -92,10 +111,10 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 day = day,
                 label = labels[i],
                 columns = columns,
-                dayNumber = time.dayOfMonth(day.date + 12 * 3600),
+                under = under[i],
                 strip = strips[i],
                 cell = cells[i],
-                hours = bundle.stripHours,
+                hours = forecast[i].strip,
                 now = ((now - day.date) / 86_400f).takeIf { it in 0f..1f },
                 expanded = expanded == i,
                 onClick = { expanded = if (expanded == i) -1 else i },
@@ -105,7 +124,7 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                DayDetails(day, f.units, time.clock(day.sunrise), time.clock(day.sunset))
+                Column { open(i) }
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Huecast.colors.border)
@@ -136,7 +155,7 @@ private fun StripRow(columns: DayColumns, modifier: Modifier = Modifier, content
 }
 
 @Composable
-private fun dayColumns(days: List<DayPoint>, labels: List<String>, cells: List<Cell>): DayColumns {
+private fun dayColumns(days: List<DayPoint>, labels: List<String>, under: List<String>, cells: List<Cell>): DayColumns {
     val units = LocalFormats.current.units
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -144,7 +163,7 @@ private fun dayColumns(days: List<DayPoint>, labels: List<String>, cells: List<C
     fun widest(texts: List<String>, style: TextStyle) = with(density) { texts.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() + 1.dp }
     val axis = dp(HuecastType.small)
     return DayColumns(
-        day = widest(labels, main) + Tokens.Space.sm,
+        day = maxOf(widest(labels, main), widest(under, MaterialTheme.typography.bodySmall)) + Tokens.Space.sm,
         // Thunder and snow have their icon before the chance.
         icon = widest(listOf("100%"), HuecastType.smallStrong) + Tokens.Space.sm +
             if (cells.any { it.sky == Sky.Storm || it.wet && it.snow }) boltWidth(axis).dp else 0.dp,
@@ -158,7 +177,7 @@ private fun DayRow(
     day: DayPoint,
     label: String,
     columns: DayColumns,
-    dayNumber: Int,
+    under: String,
     strip: TempStrip,
     cell: Cell,
     hours: List<StripHour>,
@@ -178,7 +197,7 @@ private fun DayRow(
     ) {
         Column(Modifier.width(columns.day)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = c.text, maxLines = 1)
-            Text("$dayNumber", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text(under, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1)
         }
         val axis = dp(HuecastType.small)
         // Strong wind has its arrows below the block, which gets lower to make room.
@@ -204,8 +223,8 @@ private fun DayRow(
         )
         BoxWithConstraints(Modifier.weight(1f).padding(horizontal = Tokens.Space.sm)) {
             if (maxWidth >= MIN_STRIP && !strip.empty) TemperatureStrip(strip, now, Modifier.fillMaxWidth()) { run ->
-                val under = hours.filter { ((it.time - day.date) / 3600).toInt() in run && it.time >= day.date }
-                Color(if (under.all { it.snow }) colors.snowEdge else colors.rain(under.maxOf { it.precipitation }))
+                val wet = hours.filter { ((it.time - day.date) / 3600).toInt() in run }
+                Color(if (wet.all { it.snow }) colors.snowEdge else colors.rain(wet.maxOf { it.precipitation }))
             }
         }
         val warmest = units.temp(day.tempMax)
@@ -252,28 +271,33 @@ private fun DayDetails(day: DayPoint, units: UnitFormatter, sunrise: String, sun
 }
 
 private val DAY_CHART = 132.dp
+private val HOUR_CHART = 96.dp
 
 /** Called with true while a finger is on a sideways-scrolling chart, so the home pager does not also take the swipe. */
 val LocalPagerLock = androidx.compose.runtime.compositionLocalOf<(Boolean) -> Unit> { {} }
 
 /** The days as columns, with a curve for the highs and one for the lows. */
 @Composable
-private fun DayLines(cells: List<Cell>) {
+private fun DayLines(cells: List<Cell>, onClick: (Int) -> Unit) =
+    ForecastColumns(cells, DAY_CHART, Modifier.padding(top = Tokens.Space.sm, bottom = Tokens.Space.lg), locksPager(), onClick)
+
+/** The hours of one day as columns. */
+@Composable
+private fun DayHours(cells: List<Cell>) =
+    ForecastColumns(cells, HOUR_CHART, Modifier.padding(top = Tokens.Space.xs, bottom = Tokens.Space.sm), locksPager())
+
+@Composable
+private fun locksPager(): Modifier {
     val lock = LocalPagerLock.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lock(false) } }
-    ForecastColumns(
-        cells, DAY_CHART,
-        Modifier.padding(top = Tokens.Space.sm, bottom = Tokens.Space.lg),
-        scrolling = Modifier
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    lock(true)
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                    } while (event.changes.any { it.pressed })
-                    lock(false)
-                }
-            },
-    )
+    return Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            lock(true)
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+            } while (event.changes.any { it.pressed })
+            lock(false)
+        }
+    }
 }

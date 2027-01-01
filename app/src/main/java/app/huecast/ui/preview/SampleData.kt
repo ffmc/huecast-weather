@@ -68,7 +68,7 @@ object SampleData {
             List(24) { h ->
                 val t = d.date + h * 3600L
                 val warmth = (1 + sin((h - 9) / 24.0 * 2 * PI)) / 2
-                val mm = hourly.firstOrNull { it.time == t }?.precipitation?.takeIf { d.precipProbability >= 50 } ?: if (h in (rainAt[i] ?: IntRange.EMPTY)) 0.8 else 0.0
+                val mm = hourly.firstOrNull { it.time == t }?.precipitation ?: if (h in (rainAt[i] ?: IntRange.EMPTY)) 0.8 else 0.0
                 StripHour(t, d.tempMin + (d.tempMax - d.tempMin) * warmth, mm)
             }
         }

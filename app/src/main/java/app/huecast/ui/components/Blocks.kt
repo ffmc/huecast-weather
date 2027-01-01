@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -639,8 +640,8 @@ internal fun hourCell(h: HourPoint, name: String, units: UnitFormatter, strong: 
 }
 
 /** The rain has the colour of the day's wettest hour. */
-internal fun dayCell(day: DayPoint, hours: List<StripHour>, name: String, units: UnitFormatter, strong: Boolean = false) = Cell(
-    name, sky(day.condition, null), true, day.precipProbability,
+internal fun dayCell(day: DayPoint, hours: List<StripHour>, name: String, units: UnitFormatter, strong: Boolean = false, night: Boolean = false) = Cell(
+    name, sky(day.condition, null), !night, day.precipProbability,
     hours.filter { it.time >= day.date && it.time < day.date + 86_400 }.maxOfOrNull { it.precipitation } ?: 0.0,
     day.windMax, day.windDirection, day.tempMax, day.tempMin, day.condition.label, day.amount(units), units.wind(shownWind(day.windMax, day.gustMax)), strong,
     windStep(day.windMax, day.gustMax), day.snow,
@@ -674,9 +675,9 @@ internal fun BlockCanvas(modifier: Modifier, colors: BoardColors, axis: Float, d
     }
 }
 
-/** Days as columns, as on the widget but with the amounts and speeds. They scroll sideways, with [scrolling] applied, only when they do not fit. */
+/** Hours or days as columns, as on the widget but with the amounts and speeds. They scroll sideways, with [scrolling] applied, only when they do not fit. */
 @Composable
-internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = Modifier, scrolling: Modifier = Modifier) {
+internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = Modifier, scrolling: Modifier = Modifier, onClick: ((Int) -> Unit)? = null) {
     val colors = boardColors(Huecast.colors.surface)
     val axis = dp(HuecastType.small)
     val number = dp(HuecastType.label)
@@ -695,7 +696,7 @@ internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = 
             BlockCanvas(width.height((end + GAP + wind).dp), colors, axis) { w ->
                 columns(cells, 0f, 0f, w, end, number, exact = true)
             }
-            ColumnDescriptions(cells, Modifier.matchParentSize())
+            ColumnDescriptions(cells, Modifier.matchParentSize(), onClick)
         }
     }
 }
@@ -704,13 +705,14 @@ private val COLUMN = 62.dp
 
 /** One stop for screen readers per column. */
 @Composable
-internal fun ColumnDescriptions(cells: List<Cell>, modifier: Modifier) {
+internal fun ColumnDescriptions(cells: List<Cell>, modifier: Modifier, onClick: ((Int) -> Unit)? = null) {
     val units = LocalFormats.current.units
     Row(modifier) {
-        cells.forEach { cell ->
+        cells.forEachIndexed { i, cell ->
             val low = cell.low?.let { ", low ${units.temp(it)}" } ?: ""
             val said = "${cell.name}, ${cell.condition}, ${units.temp(cell.temperature)}$low, ${cell.chance}% chance of rain, ${cell.amount}, wind ${cell.speed} from ${UnitFormatter.direction(cell.direction)}"
-            Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = said })
+            val touch = if (onClick == null) Modifier else Modifier.clickable { onClick(i) }
+            Box(Modifier.weight(1f).fillMaxHeight().then(touch).semantics { contentDescription = said })
         }
     }
 }

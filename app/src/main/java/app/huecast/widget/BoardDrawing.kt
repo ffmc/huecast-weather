@@ -192,7 +192,7 @@ internal class BoardDrawing(
         return cells.take(((w + GAP) / (widest + SPACE * 2 + GAP)).toInt().coerceAtLeast(1))
     }
 
-    private fun dayCells() = m.days.drop(1).take(COLUMNS).map { day ->
+    private fun dayCells() = m.days.drop(1).take(COLUMNS).map { it.point }.map { day ->
         val wettest = m.bundle.stripHours.filter { it.time >= day.date && it.time < day.date + 86_400 }.maxOfOrNull { it.precipitation } ?: 0.0
         Cell(
             m.time.weekday(day.date + 12 * 3600), sky(day.condition, null), true, day.precipProbability, wettest,
@@ -206,7 +206,7 @@ internal class BoardDrawing(
         val head = if (fs.rows <= LARGE && end - y0 - Tokens.Space.lg.value >= leastDay * 3) Tokens.Space.lg.value else 0f
         val room = end - y0 - head
         // Three days first, then one more only once every row has a comfortable height.
-        val days = m.days.drop(1).take((room / (28 * fs.rows)).toInt().coerceIn(3, 7))
+        val days = m.days.drop(1).take((room / (28 * fs.rows)).toInt().coerceIn(3, 7)).map { it.point }
         if (days.isEmpty()) return
         val high = room / days.size
         val gap = Tokens.Space.sm.value
@@ -247,9 +247,9 @@ internal class BoardDrawing(
     }
 
     /** The app's temperature strip. */
-    private fun strip(midnight: Long, x: Float, y: Float, w: Float) {
-        val hours = m.bundle.stripHours.filter { it.time >= midnight && it.time < midnight + 86_400 }
-        val data = tempStrip(midnight, hours)
+    private fun strip(start: Long, x: Float, y: Float, w: Float) {
+        val hours = m.bundle.stripHours.filter { it.time >= start && it.time < start + 86_400 }
+        val data = tempStrip(start, hours)
         val temps = data.softened()
         val top = y - Tokens.Board.track / 2
         val part = (w - GAP * 3) / 4
@@ -268,7 +268,7 @@ internal class BoardDrawing(
             fill.shader = null
             val wet = data.rain.flatMap { run -> run.filter { it / 6 == k }.runs() }
             for (run in wet) {
-                val under = hours.filter { ((it.time - midnight) / 3600).toInt() in run }
+                val under = hours.filter { ((it.time - start) / 3600).toInt() in run }
                 val color = if (under.all { it.snow }) c.snowEdge else c.rain(under.maxOf { it.precipitation })
                 rect(at(run.first), top - GAP - Tokens.Chart.line, part / 6 * run.count(), Tokens.Chart.line, GAP / 2, color)
             }

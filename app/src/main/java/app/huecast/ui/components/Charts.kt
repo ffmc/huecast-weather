@@ -182,10 +182,10 @@ internal fun stripStops(temps: List<Double?>, now: Float?, palette: ColorSet): A
     }.toTypedArray()
 
 internal val DAY_PARTS = listOf(
-    R.drawable.ic_moon to "Night",
     R.drawable.ic_sunrise to "Morning",
     R.drawable.ic_uv to "Afternoon",
     R.drawable.ic_sunset to "Evening",
+    R.drawable.ic_moon to "Night",
 )
 
 /** An icon for each of a [TemperatureStrip]'s blocks. */

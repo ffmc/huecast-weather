@@ -24,6 +24,7 @@ import app.huecast.domain.TimeFormat
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.WeatherBundle
 import app.huecast.domain.europeanAqiLabel
+import app.huecast.domain.forecastDays
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
@@ -183,13 +184,13 @@ private fun PeriodRow(periods: List<Period>, selected: Long?, onSelect: (Long?) 
     }
 }
 
-/** A day with fewer hours has no chart of its own. A day can lose one when the clocks change. */
-private const val FULL_DAY = 23
+/** From the morning to midnight. A day with fewer hours has no chart of its own. Air quality and pollen forecasts end during a night. */
+private const val FULL_DAY = 18
 private const val DAYS = 5
 
-/** The hours of each full day after today. */
+/** The hours of each day after today, from one morning to the next. */
 private fun <T> daysAfter(hours: List<T>, now: Long, time: TimeFormat, at: (T) -> Long): Map<Long, List<T>> =
-    hours.groupBy { time.startOfDay(at(it)) }.filter { (date, of) -> date > now && of.size >= FULL_DAY }
+    hours.groupBy { time.startOfMorning(at(it)) }.filter { (date, of) -> date > now && of.size >= FULL_DAY }
 
 private fun periods(card: HomeCard, bundle: WeatherBundle, now: Long, u: UnitFormatter, time: TimeFormat, palette: ColorSet): List<Period> {
     fun <T> each(first: List<T>, days: Map<Long, List<T>>, make: (Long?, String, List<T>) -> Period): List<Period> =
@@ -229,7 +230,7 @@ private fun periods(card: HomeCard, bundle: WeatherBundle, now: Long, u: UnitFor
 private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Long?, u: UnitFormatter, time: TimeFormat, fog: List<Band>, palette: ColorSet): SheetData? {
     val cur = bundle.current
     val ahead = hoursAhead(bundle, now)
-    val hours = if (date == null) ahead.take(AHEAD_HOURS) else (bundle.hourly + bundle.later).filter { time.startOfDay(it.time) == date }
+    val hours = if (date == null) ahead.take(AHEAD_HOURS) else (bundle.hourly + bundle.later).filter { time.startOfMorning(it.time) == date }
     if (ahead.isEmpty() || hours.isEmpty()) return null
     val live = date == null
     val labels = stepLabels(hours.map { it.time }, time, 0.takeIf { live })
@@ -272,7 +273,7 @@ private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Lo
                     "Most likely" to "${likely.precipProbability}% at ${time.hour(likely.time)}",
                     if (heaviest.precipitation >= WET) "Heaviest hour" to "${told(heaviest.amount(u))} at ${time.hour(heaviest.time)}" else null,
                     if (live) "Right now" to told(if (cur.condition.isSnow) hours[0].amount(u) else u.precip(cur.precipitation)) else null,
-                    bundle.daily.firstOrNull()?.takeIf { live }?.let { "Today" to "${told(it.amount(u))} · ${it.precipProbability}%" },
+                    forecastDays(bundle, now).firstOrNull()?.takeIf { live }?.let { (if (it.tonight) "Tonight" else "Today") to "${told(it.point.amount(u))} · ${it.point.precipProbability}%" },
                 ),
                 // All snow is white, so the scale is only for rain.
                 bands = rainBands.takeIf { rains || !snows }, level = rain.maxOfOrNull { it.precipitation } ?: 0.0, start = { number(u.precip(it)).removeSuffix(".0") },
@@ -379,7 +380,7 @@ private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Lo
         HomeCard.Pollen -> {
             val air = bundle.air ?: return null
             if (air.pollen.isEmpty()) return null
-            val next = airHours(air, now, date, time)
+            val next = airHours(air, now, date, time).filter { live || it.pollenLevel != null }
             val levels = next.mapNotNull { it.pollenLevel }
             val driver = POLLEN_TYPES.mapNotNull { t -> air.pollen[t.name]?.let { t to it } }.filter { (t, v) -> pollenLevel(t, v) > 0 }
                 .maxByOrNull { (t, v) -> pollenLevel(t, v) * 1e6 + v / t.thresholds[1] }
@@ -397,7 +398,7 @@ private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Lo
 }
 
 private fun airHours(air: AirQuality, now: Long, date: Long?, time: TimeFormat): List<AirHour> =
-    if (date == null) airAhead(air, now).take(AHEAD_HOURS) else air.hourly.filter { time.startOfDay(it.time) == date }
+    if (date == null) airAhead(air, now).take(AHEAD_HOURS) else air.hourly.filter { time.startOfMorning(it.time) == date }
 
 /** How much of the past the pressure shows, in steps. */
 private const val PAST_STEPS = 3

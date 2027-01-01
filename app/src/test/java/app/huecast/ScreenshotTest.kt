@@ -313,6 +313,31 @@ class ScreenshotTest {
         shoot("daily_line_dark")
     }
 
+    private fun openedDay(name: String, touch: String, now: Long = SampleData.NOW, lines: Boolean = false, dark: Boolean = true) {
+        compose.setContent {
+            HuecastTheme(dark) {
+                CompositionLocalProvider(LocalFormats provides formats) {
+                    androidx.compose.foundation.layout.Box(Modifier.background(Huecast.colors.background).padding(16.dp)) {
+                        app.huecast.ui.components.DailyCard(tenDays(), now, tenDays = false, onTenDays = {})
+                    }
+                }
+            }
+        }
+        if (lines) compose.onNodeWithContentDescription("Show as lines").performClick()
+        compose.onNode(if (lines) androidx.compose.ui.test.hasContentDescription(touch, substring = true) else androidx.compose.ui.test.hasText(touch)).performClick()
+        compose.waitForIdle()
+        shoot(name)
+    }
+
+    @Config(qualifiers = "w400dp-h760dp-xxhdpi")
+    @Test fun openedDayInList() = openedDay("day_hours_dark", "Mon")
+    @Config(qualifiers = "w400dp-h760dp-xxhdpi")
+    @Test fun openedTodayLight() = openedDay("day_hours_today_light", "Today", dark = false)
+    @Config(qualifiers = "w400dp-h760dp-xxhdpi")
+    @Test fun openedDayInLines() = openedDay("day_hours_lines_dark", "Tue,", lines = true)
+    @Config(qualifiers = "w400dp-h760dp-xxhdpi")
+    @Test fun openedTonight() = openedDay("day_hours_tonight_dark", "Tonight", now = SampleData.NOW + 16 * 3600)
+
     /** The whole strip at once, for rain coming, a hot evening and a cold, windy night. */
     @Config(qualifiers = "w1600dp-h1100dp-hdpi")
     @Test fun nowAndNext() {

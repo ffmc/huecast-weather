@@ -95,8 +95,8 @@ private val ICONS = listOf(
 private val SCALE_TEMPS = listOf(-5.0, 5.0, 13.0, 20.0, 26.0, 33.0)
 
 private val SAMPLE_DAY = TempStrip(
-    listOf(11, 11, 10, 10, 10, 10, 11, 12, 12, 13, 14, 15, 15, 16, 16, 16, 15, 15, 14, 13, 13, 12, 12, 11).map { it.toDouble() },
-    listOf(12..18),
+    listOf(11, 12, 12, 13, 14, 15, 15, 16, 16, 16, 15, 15, 14, 13, 13, 12, 12, 11, 11, 11, 10, 10, 10, 10).map { it.toDouble() },
+    listOf(6..12),
 )
 
 /** Explains the blocks, colours and icons, with links to the rest. */
@@ -239,7 +239,7 @@ private fun TemperatureHelp(u: UnitFormatter) {
         TemperatureStrip(SAMPLE_DAY, now = 0.35f, Modifier.weight(1f))
         Text(u.temp(temps.max()), style = HuecastType.body, color = Color(colors.temperatureText(temps.max())))
     }
-    Legend("A day runs from night to evening, in four parts") { Symbol(painterResource(R.drawable.ic_moon)) }
+    Legend("A day runs from morning to night, in four parts") { Symbol(painterResource(R.drawable.ic_sunrise)) }
     Legend("Now. Earlier hours are dimmed") { Box(Modifier.size(Tokens.Space.md).background(c.text, CircleShape)) }
     Legend("The hours with rain") {
         Box(Modifier.width(Tokens.Space.xl).height(Tokens.Chart.line.dp).background(Tokens.Ramp.rain[2], CircleShape))

@@ -6,6 +6,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** When a day of the forecast starts, in seconds after midnight. The night belongs to the day before it. */
+const val MORNING = 6 * 3600L
+
 /** Formats epoch seconds in the forecast location's own time zone. */
 class TimeFormat(utcOffsetSeconds: Int, private val is24h: Boolean, private val locale: Locale = Locale.getDefault()) {
     private val zone = ZoneOffset.ofTotalSeconds(utcOffsetSeconds)
@@ -17,6 +20,9 @@ class TimeFormat(utcOffsetSeconds: Int, private val is24h: Boolean, private val 
     private fun at(epoch: Long) = Instant.ofEpochSecond(epoch).atOffset(zone)
 
     fun startOfDay(epoch: Long): Long = at(epoch).toLocalDate().atStartOfDay().toEpochSecond(zone)
+
+    /** When the forecast's day of [epoch] started, at 06:00. */
+    fun startOfMorning(epoch: Long): Long = startOfDay(epoch - MORNING) + MORNING
 
     /** "14:05" or "2:05 PM". */
     fun clock(epoch: Long): String = clock.format(at(epoch))

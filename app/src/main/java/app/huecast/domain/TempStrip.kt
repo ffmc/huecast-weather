@@ -6,7 +6,7 @@ import kotlin.math.abs
 @Serializable
 data class StripHour(val time: Long, val temperature: Double, val precipitation: Double, val snow: Boolean = false)
 
-/** One day from midnight to midnight: a temperature for each hour, null where the forecast has none, and the runs of wet hours, each only rain or only snow. */
+/** One day from morning to morning: a temperature for each hour, null where the forecast has none, and the runs of wet hours, each only rain or only snow. */
 class TempStrip(val temps: List<Double?>, val rain: List<IntRange>) {
     val empty get() = temps.all { it == null }
 
@@ -20,8 +20,8 @@ class TempStrip(val temps: List<Double?>, val rain: List<IntRange>) {
 
 private const val WET_MM = 0.1
 
-fun tempStrip(midnight: Long, hours: List<StripHour>): TempStrip {
-    val byHour = hours.associateBy { Math.floorDiv(it.time - midnight, 3600L).toInt() }
+fun tempStrip(start: Long, hours: List<StripHour>): TempStrip {
+    val byHour = hours.associateBy { Math.floorDiv(it.time - start, 3600L).toInt() }
     val wet = (0..23).filter { (byHour[it]?.precipitation ?: 0.0) >= WET_MM }
     val (snow, rain) = wet.partition { byHour[it]!!.snow }
     return TempStrip((0..23).map { byHour[it]?.temperature }, (rain.runs() + snow.runs()).sortedBy { it.first })

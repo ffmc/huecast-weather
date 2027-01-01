@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.huecast.domain.Place
 import app.huecast.domain.WeatherBundle
+import app.huecast.domain.forecastDays
 import app.huecast.ui.components.CardShape
 import app.huecast.ui.components.LocalFormats
 import app.huecast.ui.components.ReorderList
@@ -302,7 +303,10 @@ private fun PlaceRow(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                bundle?.let { "${it.current.condition.label} · H ${u.temp(it.daily.firstOrNull()?.tempMax ?: it.current.temperature)} L ${u.temp(it.daily.firstOrNull()?.tempMin ?: it.current.temperature)}" }
+                bundle?.let {
+                    val today = forecastDays(it, it.fetchedAt).firstOrNull()?.point
+                    "${it.current.condition.label} · H ${u.temp(today?.tempMax ?: it.current.temperature)} L ${u.temp(today?.tempMin ?: it.current.temperature)}"
+                }
                     ?: subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = c.textSecondary,
