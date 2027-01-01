@@ -1,9 +1,10 @@
 {
-  "versionCode": 16,
-  "versionName": "1.10.0",
+  "versionCode": 17,
+  "versionName": "1.11.0",
   "size": 3607324,
-  "sha256": "70c7dd62b99e8b65244af6e5ff65d3868c9b3e9c4416c7b054f158a9a1266450",
+  "sha256": "dddf3761f9c15acc4f8c97f98f7a9f1dbabbce5bf9d6ff48736391a5566cd53a",
   "changes": [
-    "Updates from inside the app: a dot on the gear says there is a new version, and Settings shows its changes and installs it. Settings > Check for updates looks for one right away"
+    "Huecast Glance looks further ahead on quiet days: when the next rain comes, and the days until then in blocks",
+    "Huecast Glance shows the temperature of the hours as steps, taller when it is warmer"
   ]
 }

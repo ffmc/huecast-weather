@@ -70,7 +70,7 @@ class OutlookTest {
         assertEquals("Rain at 10:30", text(b.copy(minutely = b.minutely.map { it.copy(precipitation = if (it.time >= NOW + 1800) 0.3 else 0.0) })).first())
     }
 
-    @Test fun lowChanceStaysDry() = assertEquals("Dry until tonight", text(bundle(rain = 14..15, chance = 40)).first())
+    @Test fun lowChanceStaysDry() = assertEquals("Chance of rain", text(bundle(rain = 14..15, chance = 40)).first())
 
     @Test fun modelWithoutChanceUsesAmount() {
         val b = bundle(rain = 14..15)
@@ -113,8 +113,29 @@ class OutlookTest {
     }
 
     @Test fun calm() = outlook(bundle()).lines.single().let {
-        assertEquals(listOf("Dry until tonight", "Dry"), it.words)
+        assertEquals(listOf("Dry until Friday", "Dry until Fri", "Dry"), it.words)
         assertEquals("Steady at 14°", it.note)
+    }
+
+    @Test fun quietSaysWhenItTurns() {
+        fun line(b: WeatherBundle, now: Long = NOW) = outlook(b, now).lines.single()
+        assertEquals("16° at 15:00", line(bundle(temp = { if (it == 15) 16.0 else 14.0 })).note)
+        assertEquals("the lowest once it only gets colder", "12° at 21:00", line(bundle(temp = { if (it == 21) 12.0 else if (it == 10) 15.0 else 14.0 })).note)
+        assertEquals("Dry until tomorrow", line(bundle(rain = 34..35)).words.first())
+        assertEquals("Dry until 01:00", line(bundle(rain = 25..26)).words.first())
+        val dry = bundle().let { b -> b.copy(daily = b.daily.map { it.copy(precipProbability = 0) }, stripHours = b.stripHours.map { it.copy(precipitation = 0.0) }) }
+        assertEquals("No rain this week", line(dry).words.first())
+        assertEquals("No rain forecast", line(dry.copy(daily = dry.daily.take(4))).words.first())
+    }
+
+    /** The words name the first blue block, and only a quiet day has the week. */
+    @Test fun theWeekAgreesWithTheWords() {
+        val week = outlook(bundle()).week
+        assertEquals(listOf("Today", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"), week.map { it.name })
+        assertEquals("Fri", week.first { it.wet }.name)
+        assertEquals(emptyList<Any>(), outlook(bundle(rain = 12..13)).week)
+        assertEquals("rain that has passed does not count", false, outlook(bundle(rain = 10..11), NOW + 3 * h).week.first().wet)
+        assertEquals(listOf("Tonight", "Today", "Tue"), outlook(bundle(), NOW + 16 * h).week.take(3).map { it.name })
     }
 
     @Test fun warningLeadsUntilAnHourAfterItsStart() {

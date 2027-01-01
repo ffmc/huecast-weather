@@ -1,5 +1,7 @@
 package app.huecast.domain
 
+import app.huecast.ui.theme.Tokens
+
 enum class Signal(val label: String) {
     Warning("Severe weather warnings"), Gusts("Strong gusts"), Rain("Rain and snow"), Heat("High temperature"), Drop("Temperature drop"), Calm("");
 
@@ -16,13 +18,21 @@ class OutlookHour(val start: Long, val temperature: Double, val rain: Double, va
     val end get() = start + 3600
 }
 
-/** What is worth knowing about the next 12 hours. */
+/** A day of a quiet week. Today has only its hours from now on, except for the temperatures. */
+class OutlookDay(val name: String, val point: DayPoint, val strip: List<StripHour>, val night: Boolean, /** Its first hour that may be wet. */ val rainAt: Long?) {
+    /** As in the weather blocks. */
+    val wet = point.precipProbability >= Outlook.POSSIBLE || strip.any { it.precipitation >= Tokens.Steps.rain[1].second }
+}
+
+/** What is worth knowing about the next 12 hours, or the next days when those are quiet. */
 class Outlook(
     /** The most important first. Ends with the temperature when no other line is about it. */
     val lines: List<OutlookLine>,
     val hours: List<OutlookHour>,
     /** The next moment the widget would change without new data. */
     val changesAt: Long?,
+    /** The next days, only when nothing is coming in the next 12 hours. */
+    val week: List<OutlookDay> = emptyList(),
 ) {
     companion object {
         const val GUST = 50.0
@@ -30,6 +40,8 @@ class Outlook(
         const val HEAT = 32.0
         const val DROP = 6.0
         const val CHANCE = 50
+        /** From this chance a weather block shows rain. */
+        const val POSSIBLE = 30
         private const val HOUR = 3600L
         private const val WINDOW = 12 * HOUR
 
@@ -104,19 +116,42 @@ class Outlook(
             val low = hours.minOfOrNull { it.temperature }?.let(units::temp)
             val high = top?.temperature?.let(units::temp)
             val range = if (low == high) "Steady at $low" else "$low to $high"
-            val dry = if (wet != null || hours.isEmpty()) null else when (time.hourOfDay(end)) {
-                in 18..23 -> "until tonight"
-                in 0..5 -> "until tomorrow"
-                else -> "until ${at(end)}"
-            }
             val begun = warning != null && warning.start < now - HOUR
             val alerts = listOfNotNull(warning.takeIf { !begun }, gusts.takeIf { peak >= STRONG_GUST }, rain, gusts.takeIf { peak < STRONG_GUST }, heat, drop, warning.takeIf { begun })
+            val week = if (alerts.isEmpty() && wet == null && hours.isNotEmpty()) week(bundle, now, time) else emptyList()
             val calm = when {
                 hours.isEmpty() -> OutlookLine(Signal.Calm, listOf("No forecast yet", "No data"))
-                alerts.isEmpty() && dry != null -> OutlookLine(Signal.Calm, listOf("Dry $dry", "Dry"), range)
+                week.isNotEmpty() -> {
+                    val coldest = hours.minBy { it.temperature }
+                    val turn = if (top!!.start > now) top else coldest
+                    OutlookLine(Signal.Calm, dry(week, now, end, time), if (low == high) range else "${units.temp(turn.temperature)} ${if (turn.start > now) "at ${at(turn.start)}" else "now"}")
+                }
                 else -> OutlookLine(Signal.Calm, listOf(range))
             }
-            return Outlook(if (heat != null || drop != null) alerts else alerts + calm, hours, changes.filter { it > now }.minOrNull())
+            return Outlook(if (heat != null || drop != null) alerts else alerts + calm, hours, changes.filter { it > now }.minOrNull(), week)
+        }
+
+        private fun week(bundle: WeatherBundle, now: Long, time: TimeFormat) = forecastDays(bundle, now).take(7).mapIndexed { i, day ->
+            val left = day.hours.filter { it.time + HOUR > now }
+            val strip = if (left.isEmpty()) day.strip.filter { it.time + HOUR > now } else left.map { StripHour(it.time, it.temperature, it.precipitation) }
+            val point = if (i > 0 || left.isEmpty()) day.point else day.point.copy(
+                weatherCode = left.maxOf { it.weatherCode }, precipProbability = left.maxOf { it.precipProbability },
+                precipSum = left.sumOf { it.precipitation }, snowSum = left.sumOf { it.snowfall },
+            )
+            val noon = day.point.date + 12 * HOUR - MORNING
+            OutlookDay(if (day.tonight) "Tonight" else if (time.startOfDay(noon) == time.startOfDay(now)) "Today" else time.weekday(noon), point, strip, day.tonight, left.firstOrNull { it.precipProbability >= POSSIBLE || it.precipitation >= Tokens.Steps.rain[1].second }?.time)
+        }
+
+        /** How long it stays dry, in words that get shorter. */
+        private fun dry(week: List<OutlookDay>, now: Long, end: Long, time: TimeFormat): List<String> {
+            val day = week.firstOrNull { it.wet } ?: return listOf(if (week.size == 7) "No rain this week" else "No rain forecast", "Dry")
+            val noon = day.point.date + 12 * HOUR - MORNING
+            val today = time.startOfDay(now)
+            return when (time.startOfDay(noon)) {
+                in Long.MIN_VALUE..today -> if (day.rainAt == null || day.rainAt < end) listOf("Chance of rain", "Maybe rain") else listOf("Dry until ${time.hour(day.rainAt)}", "Dry")
+                time.startOfDay(today + 36 * HOUR) -> listOf("Dry until tomorrow", "Dry")
+                else -> listOf("Dry until ${time.weekday(noon, short = false)}", "Dry until ${time.weekday(noon)}", "Dry")
+            }
         }
 
         /** Start, end and name of the first wet spell; dry gaps under an hour do not end it. */

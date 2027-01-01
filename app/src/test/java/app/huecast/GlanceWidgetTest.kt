@@ -42,7 +42,7 @@ internal fun ahead(rain: Boolean = false, gust: Double = 34.0, peak: Double = 18
             )
         },
         alerts = if (warning) listOf(b.alerts.first().copy(event = "Orange wind warning", severity = app.huecast.domain.Severity.Severe, onset = SampleData.NOW + 2 * 3600, expires = SampleData.NOW + 20 * 3600)) else emptyList(),
-    )
+    ).let { b -> b.copy(stripHours = b.stripHours.map { s -> b.hourly.find { it.time == s.time }?.let { s.copy(temperature = it.temperature, precipitation = it.precipitation) } ?: s }) }
 }
 
 internal fun wetAndWindy() = ahead(rain = true, gust = 55.0)

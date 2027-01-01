@@ -54,7 +54,7 @@ import app.huecast.ui.theme.WeatherPalette
 import kotlin.math.abs
 import kotlin.math.ceil
 
-internal const val CHANCE = 30
+internal const val CHANCE = Outlook.POSSIBLE
 internal val WET = Tokens.Steps.rain[1].second
 /** Arrows for a wind in km/h: none when calm, then one more per step, up to four from a gale. */
 internal fun windStep(kmh: Double) = Tokens.Steps.wind.indexOfLast { it.second <= kmh }.coerceIn(0, 4)
