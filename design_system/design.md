@@ -300,6 +300,7 @@ Anything that can be tapped has a hit area of at least `size.hit`, even when it 
 - A choice that needs to be seen: open a page with a card for each option. Only Colours does this. The card in use has a tick and a `sun` border.
 - Reference: How to read Huecast opens the help page. It draws the app's own blocks, icons and colours, never pictures of them.
 - Explanations go in the sheet or page, not in the main list.
+- Update is first, above Look, only while there is a newer version: a card with its version in `title`, its changes in `body` and one `primary` button. The same card shows the download as a track filling with `textPrimary`, then the install, and what to do when either fails. On the home screen, a `sun` dot on the gear is the only sign of it. No pop-ups or notifications.
 - About is at the bottom: the logo and name, with the version below. Touching either opens the same page as What's new What's new: each version in `title` with its date, its changes in `body`, and the data sources at the end.
 
 | Group | Row | Control |
@@ -315,6 +316,7 @@ Anything that can be tapped has a hit area of at least `size.hit`, even when it 
 | Widgets | Huecast Glance | Page: alerts |
 | Help | How to read Huecast | Page: the help page |
 | Help | What's new | Page: the versions |
+| Help | Check for updates | Acts in place: Checking, Up to date, Could not check. Hidden while the update card is shown; finding a version scrolls up to that card |
 
 **Widget layout** follows the rules in `CLAUDE.md`, "Widget layout rules". This file covers how widgets look, not what they show.
 
@@ -342,7 +344,7 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Select row.** For one choice from four or more, or for options that need an explanation or preview. The selected row has a tick inside a small sun. Other rows have no mark. Names stay in `textPrimary` whether selected or not. `preview` puts a palette bar or icons before the name.
 
-**Settings row.** Name on the left, current value or control on the right. `value` rows end in a chevron.
+**Settings row.** Name on the left, current value or control on the right. `value` rows end in a chevron, except a row that acts in place.
 
 **Help page.** "How to read Huecast" explains the blocks with the blocks themselves. One card for each part, in the order of the home screen: sky, rain and snow, temperature, wind, icons. Each card has a title, one short rule and samples with their names below. Warnings, UV with air quality and pollen, and Huecast Glance are pages of guide rows, linked at the end. On a new install the page opens once, before the location question, without links or a back button and with "Start" fixed at the bottom. Updating never shows it.
 

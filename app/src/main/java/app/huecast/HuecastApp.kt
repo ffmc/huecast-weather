@@ -7,6 +7,7 @@ import app.huecast.data.AppJson
 import app.huecast.data.LocationProvider
 import app.huecast.data.OpenMeteoApi
 import app.huecast.data.SettingsStore
+import app.huecast.data.Updates
 import app.huecast.data.WeatherRepository
 import app.huecast.data.buildHttpClient
 import app.huecast.widget.WidgetScheduler
@@ -24,6 +25,7 @@ class AppGraph(context: Context) {
     val location = LocationProvider(context)
     val repository = WeatherRepository(context, api, alertsApi, settings, location)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val updates = Updates(context, http, settings, scope)
 }
 
 class HuecastApp : Application() {

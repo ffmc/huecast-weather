@@ -24,7 +24,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
+import app.huecast.data.AppUpdate
 import app.huecast.data.Settings
+import app.huecast.data.UpdateState
+import app.huecast.ui.settings.UpdateActions
 import app.huecast.data.SettingsStore
 import app.huecast.domain.ForecastModel
 import app.huecast.domain.HomeCard
@@ -150,6 +153,19 @@ class HideAndSettingsTest {
                 )
             }
         }
+    }
+
+    @Test fun checkingForUpdatesLeadsToTheCard() {
+        var update by mutableStateOf<UpdateState?>(null)
+        val found = UpdateState(AppUpdate(99, "9.0.0", 3_600_000, ""))
+        compose.setContent {
+            HuecastTheme(true) {
+                SettingsScreen(Settings(), {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, update = update, updateActions = UpdateActions({ update = found }, {}, {}, {}, {}, {}))
+            }
+        }
+        compose.onNodeWithText("Check for updates").performScrollTo().performClick()
+        compose.onNodeWithText("Huecast 9.0.0").assertIsDisplayed()
+        compose.onNodeWithText("Check for updates").assertDoesNotExist()
     }
 
     private fun option(text: String) = compose.onNode(hasText(text) and isSelectable())

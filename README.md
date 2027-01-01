@@ -93,7 +93,7 @@ Requires Android 8.0 (API 26) or newer.
 3. Open Huecast and allow location access to see your local weather. You can skip it and search for a city instead.
 4. For widgets: long-press the Home Screen, choose Widgets, and look for Huecast.
 
-The app is not on the Play Store. To update, install a newer APK over it. Version 1.1.0 has a new signing key, so uninstall version 1.0.0 first: Android refuses to update across keys, and your saved cities and settings are cleared.
+The app is not on the Play Store. From version 1.10.0 it updates from inside: a dot on the gear means there is a new version, and Settings installs it. Settings > Check for updates looks right away. To update an older version, install a newer APK over it. Version 1.1.0 has a new signing key, so uninstall version 1.0.0 first: Android refuses to update across keys, and your saved cities and settings are cleared.
 
 Huecast was called Nimbus until December 2026. Android treats it as a new app, so it does not update an installed Nimbus: add your cities and widgets again, then uninstall Nimbus.
 
@@ -104,10 +104,11 @@ Huecast was called Nimbus until December 2026. Android treats it as a new app, s
 | Location | Weather for where you are. Optional. |
 | Internet | Fetching forecasts. |
 | Notifications | Severe weather alerts. Optional, can be turned off in Settings. |
+| Install apps | Only for Huecast's own updates. Android asks the first time you update from the app. |
 
 ## Privacy
 
-Huecast has no account, analytics or ads. Forecasts and city searches go to [Open-Meteo](https://open-meteo.com) (no API key) and alerts to the National Weather Service or MeteoAlarm. Those requests contain the coordinates of the place you are looking at, and your search text when you search for a city. Saved cities and settings stay on the phone.
+Huecast has no account, analytics or ads. Forecasts and city searches go to [Open-Meteo](https://open-meteo.com) (no API key) and alerts to the National Weather Service or MeteoAlarm. Those requests contain the coordinates of the place you are looking at, and your search text when you search for a city. Once a day, when you open the app, and when you touch Check for updates, it also reads a small file in this repository on GitHub to see if there is a new version. Saved cities and settings stay on the phone.
 
 ## Data sources
 

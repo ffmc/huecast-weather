@@ -441,6 +441,46 @@ class ScreenshotTest {
         }
     }
 
+    /** Every step of an update, one below the other. */
+    private fun updateSteps(dark: Boolean) {
+        val update = app.huecast.data.AppUpdate(99, "1.11.0", 3_600_000, "", listOf("Something new in this version", "A longer change, which takes two lines on most phones because it says more"))
+        compose.setContent {
+            HuecastTheme(dark) {
+                androidx.compose.foundation.layout.Column(Modifier.background(Huecast.colors.background).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    app.huecast.data.UpdateStep.entries.forEach {
+                        app.huecast.ui.settings.UpdateCard(app.huecast.data.UpdateState(update, it, 1_500_000), app.huecast.ui.settings.UpdateActions({}, {}, {}, {}, {}, {}))
+                    }
+                }
+            }
+        }
+        shoot("update_steps_${if (dark) "dark" else "light"}")
+    }
+
+    @Config(qualifiers = "w400dp-h1500dp-xxhdpi")
+    @Test fun updateStepsDark() = updateSteps(true)
+    @Config(qualifiers = "w360dp-h1600dp-xxhdpi")
+    @Test fun updateStepsLight() = updateSteps(false)
+
+    @Config(qualifiers = "w400dp-h100dp-xxhdpi")
+    @Test fun homeUpdateDot() {
+        compose.setContent { HuecastTheme(true) { HomeScaffold("Porto", true, 3, 0, {}, {}, hasUpdate = true) {} } }
+        compose.onNodeWithContentDescription("Settings, update available").assertExists()
+        shoot("home_update_dot_dark")
+    }
+
+    @Config(qualifiers = "w400dp-h1200dp-xxhdpi")
+    @Test fun settingsCheckForUpdates() {
+        compose.setContent {
+            HuecastTheme(true) {
+                app.huecast.ui.settings.SettingsScreen(
+                    app.huecast.data.Settings(), {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+                    updateCheck = app.huecast.data.UpdateCheck.UpToDate, updateActions = app.huecast.ui.settings.UpdateActions({}, {}, {}, {}, {}, {}),
+                )
+            }
+        }
+        shoot("settings_check_dark")
+    }
+
     @Test fun settingsDark() {
         settings()
         shoot("settings_dark")

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -63,6 +64,8 @@ class SettingsStore(private val context: Context) {
         val lastLocation = stringPreferencesKey("last_location")
         val notifiedRegion = stringPreferencesKey("notified_region")
         val helpSeen = booleanPreferencesKey("help_seen")
+        val update = stringPreferencesKey("update")
+        val updateCheckedAt = longPreferencesKey("update_checked_at")
         val notifiedWarnings = stringPreferencesKey("notified_warnings")
     }
 
@@ -107,6 +110,16 @@ class SettingsStore(private val context: Context) {
     suspend fun opensWithHelp(newInstall: Boolean) = newInstall && store.data.first()[Keys.helpSeen] != true
 
     suspend fun setHelpSeen() = store.edit { it[Keys.helpSeen] = true }
+
+    /** The newest version found, and when it was looked for. */
+    suspend fun update(): Pair<AppUpdate?, Long> = store.data.first().let { p ->
+        p[Keys.update]?.let { runCatching { AppJson.decodeFromString(AppUpdate.serializer(), it) }.getOrNull() } to (p[Keys.updateCheckedAt] ?: 0)
+    }
+
+    suspend fun setUpdate(update: AppUpdate, checkedAt: Long) = store.edit {
+        it[Keys.update] = AppJson.encodeToString(AppUpdate.serializer(), update)
+        it[Keys.updateCheckedAt] = checkedAt
+    }
 
     suspend fun setWidgetPlace(id: String?) = store.edit { if (id == null) it.remove(Keys.widgetPlace) else it[Keys.widgetPlace] = id }
 

@@ -1,0 +1,9 @@
+{
+  "versionCode": 16,
+  "versionName": "1.10.0",
+  "size": 3607324,
+  "sha256": "70c7dd62b99e8b65244af6e5ff65d3868c9b3e9c4416c7b054f158a9a1266450",
+  "changes": [
+    "Updates from inside the app: a dot on the gear says there is a new version, and Settings shows its changes and installs it. Settings > Check for updates looks for one right away"
+  ]
+}

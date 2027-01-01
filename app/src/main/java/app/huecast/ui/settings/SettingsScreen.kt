@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,6 +39,8 @@ import app.huecast.data.Settings
 import app.huecast.data.ThemeMode
 import app.huecast.domain.ForecastModel
 import app.huecast.domain.HomeCard
+import app.huecast.data.UpdateCheck
+import app.huecast.data.UpdateState
 import app.huecast.domain.Place
 import app.huecast.domain.Signal
 import app.huecast.domain.ColorSet
@@ -78,11 +82,19 @@ fun SettingsScreen(
     onHiddenSignals: (Set<Signal>) -> Unit = {},
     savedPlaces: List<Place> = emptyList(),
     onWidgetPlace: (String?) -> Unit = {},
+    update: UpdateState? = null,
+    updateCheck: UpdateCheck = UpdateCheck.None,
+    updateActions: UpdateActions? = null,
 ) {
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     val scroll = rememberScrollState()
     val toList = { page = null }
+    var checked by remember { mutableStateOf(false) }
+    LaunchedEffect(update != null) {
+        if (update != null && checked) scroll.animateScrollTo(0)
+        checked = false
+    }
     BackHandler(enabled = page != null, onBack = toList)
 
     when (page) {
@@ -95,6 +107,7 @@ fun SettingsScreen(
         Page.News -> NewsPage(toList)
         null -> SettingsFrame("Settings", onBack, scroll) {
             val city = savedPlaces.find { it.id == settings.widgetPlaceId }?.name ?: "Current location"
+            if (update != null && updateActions != null) UpdateCard(update, updateActions)
             Group("Look") {
                 Rows(
                     { SettingsRow("Theme", settings.theme.name, { sheet = Sheet.Theme }, blocks = themeBlocks(settings.theme)) },
@@ -123,6 +136,10 @@ fun SettingsScreen(
                 Rows(
                     { SettingsRow(HELP_TITLE, "", { page = Page.Help }) },
                     { SettingsRow("What's new", BuildConfig.VERSION_NAME, { page = Page.News }) },
+                    *listOfNotNull<@Composable () -> Unit>(
+                        if (update != null || updateActions == null) null
+                        else ({ SettingsRow("Check for updates", updateCheck.label, { checked = true; updateActions.check() }, opens = false) }),
+                    ).toTypedArray(),
                 )
             }
             About { page = Page.News }

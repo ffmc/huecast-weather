@@ -4,6 +4,9 @@ class Release(val version: String, val date: String, val changes: List<String>)
 
 /** What each version changed, newest first. The first one is the version in build.gradle.kts. */
 val CHANGELOG = listOf(
+    Release("1.10.0", "1 January 2027", listOf(
+        "Updates from inside the app: a dot on the gear says there is a new version, and Settings shows its changes and installs it. Settings > Check for updates looks for one right away",
+    )),
     Release("1.9.1", "1 January 2027", listOf(
         "Wind arrows always have the same grey: more arrows, stronger wind",
         "The wind card and its chart turn violet with strong gusts too, in step with the arrows",

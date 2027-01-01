@@ -49,6 +49,7 @@ import app.huecast.ui.home.HomeViewModel
 import app.huecast.ui.locations.LocationsScreen
 import app.huecast.ui.locations.LocationsViewModel
 import app.huecast.ui.settings.SettingsScreen
+import app.huecast.ui.settings.UpdateActions
 import app.huecast.ui.theme.LocalColorSet
 import app.huecast.ui.theme.HuecastTheme
 import app.huecast.ui.theme.Tokens
@@ -62,6 +63,10 @@ class MainActivity : ComponentActivity() {
     private val home: HomeViewModel by viewModels()
     private val locations: LocationsViewModel by viewModels()
     private var canNotify by mutableStateOf(false)
+    private val updateActions by lazy {
+        val updates = graph.updates
+        UpdateActions(updates::checkNow, updates::download, updates::cancel, { updates.install(this) }, { updates.openPermission(this) }, { updates.openPage(this) })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +77,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by home.settings.collectAsStateWithLifecycle()
+            val update by graph.updates.state.collectAsStateWithLifecycle()
+            val updateCheck by graph.updates.checked.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val dark = when (settings.theme) {
                 ThemeMode.System -> systemDark
@@ -149,6 +156,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             Screen.Home -> HomeScreen(
                                 vm = home,
+                                hasUpdate = update != null,
                                 pagerState = pager,
                                 onOpenLocations = { screen = Screen.Locations },
                                 onOpenSettings = { screen = Screen.Settings },
@@ -182,6 +190,9 @@ class MainActivity : ComponentActivity() {
                                 // The switch reads off while Android is not letting notifications through.
                                 settings = settings.copy(alertNotifications = settings.alertNotifications && canNotify),
                                 onBack = { screen = Screen.Home },
+                                update = update,
+                                updateCheck = updateCheck,
+                                updateActions = updateActions,
                                 onUnits = { units ->
                                     scope.launch {
                                         graph.settings.setUnits(units)
@@ -242,5 +253,7 @@ class MainActivity : ComponentActivity() {
         // Pick up a permission granted from system settings while we were away.
         home.onPermission(graph.location.hasPermission())
         canNotify = Notifications.canNotify(this)
+        graph.updates.onReturn()
+        graph.updates.check()
     }
 }

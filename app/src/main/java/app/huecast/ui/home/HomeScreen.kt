@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import app.huecast.ui.components.boardColors
 import app.huecast.ui.components.dp
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Huecast
+import app.huecast.ui.theme.Tokens
 import kotlinx.coroutines.delay
 
 @Composable
@@ -75,6 +77,7 @@ fun HomeScreen(
     dismissedAlerts: Set<String>,
     onDismissAlerts: (List<String>) -> Unit,
     onRestoreAlerts: (List<String>) -> Unit,
+    hasUpdate: Boolean,
 ) {
     val saved by vm.saved.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
@@ -92,6 +95,7 @@ fun HomeScreen(
         page = pagerState.currentPage,
         onLocations = onOpenLocations,
         onSettings = onOpenSettings,
+        hasUpdate = hasUpdate,
     ) {
         val pagerLocked = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         androidx.compose.runtime.CompositionLocalProvider(app.huecast.ui.components.LocalPagerLock provides { pagerLocked.value = it }) {
@@ -142,6 +146,7 @@ fun HomeScaffold(
     page: Int,
     onLocations: () -> Unit,
     onSettings: () -> Unit,
+    hasUpdate: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val c = Huecast.colors
@@ -151,7 +156,7 @@ fun HomeScaffold(
             .background(c.background),
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            TopBar(title, isCurrent, pageCount, page, onLocations, onSettings)
+            TopBar(title, isCurrent, pageCount, page, onLocations, onSettings, hasUpdate)
             content()
         }
     }
@@ -165,6 +170,7 @@ private fun TopBar(
     page: Int,
     onLocations: () -> Unit,
     onSettings: () -> Unit,
+    hasUpdate: Boolean,
 ) {
     val c = Huecast.colors
     Row(
@@ -195,7 +201,13 @@ private fun TopBar(
             }
         }
         IconButton(onClick = onSettings) {
-            Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = c.text)
+            Box {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = if (hasUpdate) "Settings, update available" else "Settings", tint = c.text)
+                if (hasUpdate) Box(
+                    Modifier.align(Alignment.TopEnd).offset(Tokens.Space.xs, -Tokens.Space.xs).size(Tokens.Space.md)
+                        .background(c.background, CircleShape).padding(Tokens.Space.xxs).background(c.sun, CircleShape),
+                )
+            }
         }
     }
 }

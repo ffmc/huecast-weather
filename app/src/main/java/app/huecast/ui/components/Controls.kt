@@ -147,9 +147,9 @@ fun SelectRow(title: String, selected: Boolean, onClick: () -> Unit, detail: Str
     }
 }
 
-/** A setting and its current value, after [blocks] of its colours. A value that does not fit is shortened. */
+/** A setting and its current value, after [blocks] of its colours. A value that does not fit is shortened. Without [opens], it acts in place. */
 @Composable
-fun SettingsRow(title: String, value: String, onClick: () -> Unit, blocks: List<Color> = emptyList()) {
+fun SettingsRow(title: String, value: String, onClick: () -> Unit, blocks: List<Color> = emptyList(), opens: Boolean = true) {
     val c = Huecast.colors
     Row(
         Modifier.clickable(role = Role.Button, onClick = onClick).then(ROW),
@@ -162,7 +162,7 @@ fun SettingsRow(title: String, value: String, onClick: () -> Unit, blocks: List<
             if (blocks.isNotEmpty()) SmallBlocks(blocks)
             Text(value, style = HuecastType.body, color = c.textSecondary, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+        if (opens) Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
     }
 }
 
