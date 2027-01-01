@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -129,6 +131,22 @@ class GalleryTest {
         compose.onNodeWithContentDescription("Show as lines").performClick()
         compose.waitForIdle()
         shoot("daily_lines")
+    }
+
+    /** Monday, moved on to its rainy night. */
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun dayHours() {
+        compose.setContent {
+            HuecastTheme(true) {
+                CompositionLocalProvider(LocalFormats provides formats) {
+                    Box(Modifier.background(Huecast.colors.background).padding(16.dp)) { DailyCard(SampleData.rainy(), SampleData.NOW, tenDays = false, onTenDays = {}) }
+                }
+            }
+        }
+        compose.onNodeWithText("Mon").performClick()
+        compose.onNodeWithContentDescription("03:00,", substring = true).performScrollTo()
+        compose.waitForIdle()
+        shoot("day_hours")
     }
 
     /** One widget at the [sizes] and places given in dp, on one wallpaper, each drawn by [draw]. */

@@ -384,6 +384,11 @@ class ScreenshotTest {
 
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetWind() = sheet(HomeCard.Wind)
+
+    /** A steady moderate wind, with strong gusts from the evening on. */
+    @Test fun sheetWindGusts() = sheet(HomeCard.Wind, tenDays().let { b ->
+        b.copy(hourly = b.hourly.mapIndexed { i, h -> h.copy(windSpeed = 25.0, windGust = if (i >= 9) 55.0 else 35.0) })
+    }, "sheet_wind_gusts_dark")
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetWindDay() {
         sheet(HomeCard.Wind, name = "sheet_wind_day_light", dark = false, touch = "Tue")

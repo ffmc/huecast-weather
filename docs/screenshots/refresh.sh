@@ -18,6 +18,6 @@ for n in home_rain_dark home_rain_light home_sun_light home_evening_dark sheet_p
   picture "gallery/$n" "$n" 600 44
 done
 for n in settings_dark settings_light settings_theme_sheet_dark settings_home_cards_dark; do picture "$n" "$n" 600 44; done
-for n in daily_list daily_lines; do picture "gallery/$n" "$n" 900 40; done
+for n in daily_list daily_lines day_hours; do picture "gallery/$n" "$n" 900 40; done
 for n in widget_sizes glance_sizes; do picture "gallery/$n" "$n" 1760 48; done
 for n in widget_dark widget_light glance_warning glance_heat glance_calm; do picture "gallery/$n" "$n" 720 36; done

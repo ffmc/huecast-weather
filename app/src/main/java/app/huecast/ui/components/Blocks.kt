@@ -61,6 +61,9 @@ internal fun windStep(kmh: Double) = Tokens.Steps.wind.indexOfLast { it.second <
 /** Gusts can make a breeze count as strong wind. */
 internal fun windStep(kmh: Double, gust: Double) = maxOf(windStep(kmh), if (gust >= Outlook.GUST) STRONG else 0)
 /** When only the gusts are strong, the speed shown is theirs. */
+/** The colour of the wind, by the same steps as its arrows: gusts count as strong. */
+internal fun windColor(kmh: Double, gust: Double) = Tokens.Ramp.wind[maxOf(windStep(kmh, gust), Tokens.Steps.wind.indexOfLast { it.second <= kmh })]
+
 internal fun shownWind(kmh: Double, gust: Double) = if (onlyGusts(kmh, gust)) gust else kmh
 internal fun onlyGusts(kmh: Double, gust: Double) = windStep(kmh, gust) > windStep(kmh)
 
@@ -391,17 +394,16 @@ internal open class BlockPainter(
         canvas.restore()
     }
 
-    /** The wind's direction, with one more arrow for each step in strength, centred in [w]. A ring when calm. */
+    /** The wind's direction, with one more arrow for each step in strength, centred in [w]. Only their number shows the strength. A ring when calm. */
     fun wind(step: Int, direction: Int, x: Float, y: Float, w: Float, h: Float) {
-        val color = if (step >= STRONG) c.ink else c.secondary
         if (step == 0) {
-            stroke.color = color
+            stroke.color = c.secondary
             stroke.strokeWidth = Tokens.Chart.line * .6f
             canvas.drawCircle(x + w / 2, y + h / 2, axis * .25f, stroke)
             return
         }
         val pitch = minOf(windWidth(1), w / step)
-        repeat(step) { arrow(x + w / 2 + (it - (step - 1) / 2f) * pitch, y + h / 2, pitch * .38f, direction, color) }
+        repeat(step) { arrow(x + w / 2 + (it - (step - 1) / 2f) * pitch, y + h / 2, pitch * .38f, direction, c.secondary) }
     }
 
     /** The width of the arrows for [step] at their full size. */

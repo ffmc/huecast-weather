@@ -88,7 +88,7 @@ fun DetailTile(card: HomeCard, bundle: WeatherBundle, now: Long, modifier: Modif
     when (card) {
         HomeCard.Wind -> Tile(
             "Wind", "${u.windValue(cur.windSpeed)}", u.windUnit, windBands.at(cur.windSpeed).label,
-            ahead { step -> windBands.at(step.maxOf { it.windSpeed }).color },
+            ahead { step -> windColor(step.maxOf { it.windSpeed }, step.maxOf { it.windGust }) },
             "Gusts up to ${u.wind(maxOf(cur.windGust, hours.take(AHEAD_HOURS).maxOfOrNull { it.windGust } ?: 0.0))}", modifier,
         )
         HomeCard.Humidity -> LevelTile("Humidity", "${cur.humidity}%", null, humidityBands, cur.humidity.toDouble(), { it.humidity.toDouble() }) { it.average() }

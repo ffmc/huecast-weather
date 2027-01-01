@@ -129,21 +129,14 @@ private fun Frame(labels: List<String>, content: @Composable () -> Unit) {
     }
 }
 
-/** A colour between the steps of a ramp, as the rain's. */
-private fun between(value: Double, steps: List<Pair<String, Double>>, ramp: List<Color>): Color {
-    val i = steps.indexOfLast { it.second <= value }.coerceAtLeast(0)
-    if (i == steps.lastIndex) return ramp[i]
-    return lerp(ramp[i], ramp[i + 1], ((value - steps[i].second) / (steps[i + 1].second - steps[i].second)).toFloat().coerceIn(0f, 1f))
-}
-
 /** A band as thick as the wind, with a pale edge as thick as the gusts, over the wind's arrows. */
 @Composable
 internal fun WindChart(wind: List<Double>, gusts: List<Double>, directions: List<Int>, labels: List<String>, number: (Double) -> String) = Frame(labels) {
     val c = Huecast.colors
     val each = wind.steps().map { it.first() }
-    val gusty = gusts.steps().map { it.max() }
+    val strongest = wind.zip(gusts, ::windStep).steps().map { it.max() }
     PlotCanvas(labels.size) {
-        val brush = gradient(wind.map { between(it, Tokens.Steps.wind, Tokens.Ramp.wind) })
+        val brush = gradient(wind.zip(gusts, ::windColor))
         // A gale fills the height, so a breeze always looks like one.
         val full = maxOf(Tokens.Steps.wind[4].second, (wind + gusts).max())
         val least = with(scope) { 1.dp.toPx() }
@@ -160,7 +153,7 @@ internal fun WindChart(wind: List<Double>, gusts: List<Double>, directions: List
     val axis = dp(HuecastType.small)
     BlockCanvas(Modifier.fillMaxWidth().height(textRow(axis).dp), boardColors(c.surface), axis) { w ->
         val column = w / labels.size
-        each.forEachIndexed { i, v -> wind(windStep(v, gusty[i]), directions[i * STEP_HOURS], i * column + 1, 0f, column - 2, textRow(axis)) }
+        strongest.forEachIndexed { i, step -> wind(step, directions[i * STEP_HOURS], i * column + 1, 0f, column - 2, textRow(axis)) }
     }
 }
 

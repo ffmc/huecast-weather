@@ -18,6 +18,11 @@ import org.junit.Test
 class DomainTest {
     private val metric = UnitFormatter(UnitSystem.Metric)
 
+    @Test fun windColourFollowsTheArrows() {
+        val winds = listOf(21.0 to 30.0, 38.0 to 49.0, 25.0 to 55.0, 39.0 to 45.0, 65.0 to 90.0, 95.0 to 120.0)
+        assertEquals(listOf(2, 2, 3, 3, 4, 5), winds.map { (wind, gust) -> app.huecast.ui.theme.Tokens.Ramp.wind.indexOf(app.huecast.ui.components.windColor(wind, gust)) })
+    }
+
     @Test fun wmoCodesMapToConditions() {
         assertEquals(Condition.Clear, Condition.fromWmo(0))
         assertEquals(Condition.PartlyCloudy, Condition.fromWmo(2))

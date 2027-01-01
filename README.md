@@ -38,8 +38,9 @@ It's free, with no account, no ads and no API key.
 - **What's new** lists the changes of every version. Touch the version at the bottom of Settings.
 
 <p>
-  <img src="docs/screenshots/daily_list.png" valign="top" width="405" alt="Next 5 days as a list with a temperature strip for each day">
-  <img src="docs/screenshots/daily_lines.png" valign="top" width="405" alt="Next 5 days as lines of highs and lows">
+  <img src="docs/screenshots/daily_list.png" valign="top" width="266" alt="Next 5 days as a list with a temperature strip for each day">
+  <img src="docs/screenshots/daily_lines.png" valign="top" width="266" alt="Next 5 days as lines of highs and lows">
+  <img src="docs/screenshots/day_hours.png" valign="top" width="266" alt="Monday opened, with the hours of its night: sky, chance of rain, temperature and wind">
 </p>
 
 <p>
