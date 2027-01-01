@@ -70,7 +70,7 @@ There are two widgets, and you can resize each one from a small tile to most of 
   <img src="docs/screenshots/widget_light.png" width="400" alt="The Huecast widget in light mode">
 </p>
 
-**Huecast Glance** says what is coming in the next 12 hours. Each thing has a line of words and a lane of 12 hours, in the same blocks and colours as the rest: severe official warnings, gusts from 50 km/h, rain or snow, 32° or more, and a drop of 6° within 3 hours. The temperature of the hours is drawn as steps, taller when it is warmer. When nothing is coming, it looks further ahead: it says how long it stays dry and shows the next days. It goes from 2x1, with one lane, to 4x4, with up to three. You choose the alerts when you add it, and can change them later in Settings > Widgets.
+**Huecast Glance** has one message at a time: the temperature, one sentence, and one row of blocks that shows the same. It says the most important thing in the next 12 hours: severe official warnings, gusts from 50 km/h, rain or snow, 32° or more, or a drop of 6° within 3 hours. When nothing is coming, it says how long it stays dry and shows the next days. A larger widget shows the same things larger. You choose the alerts when you add it, and can change them later in Settings > Widgets.
 
 <img src="docs/screenshots/glance_sizes.png" width="820" alt="Huecast Glance at five sizes, with rain and gusts coming">
 

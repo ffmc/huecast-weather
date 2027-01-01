@@ -98,6 +98,8 @@ object Tokens {
         const val paddingHorizontal = 16
         const val paddingVertical = 12
         val temperatureSizes = listOf(46, 38, 32, 26)
+        val glanceTemperatureSizes = listOf(64, 42, 36, 26)
+        val glanceSentenceSizes = listOf(26, 20, 15)
         const val headlineSize = 15
         const val valueSize = 14
         const val metricSize = 13

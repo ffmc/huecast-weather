@@ -82,7 +82,7 @@ parts.append(obj('Temperature',[f"val {k} = listOf({', '.join(f'{float(t)} to 0x
 parts.append(obj('Ramp',[f"val {k} = listOf({', '.join(map(kc,v))})" for k,v in d['ramps'].items()]))
 w_=[f'val {k}{m.capitalize()} = {ki(c)}' for k in('background','ink','inkSecondary') for m,c in wd[k].items()]
 w_+=[f"const val paddingHorizontal = {wd['padding']['horizontal']}",f"const val paddingVertical = {wd['padding']['vertical']}"]
-w_+=[f"val temperatureSizes = listOf({', '.join(map(str,wd['type']['temperature']))})"]
+w_+=[f"val {n}Sizes = listOf({', '.join(map(str,wd['type'][n]))})" for n in ('temperature','glanceTemperature','glanceSentence')]
 w_+=[f"const val {k}Size = {wd['type'][k]}" for k in('headline','value','metric','small','axis')]
 parts.append(obj('Widget',w_))
 board=d['board']

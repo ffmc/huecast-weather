@@ -72,6 +72,9 @@ widget:
     metric:      13
     small:       12
     axis:        11
+    # Huecast Glance has one message, so its texts are larger.
+    glanceTemperature: [64, 42, 36, 26]
+    glanceSentence:    [26, 20, 15]
 board:
   night:    { light: "#4A5A8C", dark: "#E9ECF2" }
   cloud:    { light: "#B9C2D0", dark: "#B9C4D3" }
@@ -443,8 +446,8 @@ These rules apply to every chart, in the app and on widgets.
 
 **Touch.** A touch on a widget opens the app, except on Huecast's forecast, which swaps hours and days. Each widget remembers its choice. Nothing on the widget marks this, so a setup page explains it, and resizing, when the widget is added.
 
-**Resizing.** A widget is the same widget at every size. Making it larger only adds; making it smaller only takes away.
-- **Always there:** Huecast shows the current temperature at every size. Huecast Glance shows the temperature and one lane at every size.
+**Resizing.** A widget is the same widget at every size. Making Huecast larger only adds, and Huecast Glance shows the same things larger; making it smaller only takes away.
+- **Always there:** Huecast shows the current temperature at every size. Huecast Glance shows the temperature, its sentence and one row of blocks at every size.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
 - **Nothing moves around.** The temperature comes first, and metrics keep their order.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
@@ -474,14 +477,13 @@ These rules apply to every chart, in the app and on widgets.
 - **Touch.** Where only one forecast fits, touching it swaps hours and days. Sizes with room for three day rows show them below the hours instead. Touching anywhere else opens the app.
 - **Little room.** In a day column without room for two numbers, the low moves beside the high, then leaves. In a day row the date leaves first. In the current moment the word block. Text never goes below `axis`; the chart gets flat instead.
 
-**Huecast Glance.** What is coming in the next 12 hours, or in the next days when those are quiet, in the blocks, colours and text rules of Huecast.
-- **Lanes.** Each thing that is coming has one line of words and below it a lane: 12 blocks, one for each hour from now. The blocks of the hours it lasts are in its colour, the others in `board.quiet`. The hours are written once, under the last lane.
-- **Colours.** Rain and snow as in the weather block. Strong gusts in the wind ramp from Strong up. Official warnings in the colour of their level (`levels.high` for severe, `levels.veryHigh` for extreme). Heat, a drop and the range of the day show the temperature of each hour.
-- **Steps.** The height of an hour's temperature block follows the temperature, as neighbouring temperatures have nearly the same colour. The scale runs from the lowest to the highest hour and never covers less than 8°, so a day that hardly changes looks level. Only the highest, the lowest and now have their number, above the block, in lanes with room for it. A number that would touch another leaves, now first.
-- **Quiet.** With nothing coming in 12 hours, it says when the next rain comes ("Dry until Sunday", "Chance of rain" below the 50% that makes a lane, "No rain this week") and shows up to seven days: the name, the weather block, and a block of the same height with the highest temperature. Today counts only the hours left. The note at the end of the line is the day's highest temperature still to come and its hour, or the lowest when it only gets colder. With room, the hours of today follow as steps. Little room takes away the hours, then the daily temperatures, then the names. One launcher row never has the daily temperatures.
-- **Words.** A sign, the words, and at the end of the line what they leave out ("until 17:00", "up to 55 km/h"), only when it fits. Rain has the umbrella, gusts their arrows, a warning its hazard on a block in its colour, heat and a drop the thermometer.
-- **Order.** Severe and extreme warnings, then gusts from 70 km/h, rain, gusts from 50 km/h, 32° or more, and, without heat, a drop of 6° within 3 hours. A warning that started more than an hour ago goes last. Each can be switched off. The temperature is the last lane when nothing above shows it.
-- **Size.** At most three lanes, as many as fit. Spare height makes the blocks taller, up to 120 dp for all lanes together and three times their width; a temperature lane alone goes up to 200 dp. On one launcher row there is one lane, and the temperature is beside the lane, and at two columns beside the words. A warning in force that has no lane has its sign beside the temperature.
+**Huecast Glance.** One message at a time: the temperature, one sentence, and one row of blocks that shows the same. Less is more: a larger widget shows the same things larger, and spare room stays empty instead of getting more.
+- **Sentence.** The most important thing in the next 12 hours: "Rain at 12:00", "Strong gusts from 14:00". When nothing is coming, when the next rain comes: "Dry until Sunday", "Chance of rain" below the 50% that counts as coming, "No rain this week". No sign, no numbers beside it. Where only a time or a temperature fits ("12:00"), it has its sign: the umbrella, the gusts' arrows, the warning's hazard in its colour or the thermometer.
+- **Row.** With something coming, 12 blocks, one for each hour from now, in its colour while it lasts and in `board.quiet` otherwise, with the hours below. Otherwise up to seven days as weather blocks without the chance, with their names below. Today counts only the hours left.
+- **Colours.** Rain and snow as in the weather block. Strong gusts in the wind ramp from Strong up. Official warnings in the colour of their level (`levels.high` for severe, `levels.veryHigh` for extreme). Heat and a drop show the temperature of each hour.
+- **Steps.** The height of an hour's temperature block follows the temperature, as neighbouring temperatures have nearly the same colour. The scale runs from the lowest to the highest hour and never covers less than 8°, so a day that hardly changes looks level.
+- **Order.** Severe and extreme warnings, then gusts from 70 km/h, rain, gusts from 50 km/h, 32° or more, and, without heat, a drop of 6° within 3 hours. Only the first is shown; the app has the rest. A warning that started more than an hour ago goes last, and then has its sign beside the temperature. Each can be switched off.
+- **Size.** Texts use `glanceTemperature` and `glanceSentence`, a step for each size of the widget. Half of the spare height goes to the blocks, up to 90 dp, and the rest around the sentence. On one launcher row the temperature is on the left of the sentence and the row, and at two columns only of the sentence. The place is shown from two launcher rows and four columns.
 
 ## Logo
 

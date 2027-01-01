@@ -71,13 +71,13 @@ class GlanceWidgetTest {
         GlanceDrawing(context, canvas, light, TextScale(font, context.resources.displayMetrics), w.toFloat(), h.toFloat()).apply { draw(widgetModel(bundle, light = light)) }
 
     @Test fun sizes() {
-        val sizes = listOf(164 to 76, 344 to 76, 164 to 164, 344 to 164, 344 to 252, 344 to 340)
+        val sizes = listOf(164 to 76, 344 to 76, 164 to 164, 344 to 164, 344 to 200, 344 to 252, 344 to 340)
         for (font in listOf(1f, 1.3f)) {
-            val sheet = Bitmap.createBitmap(1420 * 2, 1160 * 4, Bitmap.Config.ARGB_8888)
+            val sheet = Bitmap.createBitmap(1420 * 2, 1370 * 4, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(sheet).apply { scale(2f, 2f); drawColor(0xFF777777.toInt()) }
             kinds.forEachIndexed { i, (_, bundle) ->
                 var x = 10f + i % 4 * 352
-                var y = 10f + i / 4 * 1160
+                var y = 10f + i / 4 * 1370
                 sizes.forEach { (w, h) ->
                     canvas.save()
                     canvas.translate(x, y)
@@ -97,23 +97,24 @@ class GlanceWidgetTest {
         image.captureRoboImage("screenshots/glance_preview.png")
     }
 
-    /** Nothing may touch the edge, and a larger widget never shows fewer things. */
+    /** Nothing may touch the edge, and a larger widget never shows fewer days. */
     @Test fun everySizeIsCompleteAndOnlyAdds() {
         val widths = listOf(110, 140, 164, 210, 250, 290, 344, 400, 450)
         val heights = listOf(60, 64, 76, 90, 110, 140, 164, 220, 252, 340, 420)
         val problems = mutableListOf<String>()
         for ((name, bundle) in kinds) for (font in listOf(1f, 1.3f, 2f)) {
-            val lanes = mutableMapOf<Pair<Int, Int>, Int>()
+            val days = mutableMapOf<Pair<Int, Int>, Int>()
             for (w in widths) for (h in heights) {
                 val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                lanes[w to h] = draw(Canvas(image), bundle, w, h, font, light = false).lanes
+                days[w to h] = draw(Canvas(image), bundle, w, h, font, light = false).days
                 val pixels = IntArray(w * h).also { image.getPixels(it, 0, w, 0, 0, w, h) }
                 fun plain(x: Int, y: Int) = pixels[y * w + x] == Tokens.Widget.backgroundDark
                 val sides = (24 until h - 24).all { y -> (0..11).all { plain(it, y) && plain(w - 1 - it, y) } }
                 val ends = (24 until w - 24).all { x -> (0..2).all { plain(x, it) && plain(x, h - 1 - it) } }
                 if (!sides || !ends) problems += "$name ${w}x$h font $font touches the edge"
             }
-            for (w in widths) heights.zipWithNext { a, b -> if (lanes.getValue(w to b) < lanes.getValue(w to a)) problems += "$name ${w}x$b font $font loses a lane" }
+            for (w in widths) heights.zipWithNext { a, b -> if (days.getValue(w to b) < days.getValue(w to a)) problems += "$name ${w}x$b font $font loses a day" }
+            for (h in heights) widths.zipWithNext { a, b -> if (days.getValue(b to h) < days.getValue(a to h)) problems += "$name ${b}x$h font $font loses a day" }
         }
         assertEquals("", problems.joinToString("\n"))
     }
