@@ -220,10 +220,7 @@ internal class BoardDrawing(
         val highW = days.maxOf { width(degrees(it.tempMax), metric, true) }
         val cells = days.mapIndexed { i, day -> dayCell(day, m.bundle.stripHours, names[i], m.units) }
         val skyW = width("100%", axis, true) + SPACE * 2 + if (cells.any { it.wet && it.snow }) boltWidth(axis) else 0f
-        val all = w - nameW - skyW - lowW - highW - gap * 4
-        val windW = windWidth(cells.maxOf { it.step })
-        val windy = cells.any { it.step >= STRONG } && all - windW - gap >= STRIP_LEAST
-        val free = all - if (windy) windW + gap else 0f
+        val free = w - nameW - skyW - lowW - highW - gap * 4
         val dated = free - dateW >= STRIP_PARTS
         val strip = free - if (dated) dateW else 0f
         val skyX = x0 + nameW + (if (dated) dateW else 0f) + gap
@@ -237,9 +234,15 @@ internal class BoardDrawing(
             if (i > 0) rect(x0, y - high / 2, w, Tokens.Chart.rule, 0f, c.quiet)
             label(names[i], x0, y, metric, c.ink, true)
             if (dated) label(dates[i], x0 + nameW + SPACE, y, axis, c.secondary)
-            val block = minOf(tall, high - SPACE)
-            weatherBlock(cells[i], skyX, y - block / 2, skyW, block)
-            if (windy && cells[i].step >= STRONG) wind(cells[i].step, day.windDirection, skyX + skyW + gap, y - row / 2, windW, row)
+            // Strong wind has its arrows below the block, which gets lower to make room, as in the app.
+            val arrows = if (cells[i].step >= STRONG) minOf(axis, high - GAP - axis * 1.15f) else 0f
+            val block = if (arrows > 0) minOf(row, high - GAP - arrows) else minOf(tall, high - SPACE)
+            val top = y - (block + arrows) / 2
+            weatherBlock(cells[i], skyX, top, skyW, block)
+            if (arrows > 0) {
+                val wide = minOf(skyW, cells[i].step * arrows * 1.25f)
+                wind(cells[i].step, day.windDirection, skyX + (skyW - wide) / 2, top + block + GAP / 2, wide, arrows)
+            }
             label(degrees(day.tempMin), stripX - gap, y, metric, c.temperatureText(day.tempMin), true, Paint.Align.RIGHT)
             label(degrees(day.tempMax), x0 + w, y, metric, c.temperatureText(day.tempMax), true, Paint.Align.RIGHT)
             if (strip > SPACE * 4) strip(day.date, stripX, y, strip)
@@ -281,6 +284,3 @@ private const val COLUMNS = 5
 
 /** The narrowest temperature strip with the icons of the parts of the day above it. */
 private const val STRIP_PARTS = 48f
-
-/** The narrowest temperature strip with the wind beside it. */
-private const val STRIP_LEAST = 72f

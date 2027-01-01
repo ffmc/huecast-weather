@@ -4,6 +4,9 @@ class Release(val version: String, val date: String, val changes: List<String>)
 
 /** What each version changed, newest first. The first one is the version in build.gradle.kts. */
 val CHANGELOG = listOf(
+    Release("1.11.2", "1 January 2027", listOf(
+        "In the Huecast widget, strong wind is below the sky of each day, so the temperatures keep their full width",
+    )),
     Release("1.11.1", "1 January 2027", listOf(
         "Huecast Glance is simpler: the temperature, one sentence and one row of blocks. A larger widget shows the same things larger",
     )),

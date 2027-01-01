@@ -1,9 +1,9 @@
 {
-  "versionCode": 18,
-  "versionName": "1.11.1",
+  "versionCode": 19,
+  "versionName": "1.11.2",
   "size": 3607324,
-  "sha256": "b054972814c997e37c5e7ccca00cf9d4baa4de3e9bd7c4b4fc601d369df1b9e6",
+  "sha256": "6637469e0fd550a0ddffcf57cf56d1ecad95db4b0b202eb92d1a19066a571cad",
   "changes": [
-    "Huecast Glance is simpler: the temperature, one sentence and one row of blocks. A larger widget shows the same things larger"
+    "In the Huecast widget, strong wind is below the sky of each day, so the temperatures keep their full width"
   ]
 }

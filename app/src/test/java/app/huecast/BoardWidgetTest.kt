@@ -114,6 +114,32 @@ class BoardWidgetTest {
         sheet.captureRoboImage("screenshots/board_winds.png")
     }
 
+    /** Strong wind below the sky in the day rows, on dry and wet days. */
+    @Test fun windyDays() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val b = SampleData.rainy()
+        val gusts = mapOf(1 to 55.0, 2 to 70.0, 5 to 95.0, 6 to 60.0)
+        val model = widgetModel(
+            b.copy(
+                daily = b.daily.mapIndexed { i, d -> gusts[i]?.let { d.copy(windMax = if (i == 5) 95.0 else d.windMax, gustMax = it) } ?: d },
+                hourly = b.hourly.mapIndexed { i, hour -> if (i in 24..36) hour.copy(windGust = 55.0) else hour },
+            ),
+        )
+        val sheet = Bitmap.createBitmap(1720, 1360, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+        for ((i, font) in listOf(1f, 1.3f).withIndex()) {
+            var y = 10f
+            for ((w, h) in listOf(290 to 230, 414 to 428)) {
+                canvas.save()
+                canvas.translate(10f + 425 * i, y)
+                BoardDrawing(context, canvas, i == 1, TextScale(font, context.resources.displayMetrics), w.toFloat(), h.toFloat()).draw(model, false)
+                canvas.restore()
+                y += h + 10
+            }
+        }
+        sheet.captureRoboImage("screenshots/board_windy_days.png")
+    }
+
     /** Chance and amount that disagree, as in real forecasts, with the warmest hour in the middle. */
     @Test fun rains() {
         val context = ApplicationProvider.getApplicationContext<Application>()
