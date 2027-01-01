@@ -26,7 +26,6 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import app.huecast.data.Settings
 import app.huecast.data.ThemeMode
-import app.huecast.domain.GlanceChart
 import app.huecast.domain.Signal
 import app.huecast.domain.UnitSystem
 import app.huecast.graph
@@ -38,7 +37,7 @@ import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
 import kotlinx.coroutines.launch
 
-/** Shown when a Huecast Glance widget is added or edited: which alerts and chart it shows. */
+/** Shown when a Huecast Glance widget is added or edited: which alerts it shows. */
 class OutlookConfigActivity : ComponentActivity() {
     private var settings by mutableStateOf<Settings?>(null)
     private var saving = false
@@ -60,12 +59,11 @@ class OutlookConfigActivity : ComponentActivity() {
                 ThemeMode.Dark -> true
             }
             HuecastTheme(dark) {
-                OutlookConfig(s.hiddenSignals, s.glanceChart, s.units, { settings = s.copy(hiddenSignals = it) }, { settings = s.copy(glanceChart = it) }) {
+                OutlookConfig(s.hiddenSignals, s.units, { settings = s.copy(hiddenSignals = it) }) {
                     if (!saving) {
                         saving = true
                         lifecycleScope.launch {
                             graph.settings.setHiddenSignals(s.hiddenSignals)
-                            graph.settings.setGlanceChart(s.glanceChart)
                             // Android sends no first update to a widget with a setup screen.
                             OutlookWidget().update(this@OutlookConfigActivity, GlanceAppWidgetManager(this@OutlookConfigActivity).getGlanceIdBy(widgetId))
                             WidgetUpdater.updateAll(this@OutlookConfigActivity)
@@ -81,8 +79,8 @@ class OutlookConfigActivity : ComponentActivity() {
 
 @Composable
 internal fun OutlookConfig(
-    hidden: Set<Signal>, chart: GlanceChart, units: UnitSystem,
-    onHidden: (Set<Signal>) -> Unit, onChart: (GlanceChart) -> Unit, onDone: () -> Unit,
+    hidden: Set<Signal>, units: UnitSystem,
+    onHidden: (Set<Signal>) -> Unit, onDone: () -> Unit,
 ) {
     val c = Huecast.colors
     Column(
@@ -96,7 +94,7 @@ internal fun OutlookConfig(
                 style = HuecastType.body, color = c.textSecondary,
             )
         }
-        GlanceOptions(hidden, chart, units, onHidden, onChart)
+        GlanceOptions(hidden, units, onHidden)
         PrimaryButton("Done", onDone, Modifier.fillMaxWidth())
     }
 }

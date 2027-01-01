@@ -1,5 +1,9 @@
 package app.huecast.ui.home
 
+import androidx.compose.ui.graphics.Color
+import app.huecast.ui.components.boardColors
+import app.huecast.ui.components.dp
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +24,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,7 +41,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,16 +48,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.huecast.R
 import app.huecast.domain.Hazard
 import app.huecast.domain.HomeCard
-import app.huecast.domain.Notable
 import app.huecast.domain.Summary
 import app.huecast.domain.WeatherBundle
 import app.huecast.domain.warningDays
@@ -68,18 +64,15 @@ import app.huecast.ui.components.MoreDaysSign
 import app.huecast.ui.components.DailyCard
 import app.huecast.ui.components.DetailSheet
 import app.huecast.ui.components.DetailTile
-import app.huecast.ui.components.HourlyCard
+import app.huecast.ui.components.NowAndNext
 import app.huecast.ui.components.LocalFormats
 import app.huecast.ui.components.NextHourCard
 import app.huecast.ui.components.Sign
 import app.huecast.ui.components.hasSheet
 import app.huecast.ui.components.hasTile
-import app.huecast.ui.icons.WeatherIcon
-import app.huecast.ui.theme.LocalTempPalette
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
-import app.huecast.ui.theme.WeatherPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -173,7 +166,7 @@ fun WeatherPage(
             horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md),
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-                Header(bundle, now, Modifier.graphicsLayer { alpha = headerAlpha; translationY = (1 - headerAlpha) * 60f })
+                NowAndNext(bundle, now, Modifier.graphicsLayer { alpha = headerAlpha; translationY = (1 - headerAlpha) * 60f })
             }
             if (error != null) {
                 item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
@@ -194,7 +187,13 @@ fun WeatherPage(
                         if (warnings.size > MAX_DAY_SIGNS) MoreDaysSign(warnings.drop(MAX_DAY_SIGNS).sumOf { it.days }) { openHazard = warnings[MAX_DAY_SIGNS].hazards.first().hazard }
                         if (closedNextHour) {
                             val label = Summary.nextHourShort(bundle, now)
-                            Sign(painterResource(R.drawable.ic_rain), label, c.rain, c.surface, label, onClick = { onRestoreAlerts(listOf(nextHourKey)) })
+                            val colors = boardColors(c.background)
+                            val snow = Summary.nextHourCondition(bundle).isSnow
+                            Sign(
+                                painterResource(if (snow) R.drawable.ic_hazard_snow else R.drawable.ic_rain), label,
+                                if (snow) Color(colors.snowEdge) else c.rain, if (snow) Color(colors.onSnow) else c.surface, label,
+                                onClick = { onRestoreAlerts(listOf(nextHourKey)) },
+                            )
                         }
                     }
                 }
@@ -232,13 +231,12 @@ fun WeatherPage(
                     ) {
                         when (card) {
                             HomeCard.NextHour -> NextHourCard(bundle, now, onDismiss = { onDismissAlerts(listOf(nextHourKey)) })
-                            HomeCard.Hourly -> HourlyCard(bundle, now)
                             HomeCard.Daily -> DailyCard(bundle, now, tenDays, onTenDays)
                             else -> DetailTile(card, bundle, now, Modifier.fillMaxWidth())
                         }
                         if (hasSheet(card, bundle, now)) {
                             Icon(
-                                Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary,
+                                painterResource(R.drawable.ic_next), contentDescription = null, tint = c.textSecondary,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(top = Tokens.Space.md, end = Tokens.Space.md).size(Tokens.Size.iconMd),
                             )
                         }
@@ -260,68 +258,6 @@ private const val MAX_DAY_SIGNS = 3
 private const val PAIRED_TILES_MAX_FONT = 1.5f
 
 private fun cardKey(card: HomeCard) = "card-${card.name}"
-
-@Composable
-private fun Header(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifier) {
-    val c = Huecast.colors
-    val u = LocalFormats.current.units
-    val cur = bundle.current
-    val today = bundle.daily.firstOrNull()
-    Column(modifier.fillMaxWidth().padding(start = Tokens.Space.sm, end = Tokens.Space.xs, top = Tokens.Space.md, bottom = Tokens.Space.lg)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(u.temp(cur.temperature), style = HuecastType.hero, color = c.text)
-                Text("Feels like ${u.temp(cur.feelsLike)}", style = HuecastType.bodyLg, color = c.textSecondary)
-            }
-            WeatherIcon(cur.condition, cur.isDay, Modifier.size(116.dp))
-        }
-        Spacer(Modifier.height(Tokens.Space.md))
-        // When precipitation is coming, the next-hour card carries the sentence; the header names the sky.
-        val headline = if (Summary.hasNextHourPrecip(bundle, now)) "${cur.condition.label}." else Summary.nextHour(bundle, now)
-        Text(headline, style = HuecastType.title, color = c.text)
-        bundle.yesterdayTemp?.let {
-            Spacer(Modifier.height(Tokens.Space.xs))
-            Text(u.sinceYesterday(cur.temperature, it), style = HuecastType.bodyLg, color = c.textSecondary)
-        }
-        if (today != null) {
-            Spacer(Modifier.height(Tokens.Space.xl))
-            val rain = WeatherPalette.rainSteps(c.textSecondary)
-            val wind = WeatherPalette.windSteps(c.textSecondary)
-            val palette = LocalTempPalette.current
-            val (precipValue, precipUnit) = u.precip(today.precipSum).split(' ').let { it[0] to it.getOrElse(1) { "" } }
-            Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.lg)) {
-                Row(Modifier.fillMaxWidth()) {
-                    TodayStat(R.drawable.ic_high, "High", u.temp(today.tempMax), null, WeatherPalette.temperature(today.tempMax, palette), Modifier.weight(1f))
-                    TodayStat(R.drawable.ic_low, "Low", u.temp(today.tempMin), null, WeatherPalette.temperature(today.tempMin, palette), Modifier.weight(1f))
-                    TodayStat(R.drawable.ic_humidity, "Humidity", "${cur.humidity}%", null, c.textSecondary, Modifier.weight(1f))
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    TodayStat(R.drawable.ic_rain, "Chance of rain", "${today.precipProbability}%", null, rain[Notable.rainChance(today.precipProbability)], Modifier.weight(1f))
-                    TodayStat(R.drawable.ic_precip, "Precipitation", precipValue, precipUnit, rain[Notable.rainAmount(today.precipSum)], Modifier.weight(1f))
-                    TodayStat(R.drawable.ic_wind, "Wind", "${u.windValue(today.windMax)}", u.windUnit, wind[Notable.wind(today.windMax)], Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodayStat(icon: Int, label: String, value: String, unit: String?, tint: Color, modifier: Modifier = Modifier) {
-    val c = Huecast.colors
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(Tokens.Size.iconMd))
-        Spacer(Modifier.width(Tokens.Space.sm))
-        Text(
-            buildAnnotatedString {
-                append(value)
-                if (unit != null) withStyle(SpanStyle(fontSize = HuecastType.small.fontSize, color = c.textSecondary)) { append(" $unit") }
-            },
-            style = HuecastType.heading,
-            color = c.text,
-            maxLines = 1,
-        )
-    }
-}
 
 @Composable
 private fun Footer(bundle: WeatherBundle, updated: String) {

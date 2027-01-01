@@ -27,26 +27,6 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".widget.HuecastWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.DailyWidgetReceiver"
-            android:exported="true"
-            android:label="@string/daily_widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daily" />
-        </receiver>
-
         <activity
             android:name=".widget.ForecastConfigActivity"
             android:exported="true"
@@ -73,6 +53,16 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_outlook" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BoardWidgetReceiver"
+            android:exported="true"
+            android:label="@string/board_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_board" />
         </receiver>
     </application>
 </manifest>

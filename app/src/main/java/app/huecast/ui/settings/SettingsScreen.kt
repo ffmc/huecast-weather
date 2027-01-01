@@ -1,11 +1,10 @@
 package app.huecast.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,57 +14,53 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import app.huecast.R
+import app.huecast.BuildConfig
 import app.huecast.data.Settings
 import app.huecast.data.ThemeMode
-import app.huecast.domain.Condition
 import app.huecast.domain.ForecastModel
-import app.huecast.domain.GlanceChart
 import app.huecast.domain.HomeCard
-import app.huecast.domain.IconSet
 import app.huecast.domain.Place
 import app.huecast.domain.Signal
-import app.huecast.domain.TempPalette
+import app.huecast.domain.ColorSet
 import app.huecast.domain.UnitSystem
 import app.huecast.ui.components.ChoiceSheet
 import app.huecast.ui.components.Segmented
 import app.huecast.ui.components.SelectRow
 import app.huecast.ui.components.SettingsRow
 import app.huecast.ui.components.SwitchRow
-import app.huecast.ui.icons.LocalIconSet
-import app.huecast.ui.icons.WeatherIcon
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
+import app.huecast.ui.theme.WeatherPalette
 
-private enum class Page { HomeCards, Glance, IconGuide }
+private enum class Page { HomeCards, Colors, Glance, Help, News }
 
-private enum class Sheet { Theme, Background, Palette, Icons, Model, City, WidgetBackground, Refresh, About }
+private enum class Sheet { Theme, Model, City, Refresh }
 
 private val THEMES = ThemeMode.entries.map { it to it.name }
-private val BACKGROUNDS = listOf(true to "Weather", false to "Plain")
+private val PREVIEW = listOf(0.0, 8.0, 14.0, 20.0, 26.0, 33.0)
+
+private fun themeBlocks(theme: ThemeMode) = listOfNotNull(
+    Tokens.Dark.background.takeIf { theme != ThemeMode.Light }, Tokens.Light.background.takeIf { theme != ThemeMode.Dark },
+)
 private val REFRESH = listOf(30 to "30 min", 60 to "1 hour", 120 to "2 hours")
 
 @Composable
@@ -74,17 +69,13 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onUnits: (UnitSystem) -> Unit,
     onTheme: (ThemeMode) -> Unit,
-    onTempPalette: (TempPalette) -> Unit,
+    onColorSet: (ColorSet) -> Unit,
     onCardOrder: (List<HomeCard>) -> Unit,
     onCardHidden: (HomeCard, Boolean) -> Unit,
     onRefresh: (Int) -> Unit,
     onAlerts: (Boolean) -> Unit,
-    onIconSet: (IconSet) -> Unit = {},
     onForecastModel: (ForecastModel) -> Unit = {},
-    onWeatherBackground: (Boolean) -> Unit = {},
-    onWidgetWeatherBackground: (Boolean) -> Unit = {},
     onHiddenSignals: (Set<Signal>) -> Unit = {},
-    onGlanceChart: (GlanceChart) -> Unit = {},
     savedPlaces: List<Place> = emptyList(),
     onWidgetPlace: (String?) -> Unit = {},
 ) {
@@ -97,21 +88,17 @@ fun SettingsScreen(
     when (page) {
         Page.HomeCards -> HomeCardsPage(settings.cardOrder, settings.hiddenCards, onCardOrder, onCardHidden, toList)
         Page.Glance -> SettingsFrame("Huecast Glance", toList) {
-            GlanceOptions(settings.hiddenSignals, settings.glanceChart, settings.units, onHiddenSignals, onGlanceChart)
+            GlanceOptions(settings.hiddenSignals, settings.units, onHiddenSignals)
         }
-        Page.IconGuide -> IconGuidePage(settings.units, toList)
+        Page.Colors -> ColorsPage(settings.colorSet, onColorSet, toList)
+        Page.Help -> HelpPage(settings.units, toList)
+        Page.News -> NewsPage(toList)
         null -> SettingsFrame("Settings", onBack, scroll) {
             val city = savedPlaces.find { it.id == settings.widgetPlaceId }?.name ?: "Current location"
-            Group("App") {
+            Group("Look") {
                 Rows(
-                    { SettingsRow("Theme", settings.theme.name, { sheet = Sheet.Theme }) },
-                    { SettingsRow("Background", BACKGROUNDS.label(settings.weatherBackground), { sheet = Sheet.Background }) },
-                    {
-                        SettingsRow("Temperature colours", settings.tempPalette.label, { sheet = Sheet.Palette }) {
-                            PaletteBar(settings.tempPalette, Modifier.semantics { contentDescription = settings.tempPalette.label })
-                        }
-                    },
-                    { SettingsRow("Weather icons", settings.iconSet.label, { sheet = Sheet.Icons }) },
+                    { SettingsRow("Theme", settings.theme.name, { sheet = Sheet.Theme }, blocks = themeBlocks(settings.theme)) },
+                    { SettingsRow("Colours", settings.colorSet.short, { page = Page.Colors }, blocks = PREVIEW.map { WeatherPalette.temperature(it, settings.colorSet) }) },
                     {
                         val shown = settings.cardOrder.count { it !in settings.hiddenCards }
                         SettingsRow("Home cards", "$shown of ${settings.cardOrder.size}", { page = Page.HomeCards })
@@ -128,13 +115,17 @@ fun SettingsScreen(
             Group("Widgets") {
                 Rows(
                     { SettingsRow("City", city, { sheet = Sheet.City }) },
-                    { SettingsRow("Background", BACKGROUNDS.label(settings.widgetWeatherBackground), { sheet = Sheet.WidgetBackground }) },
                     { SettingsRow("Refresh", REFRESH.label(settings.refreshMinutes), { sheet = Sheet.Refresh }) },
                     { SettingsRow("Huecast Glance", glanceValue(settings), { page = Page.Glance }) },
                 )
             }
-            Group("Help") { SettingsRow("Icons and colours", "", { page = Page.IconGuide }) }
-            About { sheet = Sheet.About }
+            Group("Help") {
+                Rows(
+                    { SettingsRow(HELP_TITLE, "", { page = Page.Help }) },
+                    { SettingsRow("What's new", BuildConfig.VERSION_NAME, { page = Page.News }) },
+                )
+            }
+            About { page = Page.News }
         }
     }
 
@@ -143,18 +134,6 @@ fun SettingsScreen(
         Sheet.Theme -> Choice(
             "Theme", THEMES, settings.theme, onTheme, close,
             detail = { if (it == ThemeMode.System) "Follows your phone's dark mode" else null },
-        )
-        Sheet.Background -> Choice(
-            "Background", BACKGROUNDS, settings.weatherBackground, onWeatherBackground, close,
-            help = "Weather matches the sky. Plain follows the theme.",
-        )
-        Sheet.Palette -> Choice(
-            "Temperature colours", TempPalette.entries.map { it to it.label }, settings.tempPalette, onTempPalette, close,
-            preview = { PaletteBar(it) },
-        )
-        Sheet.Icons -> Choice(
-            "Weather icons", IconSet.entries.map { it to it.label }, settings.iconSet, onIconSet, close,
-            preview = { IconPreview(it) },
         )
         Sheet.Model -> Choice(
             "Weather model", ForecastModel.entries.map { it to it.label }, settings.forecastModel, onForecastModel, close,
@@ -170,16 +149,7 @@ fun SettingsScreen(
             },
             help = "Applies to all Huecast widgets. Add cities in the app's city list.",
         )
-        Sheet.WidgetBackground -> Choice(
-            "Background", BACKGROUNDS, settings.widgetWeatherBackground, onWidgetWeatherBackground, close,
-            help = "Weather matches the sky. Plain follows your phone's dark mode.",
-        )
         Sheet.Refresh -> Choice("Refresh", REFRESH, settings.refreshMinutes, onRefresh, close)
-        Sheet.About -> ChoiceSheet(
-            "Huecast 1.0", close,
-            help = "Forecasts, air quality and city search by Open-Meteo.com (CC BY 4.0). " +
-                "Alerts by MeteoAlarm (EUMETNET) and the US National Weather Service.",
-        ) {}
         null -> {}
     }
 }
@@ -195,20 +165,24 @@ private fun About(onClick: () -> Unit) {
             Logo()
             Text("Huecast", style = HuecastType.titleLg, color = Huecast.colors.text)
         }
-        Text("Version 1.0 · About and data sources", style = HuecastType.small, color = Huecast.colors.textSecondary)
+        Text("Version ${BuildConfig.VERSION_NAME}", style = HuecastType.small, color = Huecast.colors.textSecondary)
     }
 }
 
+/** Clear sky, rain and temperature, in the places they have in ic_launcher_foreground.xml, from 29, 30.5. */
 @Composable
 private fun Logo() {
     val sun = Huecast.colors.sun
-    Image(
-        painterResource(R.drawable.logo_line), contentDescription = null,
-        modifier = Modifier.size(Tokens.Size.logoWidth, Tokens.Size.logoHeight).drawBehind {
-            // The sun's place in logo_line.xml, which is 62 by 38.
-            drawCircle(sun, radius = size.width * 10f / 62f, center = Offset(size.width * 38.5f / 62f, size.height * 10.4f / 38f))
-        },
-    )
+    Canvas(Modifier.size(Tokens.Size.logoWidth, Tokens.Size.logoHeight)) {
+        val one = size.width / 50
+        fun block(x: Float, y: Float, w: Float, brush: Brush, line: Float = 0f) = drawRoundRect(
+            brush, Offset(x + line / 2, y + line / 2) * one, Size(w - line, 14 - line) * one, CornerRadius((3.5f - line / 2) * one),
+            style = if (line > 0) Stroke(line * one) else Fill,
+        )
+        block(0f, 0f, 31f, SolidColor(sun), line = 3.6f)
+        block(19f, 16.5f, 31f, SolidColor(Tokens.Ramp.rain[2]))
+        block(0f, 33f, 50f, Brush.horizontalGradient(Tokens.Temperature.standard.subList(2, 7).map { Color(it.second) }))
+    }
 }
 
 /** A sheet with one row per option, closed by choosing one. */
@@ -221,13 +195,11 @@ private fun <T> Choice(
     close: () -> Unit,
     help: String? = null,
     detail: (T) -> String? = { null },
-    preview: (@Composable (T) -> Unit)? = null,
 ) {
     ChoiceSheet(title, close, help) {
         options.forEach { (value, label) ->
             SelectRow(
                 label, value == selected, { onSelect(value); close() }, detail(value),
-                preview?.let { draw -> { draw(value) } },
             )
         }
     }
@@ -236,17 +208,11 @@ private fun <T> Choice(
 private fun <T> List<Pair<T, String>>.label(value: T) = firstOrNull { it.first == value }?.second.orEmpty()
 
 private fun glanceValue(s: Settings): String {
-    val alerts = when (val n = Signal.alerts.count { it !in s.hiddenSignals }) {
+    return when (val n = Signal.alerts.count { it !in s.hiddenSignals }) {
         0 -> "No alerts"
         1 -> "1 alert"
         else -> "$n alerts"
     }
-    val chart = when (s.glanceChart) {
-        GlanceChart.Auto -> "auto chart"
-        GlanceChart.Rain -> "rain chart"
-        GlanceChart.Temperature -> "temperature chart"
-    }
-    return "$alerts, $chart"
 }
 
 /** The control moves below the name when both do not fit on one line. */
@@ -256,27 +222,5 @@ private fun UnitsRow(units: UnitSystem, onUnits: (UnitSystem) -> Unit) {
     FlowRow(Modifier.fillMaxWidth().heightIn(min = Tokens.Size.hit), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("Units", style = HuecastType.body, color = Huecast.colors.text, modifier = Modifier.align(Alignment.CenterVertically))
         Segmented(listOf("Metric" to UnitSystem.Metric, "Imperial" to UnitSystem.Imperial), units, onUnits)
-    }
-}
-
-@Composable
-private fun PaletteBar(palette: TempPalette, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .width(84.dp)
-            .height(12.dp)
-            .clip(CircleShape)
-            .background(Brush.horizontalGradient(palette.stops.map { Color(it.second) })),
-    )
-}
-
-@Composable
-private fun IconPreview(set: IconSet) {
-    Row {
-        CompositionLocalProvider(LocalIconSet provides set) {
-            listOf(Condition.Clear, Condition.PartlyCloudy, Condition.Rain, Condition.Thunderstorm).forEach {
-                WeatherIcon(it, isDay = true, modifier = Modifier.size(Tokens.Size.weatherIconSm), animated = false)
-            }
-        }
     }
 }

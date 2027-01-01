@@ -16,3 +16,6 @@ val POLLEN_TYPES = listOf(
 )
 
 fun pollenLevel(type: PollenType, value: Double): Int = type.thresholds.count { value >= it }
+
+/** The highest level of any type in [pollen], from its name to its grains. */
+fun topPollen(pollen: Map<String, Double>): Int = POLLEN_TYPES.maxOf { t -> pollen[t.name]?.let { pollenLevel(t, it) } ?: 0 }

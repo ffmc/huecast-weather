@@ -1,7 +1,7 @@
 package app.huecast.ui.home
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import app.huecast.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,17 +32,21 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.huecast.domain.Condition
 import app.huecast.domain.HomeCard
 import app.huecast.domain.Place
-import app.huecast.ui.icons.WeatherIcon
+import app.huecast.ui.components.BlockCanvas
+import app.huecast.ui.components.Cell
+import app.huecast.ui.components.GAP
+import app.huecast.ui.components.Sky
+import app.huecast.ui.components.blockRow
+import app.huecast.ui.components.boardColors
+import app.huecast.ui.components.dp
+import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Huecast
-import app.huecast.ui.theme.WeatherPalette
 import kotlinx.coroutines.delay
 
 @Composable
@@ -69,7 +69,6 @@ fun HomeScreen(
     onRequestPermission: () -> Unit,
     cardOrder: List<HomeCard>,
     tenDays: Boolean,
-    weatherBackground: Boolean,
     onTenDays: (Boolean) -> Unit,
     onCardOrder: (List<HomeCard>) -> Unit,
     hiddenCards: Set<HomeCard>,
@@ -81,24 +80,16 @@ fun HomeScreen(
     val current by vm.current.collectAsStateWithLifecycle()
     val pages by vm.pages.collectAsStateWithLifecycle()
     val now = rememberNow()
-    val c = Huecast.colors
-
     val currentPlace = (current as? CurrentLocation.Found)?.place
     fun placeAt(i: Int): Place? = if (i == 0) currentPlace else saved.getOrNull(i - 1)
 
     val visible = placeAt(pagerState.currentPage)
-    val visibleBundle = visible?.let { pages[it.id]?.bundle }
-    val skyColors = visibleBundle?.takeIf { weatherBackground }?.let { WeatherPalette.appSky(it.current.condition, it.current.isDay, c.isDark) } ?: (c.background to c.background)
-    val skyFrom by animateColorAsState(skyColors.first, animationSpec = tween(700), label = "skyFrom")
-    val skyTo by animateColorAsState(skyColors.second, animationSpec = tween(700), label = "skyTo")
 
     HomeScaffold(
         title = visible?.name ?: if (pagerState.currentPage == 0) "My location" else "",
         isCurrent = pagerState.currentPage == 0,
         pageCount = pagerState.pageCount,
         page = pagerState.currentPage,
-        skyFrom = skyFrom,
-        skyTo = skyTo,
         onLocations = onOpenLocations,
         onSettings = onOpenSettings,
     ) {
@@ -142,15 +133,13 @@ fun HomeScreen(
     }
 }
 
-/** Gradient sky background plus the top bar; the pager (or a preview page) goes in [content]. */
+/** Background plus the top bar; the pager (or a preview page) goes in [content]. */
 @Composable
 fun HomeScaffold(
     title: String,
     isCurrent: Boolean,
     pageCount: Int,
     page: Int,
-    skyFrom: androidx.compose.ui.graphics.Color,
-    skyTo: androidx.compose.ui.graphics.Color,
     onLocations: () -> Unit,
     onSettings: () -> Unit,
     content: @Composable () -> Unit,
@@ -159,8 +148,7 @@ fun HomeScaffold(
     Box(
         Modifier
             .fillMaxSize()
-            .background(c.background)
-            .background(Brush.verticalGradient(0f to skyFrom, 0.3f to skyTo, 0.62f to c.background)),
+            .background(c.background),
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TopBar(title, isCurrent, pageCount, page, onLocations, onSettings)
@@ -184,12 +172,12 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onLocations) {
-            Icon(Icons.Filled.Menu, contentDescription = "Locations", tint = c.text)
+            Icon(painterResource(R.drawable.ic_menu), contentDescription = "Locations", tint = c.text)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Icon(Icons.Filled.LocationOn, contentDescription = "Current location", tint = c.text, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(R.drawable.ic_near_me), contentDescription = "Current location", tint = c.text, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -207,7 +195,7 @@ private fun TopBar(
             }
         }
         IconButton(onClick = onSettings) {
-            Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = c.text)
+            Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings", tint = c.text)
         }
     }
 }
@@ -227,7 +215,6 @@ private fun CurrentLocationPlaceholder(
             onAction = onRequestPermission,
             secondary = "Search for a city",
             onSecondary = onOpenLocations,
-            condition = Condition.PartlyCloudy,
         )
         CurrentLocation.Unavailable -> Message(
             title = "Can't find your location",
@@ -236,7 +223,6 @@ private fun CurrentLocationPlaceholder(
             onAction = onRetry,
             secondary = "Search for a city",
             onSecondary = onOpenLocations,
-            condition = Condition.Fog,
         )
         else -> Loading()
     }
@@ -246,7 +232,7 @@ private fun CurrentLocationPlaceholder(
 fun Loading() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            WeatherIcon(Condition.PartlyCloudy, isDay = true, modifier = Modifier.size(96.dp))
+            SampleBlocks()
             Spacer(Modifier.height(12.dp))
             Text("Loading forecast…", style = MaterialTheme.typography.bodyMedium, color = Huecast.colors.textSecondary)
         }
@@ -261,12 +247,11 @@ fun Message(
     onAction: () -> Unit,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
-    condition: Condition = Condition.Cloudy,
 ) {
     val c = Huecast.colors
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            WeatherIcon(condition, isDay = true, modifier = Modifier.size(120.dp))
+            SampleBlocks()
             Spacer(Modifier.height(20.dp))
             Text(title, style = MaterialTheme.typography.headlineMedium, color = c.text, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
@@ -282,6 +267,19 @@ fun Message(
                     Text(secondary, style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
                 }
             }
+        }
+    }
+}
+
+/** A clear, a partly cloudy and a rainy hour, where there is no weather to show yet. */
+@Composable
+private fun SampleBlocks() {
+    val axis = dp(HuecastType.body)
+    val high = blockRow(axis)
+    val each = high * 1.9f
+    BlockCanvas(Modifier.size((each * 3 + GAP * 2).dp, high.dp), boardColors(Huecast.colors.background), axis) {
+        listOf(Sky.Clear to 0, Sky.Partly to 0, Sky.Overcast to 65).forEachIndexed { i, (sky, chance) ->
+            weatherBlock(Cell("", sky, true, chance, if (chance > 0) 2.5 else 0.0, 0.0, 0, 0.0, null), i * (each + GAP), 0f, each, high)
         }
     }
 }

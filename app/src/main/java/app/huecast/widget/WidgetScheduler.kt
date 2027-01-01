@@ -51,8 +51,7 @@ object WidgetScheduler {
 
 object WidgetUpdater {
     suspend fun updateAll(context: Context, redraw: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
-        update(context, HuecastWidget())
-        update(context, DailyWidget())
+        update(context, BoardWidget())
         if (update(context, OutlookWidget())) {
             WidgetData.load(context, fetch = false)?.outlook?.changesAt?.let { WidgetScheduler.redrawAt(context, it, redraw) }
         }

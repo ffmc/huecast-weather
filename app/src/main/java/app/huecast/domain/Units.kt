@@ -13,15 +13,6 @@ class UnitFormatter(val system: UnitSystem) {
 
     fun temp(celsius: Double): String = "${tempValue(celsius)}°"
 
-    fun sinceYesterday(now: Double, yesterday: Double): String {
-        val d = tempValue(now) - tempValue(yesterday)
-        return when {
-            d == 0 -> "Same as yesterday"
-            d > 0 -> "$d° warmer than yesterday"
-            else -> "${-d}° colder than yesterday"
-        }
-    }
-
     fun windValue(kmh: Double): Int = (if (imperial) kmh * 0.621371 else kmh).roundToInt()
     val windUnit: String get() = if (imperial) "mph" else "km/h"
     fun wind(kmh: Double): String = "${windValue(kmh)} $windUnit"
@@ -33,12 +24,13 @@ class UnitFormatter(val system: UnitSystem) {
         if (mm < 0.1 && mm > 0) "<0.1 mm" else "%.1f mm".format(mm)
     }
 
-    fun precipCompact(mm: Double): String = if (imperial) {
-        val inches = mm / 25.4
-        if (inches < 0.01 && mm > 0) "<0.01in" else "%.2fin".format(inches)
+    fun snow(cm: Double): String = if (imperial) {
+        val inches = cm / 2.54
+        if (inches < 0.1 && cm > 0) "<0.1 in" else "%.1f in".format(inches)
     } else {
-        if (mm < 0.1 && mm > 0) "<0.1mm" else if (mm >= 10) "%.0fmm".format(mm) else "%.1fmm".format(mm)
+        if (cm < 0.1 && cm > 0) "<0.1 cm" else "%.1f cm".format(cm)
     }
+
 
     fun pressure(hpa: Double): String =
         if (imperial) "%.2f inHg".format(hpa * 0.0295300) else "${hpa.roundToInt()} hPa"

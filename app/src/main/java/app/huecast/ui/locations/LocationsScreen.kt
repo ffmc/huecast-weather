@@ -1,5 +1,7 @@
 package app.huecast.ui.locations
 
+import app.huecast.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,13 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,9 +48,15 @@ import app.huecast.ui.components.CardShape
 import app.huecast.ui.components.LocalFormats
 import app.huecast.ui.components.ReorderList
 import app.huecast.ui.components.SectionLabel
-import app.huecast.ui.icons.WeatherIcon
-import app.huecast.ui.theme.Huecast
+import androidx.compose.ui.graphics.Color
+import app.huecast.ui.components.BlockCanvas
+import app.huecast.ui.components.Cell
+import app.huecast.ui.components.blockRow
+import app.huecast.ui.components.boardColors
+import app.huecast.ui.components.dp
+import app.huecast.ui.components.sky
 import app.huecast.ui.theme.HuecastType
+import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.Tokens
 
 private val ROW_HEIGHT = 72.dp
@@ -81,7 +82,7 @@ fun LocationsScreen(
             .imePadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(Tokens.Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.text) }
+            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back", tint = c.text) }
             Text("Locations", style = HuecastType.title, color = c.text)
         }
         SearchField(search.query, vm::onQuery, search.searching, Modifier.padding(horizontal = Tokens.Space.lg))
@@ -103,7 +104,7 @@ fun LocationsScreen(
                     title = "My location",
                     subtitle = last?.name ?: "Uses your device location",
                     bundle = last?.let { previews[it.id] },
-                    leading = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm)) },
+                    leading = { Icon(painterResource(R.drawable.ic_near_me), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconSm)) },
                     onClick = { onOpenPage(0) },
                 )
                 Spacer(Modifier.height(Tokens.Space.xxl))
@@ -146,7 +147,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, searching: Boo
             .padding(start = Tokens.Space.lg, end = Tokens.Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+        Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
         Spacer(Modifier.width(Tokens.Space.md))
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text("Search for a city", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
@@ -166,7 +167,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, searching: Boo
             }
         } else if (query.isNotEmpty()) {
             IconButton(onClick = { onQuery("") }) {
-                Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+                Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear", tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
             }
         }
     }
@@ -256,7 +257,7 @@ private fun DismissibleRow(place: Place, onRemove: (Place) -> Unit, content: @Co
                     Modifier.fillMaxSize().clip(CardShape).background(Huecast.colors.danger).padding(end = Tokens.Space.xxl),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Huecast.colors.onDanger)
+                    Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove", tint = Huecast.colors.onDanger)
                 }
             }
         },
@@ -287,7 +288,7 @@ private fun PlaceRow(
     ) {
         if (handle != null) {
             Box(handle.size(Tokens.Size.hit), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Menu, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+                Icon(painterResource(R.drawable.ic_grip), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
             }
             Spacer(Modifier.width(Tokens.Space.xs))
         }
@@ -310,9 +311,16 @@ private fun PlaceRow(
             )
         }
         if (bundle != null) {
-            WeatherIcon(bundle.current.condition, bundle.current.isDay, Modifier.size(34.dp), animated = false)
+            val now = bundle.current
+            val colors = boardColors(c.surface)
+            val axis = dp(HuecastType.small)
+            val high = blockRow(axis)
+            val block = high * 1.9f
+            BlockCanvas(Modifier.size(block.dp, high.dp), colors, axis) { w ->
+                weatherBlock(Cell("", sky(now.condition, null), now.isDay, 0, now.precipitation, 0.0, 0, 0.0, null, snow = now.condition.isSnow), 0f, 0f, w, high)
+            }
             Spacer(Modifier.width(8.dp))
-            Text(u.temp(bundle.current.temperature), style = MaterialTheme.typography.headlineMedium, color = c.text)
+            Text(u.temp(now.temperature), style = MaterialTheme.typography.headlineMedium, color = Color(colors.temperatureText(now.temperature, large = true)))
         }
     }
 }

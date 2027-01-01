@@ -1,5 +1,6 @@
 package app.huecast.domain
 
+import app.huecast.ui.theme.Tokens
 import kotlin.math.roundToInt
 
 /** Natural-language summaries ("Light rain starting in 20 min."). */
@@ -36,12 +37,14 @@ object Summary {
     fun hasNextHourPrecip(bundle: WeatherBundle, now: Long): Boolean =
         minuteSeries(bundle.minutely, now).any { it >= Intensity.LIGHT }
 
+    /** What the next hour's rain or snow is. */
+    fun nextHourCondition(bundle: WeatherBundle): Condition =
+        bundle.hourly.firstOrNull { it.condition.isPrecip }?.condition ?: bundle.current.condition
+
     /** The headline line: what is happening in the next hour, or the current condition. */
     fun nextHour(bundle: WeatherBundle, now: Long): String {
         val series = minuteSeries(bundle.minutely, now)
-        val noun = precipNoun(
-            bundle.hourly.firstOrNull { it.condition.isPrecip }?.condition ?: bundle.current.condition,
-        )
+        val noun = precipNoun(nextHourCondition(bundle))
         val raining = series.first() >= Intensity.LIGHT
         return if (raining) {
             val stop = series.indexOfFirst { it < Intensity.LIGHT }
@@ -62,11 +65,23 @@ object Summary {
     /** The next hour in a few words, for the chip that stands in for a closed card. */
     fun nextHourShort(bundle: WeatherBundle, now: Long): String {
         val start = minuteSeries(bundle.minutely, now).indexOfFirst { it >= Intensity.LIGHT }
-        val noun = precipNoun(
-            bundle.hourly.firstOrNull { it.condition.isPrecip }?.condition ?: bundle.current.condition,
-        ).replaceFirstChar { it.uppercase() }
+        val noun = precipNoun(nextHourCondition(bundle)).replaceFirstChar { it.uppercase() }
         return if (start <= 0) "$noun now" else "$noun in ${roundMinutes(start)} min"
     }
+
+    /** The one thing worth adding to the current conditions, most important first, or none. */
+    fun extra(bundle: WeatherBundle, now: Long, time: TimeFormat): String? {
+        val cur = bundle.current
+        val windy = cur.windSpeed >= Tokens.Steps.wind[3].second || cur.windGust >= Outlook.GUST
+        if (!cur.condition.isPrecip) {
+            if (hasNextHourPrecip(bundle, now)) return nextHourShort(bundle, now).replaceFirstChar { it.lowercase() }
+            bundle.hourly.firstOrNull { it.time > now && it.time <= now + 12 * 3600 && it.precipitation >= Intensity.LIGHT }
+                ?.let { return "${precipNoun(it.condition)} at ${time.hour(it.time)}" }
+        }
+        return if (windy) "strong wind" else if (!cur.condition.isPrecip && cur.humidity >= VERY_HUMID) "humid" else null
+    }
+
+    const val VERY_HUMID = 80.0
 
     private fun roundMinutes(m: Int): Int = ((m / 5.0).roundToInt() * 5).coerceAtLeast(5)
 }

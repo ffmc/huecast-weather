@@ -52,7 +52,7 @@ class ReadabilityTest {
                 }
             }
         }
-        listOf("From NW", "Low ·", "Grass 34", "Similar to", "Dew point", "80% chance", "8.0 mm").forEach { text ->
+        listOf("usts up to", "hPa", "km/h", "Very humid", "oldest at", "12:00 to 17:00", "tays clear").forEach { text ->
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).onLast().fetchSemanticsNode()
                 .config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
@@ -62,6 +62,7 @@ class ReadabilityTest {
         }
     }
 
+    @Test fun tilesFitAtNormalFont() = tiles(1f)
     @Test fun tilesFitAtLargeFont() = tiles(1.3f)
     @Test fun tilesFitAtLargestFont() = tiles(2f)
 
@@ -98,7 +99,9 @@ class ReadabilityTest {
                 CompositionLocalProvider(LocalFormats provides formats) { DailyCard(cold, SampleData.NOW, false, {}, Modifier.width(328.dp)) }
             }
         }
-        listOf("Today", "Mon", "80%", "100%", "-12°", "-10°", "10°", "16°", "20°").forEach { checkWhole(it, "font $scale") }
+        listOf("Today", "Mon", "-12°", "-10°", "10°", "16°", "20°").forEach { checkWhole(it, "font $scale") }
+        // The chance is drawn in the weather block, which is as wide as "100%" needs.
+        listOf("80%", "100%").forEach { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("$it chance of rain", substring = true)).onLast().assertExists() }
     }
 
     @Test fun dailyListAtNormalFont() = dailyList(1f)

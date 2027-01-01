@@ -1,6 +1,11 @@
 package app.huecast
 
-import app.huecast.ui.icons.LocalIconSet
+import app.huecast.ui.theme.Huecast
+import app.huecast.ui.settings.WelcomePage
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.Manifest
 import android.graphics.Color
 import android.os.Build
@@ -44,7 +49,7 @@ import app.huecast.ui.home.HomeViewModel
 import app.huecast.ui.locations.LocationsScreen
 import app.huecast.ui.locations.LocationsViewModel
 import app.huecast.ui.settings.SettingsScreen
-import app.huecast.ui.theme.LocalTempPalette
+import app.huecast.ui.theme.LocalColorSet
 import app.huecast.ui.theme.HuecastTheme
 import app.huecast.ui.theme.Tokens
 import app.huecast.widget.WidgetScheduler
@@ -62,6 +67,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         home.onPermission(graph.location.hasPermission())
+
+        val newInstall = packageManager.getPackageInfo(packageName, 0).run { firstInstallTime == lastUpdateTime }
 
         setContent {
             val settings by home.settings.collectAsStateWithLifecycle()
@@ -82,7 +89,7 @@ class MainActivity : ComponentActivity() {
             }
 
             HuecastTheme(dark) {
-                CompositionLocalProvider(LocalFormats provides formats, LocalTempPalette provides settings.tempPalette, LocalIconSet provides settings.iconSet) {
+                CompositionLocalProvider(LocalFormats provides formats, LocalColorSet provides settings.colorSet) {
                     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
                     val saved by home.saved.collectAsStateWithLifecycle()
                     val pager = rememberPagerState { 1 + saved.size }
@@ -100,14 +107,28 @@ class MainActivity : ComponentActivity() {
                         scope.launch { graph.settings.setAlertNotifications(granted) }
                     }
 
+                    // Null until the store has been read.
+                    var welcome by rememberSaveable { mutableStateOf(if (newInstall) null else false) }
+                    LaunchedEffect(Unit) { if (welcome == null) welcome = graph.settings.opensWithHelp(newInstall) }
+
                     // Ask for location once on a fresh launch; afterwards the home page offers a button.
-                    val firstLaunch = savedInstanceState == null
-                    LaunchedEffect(Unit) {
-                        if (firstLaunch && !graph.location.hasPermission()) {
+                    var asked by rememberSaveable { mutableStateOf(false) }
+                    LaunchedEffect(welcome) {
+                        if (welcome != false || asked) return@LaunchedEffect
+                        asked = true
+                        if (!graph.location.hasPermission()) {
                             locationPermission.launch(
                                 arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
                             )
                         }
+                    }
+
+                    if (welcome != false) {
+                        if (welcome == true) WelcomePage(settings.units) {
+                            welcome = false
+                            scope.launch { graph.settings.setHelpSeen() }
+                        } else Box(Modifier.fillMaxSize().background(Huecast.colors.background))
+                        return@CompositionLocalProvider
                     }
 
                     BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
@@ -133,7 +154,6 @@ class MainActivity : ComponentActivity() {
                                 onOpenSettings = { screen = Screen.Settings },
                                 cardOrder = settings.cardOrder,
                                 tenDays = settings.tenDays,
-                                weatherBackground = settings.weatherBackground,
                                 onTenDays = { scope.launch { graph.settings.setTenDays(it) } },
                                 onCardOrder = { scope.launch { graph.settings.setCardOrder(it) } },
                                 hiddenCards = settings.hiddenCards,
@@ -169,23 +189,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onTheme = { scope.launch { graph.settings.setTheme(it) } },
-                                onWeatherBackground = { scope.launch { graph.settings.setWeatherBackground(it) } },
-                                onWidgetWeatherBackground = {
-                                    scope.launch {
-                                        graph.settings.setWidgetWeatherBackground(it)
-                                        WidgetUpdater.updateAll(context)
-                                    }
-                                },
                                 savedPlaces = saved,
                                 onWidgetPlace = {
                                     scope.launch {
                                         graph.settings.setWidgetPlace(it)
-                                        WidgetUpdater.updateAll(context)
-                                    }
-                                },
-                                onGlanceChart = {
-                                    scope.launch {
-                                        graph.settings.setGlanceChart(it)
                                         WidgetUpdater.updateAll(context)
                                     }
                                 },
@@ -195,15 +202,9 @@ class MainActivity : ComponentActivity() {
                                         WidgetUpdater.updateAll(context)
                                     }
                                 },
-                                onTempPalette = { palette ->
+                                onColorSet = { palette ->
                                     scope.launch {
-                                        graph.settings.setTempPalette(palette)
-                                        WidgetUpdater.updateAll(context)
-                                    }
-                                },
-                                onIconSet = { set ->
-                                    scope.launch {
-                                        graph.settings.setIconSet(set)
+                                        graph.settings.setColorSet(palette)
                                         WidgetUpdater.updateAll(context)
                                     }
                                 },

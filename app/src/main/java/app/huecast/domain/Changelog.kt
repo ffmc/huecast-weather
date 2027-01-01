@@ -1,0 +1,61 @@
+package app.huecast.domain
+
+class Release(val version: String, val date: String, val changes: List<String>)
+
+/** What each version changed, newest first. The first one is the version in build.gradle.kts. */
+val CHANGELOG = listOf(
+    Release("1.8.0", "1 January 2027", listOf(
+        "A new logo and app icon, made of blocks: the sky, rain and temperature",
+        "Huecast Glance has a new look: each thing that is coming has a lane of 12 hours, in the same blocks and colours as the rest",
+        "Huecast Glance decides by itself what to show, so its chart setting is gone",
+        "The setup page that explains the Huecast widget opens again when you add it",
+        "The smallest Huecast widget no longer squeezes in an hour that does not fit",
+        "Two sets of colours replace the six temperature colours: Standard, and a new Colour-blind friendly one",
+        "Settings show your choices in blocks, and What's new has its own row",
+        "The list of cities shows the weather as a block, and the weather icons and their styles are gone",
+    )),
+    Release("1.7.1", "1 January 2027", listOf(
+        "Wind arrows in the next 5 and 10 days stand below the weather block",
+        "Air quality: one row of blocks, and the pollutants of every day",
+        "The colour scale is at the bottom of each page, and pages keep their height when you change day",
+        "The text at the bottom of the cards lines up",
+    )),
+    Release("1.7.0", "1 January 2027", listOf(
+        "Days with strong gusts show their wind arrows, also when the steady wind is light",
+        "Settings shows the right version, and touching it opens this list",
+        "Widget: sky, rain and wind now are three lines with the same look and more room",
+        "Widget: weather blocks no longer overlap with large text",
+    )),
+    Release("1.6.0", "1 January 2027", listOf(
+        "Snow is white with a snowflake, in cm",
+        "Wind arrows beside the next 5 and 10 days when the wind is strong",
+        "Wind and humidity stay grey on a normal day and get colour when it matters",
+        "Widget: rain and wind each on their own line, with a word for the wind",
+        "Pages behind the cards show all their days, not only tomorrow",
+    )),
+    Release("1.5.1", "1 January 2027", listOf("The visibility scale has the colours of its chart")),
+    Release("1.5.0", "1 January 2027", listOf(
+        "New cards: the value, the next 24 hours in colour and what changes next",
+        "A chart for each measure on the page behind its card",
+        "Touch a day above the chart to see its hours",
+    )),
+    Release("1.4.0", "1 January 2027", listOf(
+        "Sky and rain share one weather block",
+        "Icons redrawn in one simple style",
+        "New page: How to read Huecast",
+        "Lightning on the rain colour for storms, and an outline for a clear night",
+    )),
+    Release("1.3.1", "1 January 2027", listOf("Thinner blocks, all with the same height")),
+    Release("1.3.0", "1 January 2027", listOf(
+        "One line that sums up the weather now",
+        "Stronger colour in the temperature chart",
+        "The next 5 days no longer slide sideways",
+    )),
+    Release("1.2.0", "31 December 2026", listOf("Now and the next 24 hours in one strip that you scroll")),
+    Release("1.1.1", "31 December 2026", listOf("The app and the widget have the same background")),
+    Release("1.1.0", "31 December 2026", listOf(
+        "New Huecast widget: touch the forecast to change between hours and days",
+        "Nimbus is now called Huecast",
+    )),
+    Release("1.0.0", "20 December 2026", listOf("First version")),
+)

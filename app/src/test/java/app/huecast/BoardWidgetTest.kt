@@ -1,0 +1,136 @@
+package app.huecast
+
+import app.huecast.ui.components.Sky
+import app.huecast.ui.components.Cell
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.core.graphics.ColorUtils
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.huecast.domain.ColorSet
+import app.huecast.ui.preview.SampleData
+import app.huecast.ui.components.BoardColors
+import app.huecast.widget.BoardDrawing
+import app.huecast.widget.TextScale
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+class BoardWidgetTest {
+    @Test fun textInBlocksIsReadable() {
+        val failures = mutableListOf<String>()
+        for (light in listOf(true, false)) for (palette in ColorSet.entries) {
+            val c = BoardColors(light, palette)
+            fun check(name: String, text: Int, back: Int) {
+                val contrast = ColorUtils.calculateContrast(text, back)
+                if (contrast < 4.5) failures += "$name light=$light $palette %.2f".format(contrast)
+            }
+            for (back in listOf(c.background, c.quiet, c.cloud, c.partly, c.overcast, c.storm)) check("block %08X".format(back), c.on(back), back)
+            for (t in -20..45) {
+                check("chart $t", c.chartText(t.toDouble(), c.shade(t.toDouble())), c.shade(t.toDouble()))
+                check("low $t", c.chartText(t.toDouble(), c.faint(t.toDouble())), c.faint(t.toDouble()))
+                check("temperature $t", c.temperatureText(t.toDouble()), c.background)
+            }
+            for (tenths in 0..600) check("rain $tenths", c.on(c.rain(tenths / 10.0)), c.rain(tenths / 10.0))
+        }
+        assertEquals("", failures.joinToString("\n"))
+    }
+
+    @Test fun sizes() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val model = widgetModel(SampleData.rainy())
+        val sizes = listOf(164 to 76, 344 to 82, 164 to 164, 207 to 180, 254 to 164, 414 to 180, 344 to 252, 414 to 270, 344 to 340, 414 to 428)
+        for (light in listOf(false, true)) for (font in listOf(1f, 1.3f)) {
+            val sheet = Bitmap.createBitmap(1720, 4720, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+            var y = 10f
+            for ((w, h) in sizes) {
+                for (days in listOf(false, true)) {
+                    canvas.save()
+                    canvas.translate(if (days) 435f else 10f, y)
+                    BoardDrawing(context, canvas, light, TextScale(font, context.resources.displayMetrics), w.toFloat(), h.toFloat()).draw(model, days)
+                    canvas.restore()
+                }
+                y += h + 10
+            }
+            sheet.captureRoboImage("screenshots/board_${if (light) "light" else "dark"}_${(font * 100).toInt()}.png")
+        }
+    }
+
+    /** Sky and rain in one block, with the thunder icon kept on every colour and the chance leaving first. */
+    @Test fun weatherBlocks() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val sheet = Bitmap.createBitmap(1140, 300, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(3f, 3f) }
+        for ((i, light) in listOf(false, true).withIndex()) {
+            val colors = BoardColors(light, ColorSet.Standard)
+            canvas.save()
+            canvas.translate(0f, i * 50f)
+            canvas.drawRect(0f, 0f, 380f, 50f, android.graphics.Paint().apply { color = colors.background })
+            val painter = app.huecast.ui.components.BlockPainter(context, canvas, 12f).apply { c = colors }
+            fun cell(sky: Sky, chance: Int, mm: Double, day: Boolean = true) = Cell("", sky, day, chance, mm, 0.0, 0, 0.0, null)
+            listOf(
+                cell(Sky.Clear, 0, 0.0), cell(Sky.Clear, 0, 0.0, false), cell(Sky.Partly, 0, 0.0, false), cell(Sky.Overcast, 65, 1.0),
+                cell(Sky.Storm, 0, 0.0), cell(Sky.Storm, 40, 0.3), cell(Sky.Storm, 90, 60.0), Cell("", Sky.Overcast, true, 85, 2.0, 0.0, 0, 0.0, null, snow = true),
+            ).forEachIndexed { k, it -> painter.weatherBlock(it, 4f + k * 44, 14f, 42f, 22f) }
+            painter.weatherBlock(cell(Sky.Storm, 90, 60.0), 4f + 8 * 44, 14f, 20f, 22f)
+            canvas.restore()
+        }
+        sheet.captureRoboImage("screenshots/weather_blocks.png")
+    }
+
+    /** The picture in the phone's widget list: copy it to res/drawable-nodpi/board_widget_preview.png. */
+    @Test fun preview() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val image = Bitmap.createBitmap(1080, 510, Bitmap.Config.ARGB_8888)
+        BoardDrawing(context, Canvas(image).apply { scale(3f, 3f) }, false, TextScale(1f, context.resources.displayMetrics), 360f, 170f).draw(widgetModel(SampleData.rainy()), false)
+        image.captureRoboImage("screenshots/board_preview.png")
+    }
+
+    @Test fun winds() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val bundle = SampleData.rainy()
+        val sheet = Bitmap.createBitmap(1720, 1160, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+        listOf(0.0, 10.0, 25.0, 45.0, 70.0, 95.0).forEachIndexed { i, kmh ->
+            val model = widgetModel(
+                bundle.copy(
+                    current = bundle.current.copy(windSpeed = if (i == 3) 20.0 else kmh, windGust = kmh, weatherCode = listOf(0, 2, 3, 61, 95, 73)[i], precipitation = if (i > 2) 3.0 else 0.0),
+                    hourly = bundle.hourly.map { it.copy(windSpeed = kmh, windGust = kmh) },
+                ),
+            )
+            canvas.save()
+            canvas.translate(10f + 425 * (i % 2), 10f + 190 * (i / 2))
+            BoardDrawing(context, canvas, i % 4 < 2, TextScale(1f, context.resources.displayMetrics), 414f, 180f).draw(model, false)
+            canvas.restore()
+        }
+        sheet.captureRoboImage("screenshots/board_winds.png")
+    }
+
+    /** Chance and amount that disagree, as in real forecasts, with the warmest hour in the middle. */
+    @Test fun rains() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val bundle = SampleData.rainy()
+        val hours = listOf(Triple(37, 0.0, 24.0), Triple(28, 0.6, 27.0), Triple(84, 9.0, 29.0), Triple(10, 0.0, 28.0), Triple(0, 3.0, 23.0))
+        val first = bundle.hourly.indexOfFirst { it.time > SampleData.NOW }
+        val model = widgetModel(bundle.copy(hourly = bundle.hourly.mapIndexed { i, hour ->
+            hours.getOrNull(i - first)?.let { (chance, mm, t) -> hour.copy(precipProbability = chance, precipitation = mm, temperature = t) } ?: hour
+        }))
+        val sheet = Bitmap.createBitmap(1720, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f) }
+        for (light in listOf(true, false)) {
+            canvas.save()
+            canvas.translate(if (light) 10f else 435f, 10f)
+            BoardDrawing(context, canvas, light, TextScale(1f, context.resources.displayMetrics), 414f, 180f).draw(model, false)
+            canvas.restore()
+        }
+        sheet.captureRoboImage("screenshots/board_rains.png")
+    }
+}

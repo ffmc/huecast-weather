@@ -9,37 +9,21 @@ enum class Signal(val label: String) {
     }
 }
 
-/** The chart on a large Huecast Glance widget. */
-enum class GlanceChart(val label: String) { Auto("Automatic"), Rain("Rain and wind"), Temperature("Temperature") }
+/** One thing that is coming. [words] get shorter, [note] adds to the first of them, and it holds from [start] to [end]. */
+class OutlookLine(val signal: Signal, val words: List<String>, val note: String? = null, val start: Long = 0, val end: Long = 0, val snow: Boolean = false, val hazard: Hazard = Hazard.Other, val severity: Severity = Severity.Unknown)
 
-/** [lead] and [rest] read as one line; [short] replaces [lead] where space is tight. */
-data class OutlookLine(val signal: Signal, val lead: String, val rest: String = "", val short: String = lead)
+class OutlookHour(val start: Long, val temperature: Double, val rain: Double, val likely: Boolean, val gust: Double, val wind: Double, val direction: Int, val snow: Boolean) {
+    val end get() = start + 3600
+}
 
-/** Rain and gusts between [start] and [end]. */
-data class OutlookHour(val start: Long, val end: Long, val rain: Double, val chance: Int, val gust: Double, val condition: Condition)
-
-/** A severe warning in force that is not in the headline. */
-data class WarningMark(val until: String?)
-
-/** What is worth knowing about the next 12 hours, most important first. */
+/** What is worth knowing about the next 12 hours. */
 class Outlook(
+    /** The most important first. Ends with the temperature when no other line is about it. */
     val lines: List<OutlookLine>,
-    val warning: WarningMark?,
     val hours: List<OutlookHour>,
-    /** Null when the forecast model gives no chance of rain. */
-    val rainChance: Int?,
-    val rainAmount: Double,
-    /** When a temperature drop ends, and how low it goes, even if it is not in [lines]. */
-    val drop: Pair<Long, Double>?,
-    /** Temperatures from now on, by time. */
-    val temps: List<Pair<Long, Double>>,
-    /** Rain or strong gusts are coming, whether or not their alerts are shown. */
-    val rough: Boolean,
-    /** The next moment the text would change without new data. */
+    /** The next moment the widget would change without new data. */
     val changesAt: Long?,
 ) {
-    val signal: Signal get() = lines.first().signal
-
     companion object {
         const val GUST = 50.0
         const val STRONG_GUST = 70.0
@@ -47,10 +31,10 @@ class Outlook(
         const val DROP = 6.0
         const val CHANCE = 50
         private const val HOUR = 3600L
-
-        /** MeteoAlarm names a warning by its level colour, which clashes with the red background. */
-        private val levelColour = Regex("^(orange|red)\\b", RegexOption.IGNORE_CASE)
         private const val WINDOW = 12 * HOUR
+
+        /** MeteoAlarm names a warning by its level colour, and the widget already shows the level as a colour of its own. */
+        private val levelColour = Regex("^(orange|red)\\b", RegexOption.IGNORE_CASE)
 
         private class Span(val start: Long, val end: Long, val hit: Boolean)
 
@@ -58,96 +42,93 @@ class Outlook(
             fun at(t: Long) = if ((t + bundle.utcOffsetSeconds) % HOUR == 0L) time.hour(t) else time.clock(t)
             fun dated(t: Long) = if (t - now > WINDOW) "${time.weekday(t)} ${at(t)}" else at(t)
 
-            val hours = bundle.hourly.filter { it.time + HOUR > now && it.time < now + WINDOW }.take(12).map {
-                OutlookHour(it.time, it.time + HOUR, it.precipitation, it.precipProbability, it.windGust, it.condition)
-            }
             val hasChance = bundle.hourly.any { it.precipProbability > 0 } || bundle.hourly.none { it.precipitation > 0 }
+            val current = bundle.current.temperature.takeIf { now - bundle.fetchedAt <= 90 * 60 }
+            val hours = (bundle.hourly + bundle.later).filter { it.time + HOUR > now && it.time < now + WINDOW }.take(12).mapIndexed { i, it ->
+                OutlookHour(
+                    it.time, current?.takeIf { i == 0 } ?: it.temperature, it.precipitation,
+                    if (hasChance) it.precipProbability >= CHANCE else it.precipitation >= Intensity.LIGHT,
+                    it.windGust, it.windSpeed, it.windDirection, it.condition.isSnow,
+                )
+            }
             val end = hours.lastOrNull()?.end ?: now
             val changes = mutableListOf<Long>()
+            hours.firstOrNull()?.let { changes += it.end }
 
-            /** "from 14:00" before it starts, "until 18:00" once it has. */
-            fun period(start: Long, stop: Long, before: String = "from"): String {
-                changes += if (start > now) start else stop
-                return if (start > now) "$before ${at(start)}" else if (stop >= end) "past ${at(stop)}" else "until ${at(stop)}"
+            fun until(stop: Long) = if (stop >= end) "past ${at(stop)}" else "until ${at(stop)}"
+            /** "[name] from 14:00" before it starts, "[name] until 18:00" once it has, then shorter. */
+            fun words(name: String, short: String, start: Long, stop: Long, before: String): List<String> {
+                changes += listOf(start, stop)
+                return if (start > now) listOf("$name $before ${at(start)}", "$short ${at(start)}", at(start)) else listOf("$name ${until(stop)}", "$short now", "Now")
             }
 
-            val severe = bundle.alerts.filter { Signal.Warning !in hidden && it.severity >= Severity.Severe && it.severity != Severity.Unknown && (it.expires == null || it.expires > now) }
-            val headline = severe.filter { it.onset != null && it.expires != null && now >= it.onset - 3 * HOUR && now < it.onset + HOUR }
-                .maxByOrNull { it.severity }
-            val mark = severe.firstOrNull { it !== headline && (it.onset == null || it.onset <= now) }
-            severe.forEach { a ->
-                a.expires?.let { changes += it }
-                a.onset?.let { changes += listOf(it - 3 * HOUR, it, it + HOUR) }
-            }
-            val warning = headline?.let {
-                OutlookLine(Signal.Warning, it.event.replace(levelColour, it.severity.name), if (it.onset!! > now) "from ${at(it.onset)}" else "until ${dated(it.expires!!)}")
+            val severe = bundle.alerts.filter {
+                Signal.Warning !in hidden && it.severity >= Severity.Severe && it.severity != Severity.Unknown && (it.expires ?: Long.MAX_VALUE) > now && (it.onset ?: 0) < end
+            }.maxWithOrNull(compareBy<WeatherAlert> { it.severity }.thenByDescending { it.onset ?: 0 })
+            val warning = severe?.let { a ->
+                val start = a.onset ?: 0
+                val name = a.event.replace(levelColour, a.severity.name)
+                changes += listOfNotNull(start, start + HOUR, a.expires)
+                OutlookLine(
+                    Signal.Warning, listOf(name) + if (start > now) listOf("Warning ${at(start)}", at(start)) else listOf("Warning now", "Now"),
+                    listOfNotNull(if (start > now) at(start) else null, a.expires?.let { (if (start > now) "to " else "until ") + dated(it) }).joinToString(" ").ifEmpty { null },
+                    start, a.expires ?: Long.MAX_VALUE, hazard = a.hazardOrName(), severity = a.severity,
+                )
             }
 
-            val wet = rain(bundle, hours, hasChance, now)
-            val rain = wet?.takeIf { Signal.Rain !in hidden }?.let { (start, stop, noun) -> OutlookLine(Signal.Rain, noun, period(start, stop, "at")) }
+            val wet = rain(bundle, hours, now)
+            val rain = wet?.takeIf { Signal.Rain !in hidden }?.let { (start, stop, noun) ->
+                OutlookLine(Signal.Rain, words(noun, noun, start, stop, "at"), until(stop).takeIf { start > now }, start, stop, snow = hours.any { it.end > start && it.start < stop && it.snow })
+            }
 
             val gusty = hours.filter { it.gust >= GUST }
             val peak = gusty.maxOfOrNull { it.gust } ?: 0.0
             val gusts = if (gusty.isEmpty() || Signal.Gusts in hidden) null else {
-                OutlookLine(Signal.Gusts, "Gusts to ${units.wind(peak)}", period(gusty.first().start, gusty.last().end), "Gusts ${units.wind(peak)}")
+                OutlookLine(Signal.Gusts, words("Strong gusts", "Gusts", gusty.first().start, gusty.last().end, "from"), "up to ${units.wind(peak)}", gusty.first().start, gusty.last().end)
             }
 
-            val current = if (now - bundle.fetchedAt > 90 * 60) bundle.hourly.lastOrNull { it.time <= now && it.time + HOUR > now }?.temperature else bundle.current.temperature
-            val temps = listOfNotNull(current).map { now to it } + bundle.hourly.filter { it.time > now && it.time <= now + WINDOW }.map { it.time to it.temperature }
-            val hot = temps.filter { it.second >= HEAT }
-            val heat = if (hot.isEmpty() || Signal.Heat in hidden) null else {
-                OutlookLine(Signal.Heat, "Up to ${units.temp(hot.maxOf { it.second })}", period(hot.first().first, hot.last().first))
+            val top = hours.maxByOrNull { it.temperature }
+            val heat = top?.takeIf { it.temperature >= HEAT && Signal.Heat !in hidden }?.let {
+                val stop = hours.last { h -> h.temperature >= HEAT }.end
+                val value = units.temp(it.temperature)
+                OutlookLine(Signal.Heat, listOf(if (it.start > now) "Up to $value at ${at(it.start)}" else "Up to $value now", "Up to $value", value), "hot ${until(stop)}")
             }
 
-            val fall = temps.flatMap { a -> temps.filter { it.first > a.first && it.first - a.first <= 3 * HOUR }.map { a to it } }
-                .maxByOrNull { (a, b) -> a.second - b.second }
-                ?.takeIf { (a, b) -> Signal.Drop !in hidden && a.second - b.second >= DROP }?.second
-            val drop = fall?.let {
-                changes += it.first
-                OutlookLine(Signal.Drop, "Dropping to ${units.temp(it.second)}", "by ${at(it.first)}")
+            val fall = hours.flatMapIndexed { i, a -> hours.drop(i + 1).take(3).map { a to it } }.maxByOrNull { (a, b) -> a.temperature - b.temperature }
+                ?.takeIf { (a, b) -> heat == null && Signal.Drop !in hidden && a.temperature - b.temperature >= DROP }
+            val drop = fall?.let { (a, b) ->
+                val value = units.temp(b.temperature)
+                OutlookLine(Signal.Drop, listOf("Down to $value by ${at(b.start)}", "Down to $value", value), "from ${units.temp(a.temperature)}")
             }
 
-            val dry = if (wet != null || hours.isEmpty()) null else OutlookLine(
-                Signal.Calm, "Dry",
-                when (time.hourOfDay(end)) {
-                    in 18..23 -> "until tonight"
-                    in 0..5 -> "until tomorrow"
-                    else -> "until ${at(end)}"
-                },
-            )
-            val range = if (temps.isEmpty()) null else {
-                val low = units.temp(temps.minOf { it.second })
-                val high = units.temp(temps.maxOf { it.second })
-                if (low == high) OutlookLine(Signal.Calm, "Steady at $low") else OutlookLine(Signal.Calm, "Between $low", "and $high")
+            val low = hours.minOfOrNull { it.temperature }?.let(units::temp)
+            val high = top?.temperature?.let(units::temp)
+            val range = if (low == high) "Steady at $low" else "$low to $high"
+            val dry = if (wet != null || hours.isEmpty()) null else when (time.hourOfDay(end)) {
+                in 18..23 -> "until tonight"
+                in 0..5 -> "until tomorrow"
+                else -> "until ${at(end)}"
             }
-            val strong = peak >= STRONG_GUST
-            val lines = listOfNotNull(warning, gusts.takeIf { strong }, rain, gusts.takeIf { !strong }, heat, drop, dry, range).take(2)
-
-            return Outlook(
-                lines = lines.ifEmpty { listOf(OutlookLine(Signal.Calm, "No forecast", "yet")) },
-                warning = mark?.let { WarningMark(it.expires?.let(::dated)) },
-                hours = hours,
-                rainChance = if (hasChance) hours.maxOfOrNull { it.chance } else null,
-                rainAmount = hours.sumOf { it.rain },
-                drop = fall,
-                temps = temps,
-                rough = wet != null || gusty.isNotEmpty(),
-                changesAt = changes.filter { it > now }.minOrNull(),
-            )
+            val begun = warning != null && warning.start < now - HOUR
+            val alerts = listOfNotNull(warning.takeIf { !begun }, gusts.takeIf { peak >= STRONG_GUST }, rain, gusts.takeIf { peak < STRONG_GUST }, heat, drop, warning.takeIf { begun })
+            val calm = when {
+                hours.isEmpty() -> OutlookLine(Signal.Calm, listOf("No forecast yet", "No data"))
+                alerts.isEmpty() && dry != null -> OutlookLine(Signal.Calm, listOf("Dry $dry", "Dry"), range)
+                else -> OutlookLine(Signal.Calm, listOf(range))
+            }
+            return Outlook(if (heat != null || drop != null) alerts else alerts + calm, hours, changes.filter { it > now }.minOrNull())
         }
 
         /** Start, end and name of the first wet spell; dry gaps under an hour do not end it. */
-        private fun rain(bundle: WeatherBundle, hours: List<OutlookHour>, hasChance: Boolean, now: Long): Triple<Long, Long, String>? {
+        private fun rain(bundle: WeatherBundle, hours: List<OutlookHour>, now: Long): Triple<Long, Long, String>? {
             val quarters = bundle.minutely.map { Span(it.time, it.time + 900, it.intensity >= Intensity.LIGHT) }.filter { it.end > now }
             val fine = quarters.lastOrNull()?.end ?: now
-            val spans = quarters + hours.filter { it.end > fine }.map {
-                Span(maxOf(it.start, fine), it.end, if (hasChance) it.chance >= CHANCE else it.rain >= Intensity.LIGHT)
-            }
+            val spans = quarters + hours.filter { it.end > fine }.map { Span(maxOf(it.start, fine), it.end, it.likely) }
             val wet = spans.filter { it.hit }
             val first = wet.firstOrNull() ?: return null
             var stop = first.end
             for (s in wet) if (s.start - stop < HOUR) stop = maxOf(stop, s.end) else break
-            val condition = hours.firstOrNull { it.end > first.start && it.start < stop && it.condition.isPrecip }?.condition
+            val condition = bundle.hourly.firstOrNull { it.time + HOUR > first.start && it.time < stop && it.condition.isPrecip }?.condition
             val noun = Summary.precipNoun(condition ?: Condition.Rain).replaceFirstChar { it.uppercase() }
             return Triple(first.start, stop, noun)
         }

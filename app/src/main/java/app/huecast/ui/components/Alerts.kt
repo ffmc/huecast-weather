@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +66,7 @@ import app.huecast.domain.worstText
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
 import app.huecast.ui.theme.Tokens
+import app.huecast.ui.theme.LocalColorSet
 import app.huecast.ui.theme.WeatherPalette
 
 /** The frame of a sign. It is drawn smaller than its tap area. */
@@ -123,24 +119,26 @@ fun MoreDaysSign(count: Int, onClick: () -> Unit) = SignFrame(onClick, startsWit
 }
 
 @Composable
-private fun HazardMark(hazard: Hazard, severity: Severity) = SignIcon(hazardIcon(hazard), WeatherPalette.severity(severity), Huecast.colors.onSun)
+private fun HazardMark(hazard: Hazard, severity: Severity) = SignIcon(hazardIcon(hazard), WeatherPalette.severity(severity, LocalColorSet.current), Huecast.colors.onSun)
+
+internal fun hazardMark(hazard: Hazard): Int = when (hazard) {
+    Hazard.Rain -> R.drawable.ic_rain
+    Hazard.Wind -> R.drawable.ic_wind
+    Hazard.Storm -> R.drawable.ic_hazard_storm
+    Hazard.Coast -> R.drawable.ic_hazard_coast
+    Hazard.Flood -> R.drawable.ic_hazard_flood
+    Hazard.Snow -> R.drawable.ic_hazard_snow
+    Hazard.Ice -> R.drawable.ic_hazard_ice
+    Hazard.Cold -> R.drawable.ic_low
+    Hazard.Heat -> R.drawable.ic_high
+    Hazard.Fog -> R.drawable.ic_hazard_fog
+    Hazard.Air -> R.drawable.ic_hazard_air
+    Hazard.Fire -> R.drawable.ic_hazard_fire
+    Hazard.Other -> R.drawable.ic_stat_alert
+}
 
 @Composable
-internal fun hazardIcon(hazard: Hazard): Painter = when (hazard) {
-    Hazard.Rain -> painterResource(R.drawable.ic_rain)
-    Hazard.Wind -> painterResource(R.drawable.ic_wind)
-    Hazard.Storm -> painterResource(R.drawable.ic_hazard_storm)
-    Hazard.Coast -> painterResource(R.drawable.ic_hazard_coast)
-    Hazard.Flood -> painterResource(R.drawable.ic_hazard_flood)
-    Hazard.Snow -> painterResource(R.drawable.ic_hazard_snow)
-    Hazard.Ice -> painterResource(R.drawable.ic_hazard_ice)
-    Hazard.Cold -> painterResource(R.drawable.ic_low)
-    Hazard.Heat -> painterResource(R.drawable.ic_high)
-    Hazard.Fog -> painterResource(R.drawable.ic_hazard_fog)
-    Hazard.Air -> painterResource(R.drawable.ic_hazard_air)
-    Hazard.Fire -> painterResource(R.drawable.ic_hazard_fire)
-    Hazard.Other -> rememberVectorPainter(Icons.Filled.Warning)
-}
+internal fun hazardIcon(hazard: Hazard): Painter = painterResource(hazardMark(hazard))
 
 /** One row per hazard, scrolled to [openAt] with its timeline open. */
 @Composable
@@ -169,7 +167,7 @@ fun AlertsSheetContent(timelines: List<WarningTimeline>, openAt: Hazard?, time: 
 
 @Composable
 private fun OpenIcon(open: Boolean) =
-    Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Huecast.colors.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+    Icon(painterResource(if (open) R.drawable.ic_up else R.drawable.ic_down), null, tint = Huecast.colors.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
 
 private fun Modifier.opens(open: Boolean, what: String, onClick: () -> Unit) =
     clickable(onClickLabel = if (open) "Hide $what" else "Show $what", onClick = onClick)
@@ -239,7 +237,7 @@ private fun Rail(level: Severity?) = Column(
     val dot = Modifier.size(Tokens.Space.md)
     if (level == null) Box(dot.border(Tokens.Space.xxs, Huecast.colors.textSecondary, CircleShape))
     else {
-        val color = WeatherPalette.severity(level)
+        val color = WeatherPalette.severity(level, LocalColorSet.current)
         Box(dot.background(color, CircleShape))
         Box(Modifier.width(Tokens.Space.xs).weight(1f).background(color, CircleShape))
     }

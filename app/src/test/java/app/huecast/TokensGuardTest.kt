@@ -7,7 +7,7 @@ import java.io.File
 /** Colours, text sizes and corners come from Tokens.kt, which is generated from design_system/design.md. */
 class TokensGuardTest {
     private val raw = Regex("""0x[0-9A-Fa-f]{8}\b|\b\d+(\.\d+)?\.sp\b|RoundedCornerShape\(\d|\bColor\.(White|Black)\b""")
-    private val approved = setOf("Tokens.kt", "WeatherIconPainter.kt", "WeatherPalette.kt", "TempPalette.kt")
+    private val approved = setOf("Tokens.kt", "WeatherPalette.kt")
 
     @Test fun valuesComeFromTokens() = assertEquals(
         "",

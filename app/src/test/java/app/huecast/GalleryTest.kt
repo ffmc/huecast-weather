@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
-import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import androidx.glance.appwidget.GlanceAppWidget
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.huecast.domain.HomeCard
@@ -33,12 +31,10 @@ import app.huecast.ui.preview.SampleData
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastTheme
 import app.huecast.ui.theme.Tokens
-import app.huecast.ui.theme.WeatherPalette
-import app.huecast.widget.DailyWidget
-import app.huecast.widget.HuecastWidget
-import app.huecast.widget.OutlookWidget
+import app.huecast.widget.BoardDrawing
+import app.huecast.widget.GlanceDrawing
+import app.huecast.widget.TextScale
 import com.github.takahirom.roborazzi.captureRoboImage
-import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +57,7 @@ class GalleryTest {
             current = b.current.copy(weatherCode = 0, humidity = 58, windSpeed = 11.0, windGust = 19.0, uvIndex = 2.0),
             minutely = b.minutely.map { it.copy(precipitation = 0.0) },
             hourly = b.hourly.mapIndexed { i, h -> h.copy(weatherCode = codes[i % 8], precipitation = 0.0, precipProbability = 0, windSpeed = 9.0 + i % 4) },
+            stripHours = b.stripHours.map { it.copy(precipitation = 0.0) },
             daily = b.daily.mapIndexed { i, d -> if (i == 0) d.copy(weatherCode = 0, precipSum = 0.0, precipProbability = 0) else d },
             alerts = emptyList(),
         )
@@ -83,8 +80,7 @@ class GalleryTest {
         compose.setContent {
             HuecastTheme(dark) {
                 CompositionLocalProvider(LocalFormats provides formats) {
-                    val sky = WeatherPalette.appSky(bundle.current.condition, bundle.current.isDay, dark)
-                    HomeScaffold("Porto", isCurrent = true, pageCount = 3, page = 0, skyFrom = sky.first, skyTo = sky.second, onLocations = {}, onSettings = {}) {
+                    HomeScaffold("Porto", isCurrent = true, pageCount = 3, page = 0, onLocations = {}, onSettings = {}) {
                         WeatherPage(bundle, now, refreshing = false, error = null, onRefresh = {})
                     }
                 }
@@ -104,7 +100,7 @@ class GalleryTest {
         compose.setContent {
             HuecastTheme(true) {
                 CompositionLocalProvider(LocalFormats provides formats) {
-                    Box(Modifier.background(Huecast.colors.surface).padding(Tokens.Space.xl)) { DetailSheetContent(card, SampleData.rainy(), SampleData.NOW) }
+                    Box(Modifier.background(Huecast.colors.surface).padding(Tokens.Space.xl)) { DetailSheetContent(card, tenDays(), SampleData.NOW) }
                 }
             }
         }
@@ -117,6 +113,8 @@ class GalleryTest {
     @Test fun sheetSun() = sheet(HomeCard.Sun)
     @Config(qualifiers = "w400dp-h1200dp-xxhdpi")
     @Test fun sheetAirQuality() = sheet(HomeCard.AirQuality)
+    @Config(qualifiers = "w400dp-h1200dp-xxhdpi")
+    @Test fun sheetWind() = sheet(HomeCard.Wind)
 
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun daily() {
@@ -133,11 +131,12 @@ class GalleryTest {
         shoot("daily_lines")
     }
 
-    /** One widget at the [sizes] and places given in dp, on one wallpaper. */
-    private fun board(name: String, widget: () -> GlanceAppWidget, bundle: WeatherBundle, dark: Boolean, sizes: List<Triple<Pair<Int, Int>, Int, Int>>, plain: Boolean = false) {
+    /** One widget at the [sizes] and places given in dp, on one wallpaper, each drawn by [draw]. */
+    private fun board(name: String, dark: Boolean, sizes: List<Triple<Pair<Int, Int>, Int, Int>>, draw: (Context, Canvas, Int, Int) -> Unit) {
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val px = { dp: Int -> (dp * context.resources.displayMetrics.density).toInt() }
+        val density = context.resources.displayMetrics.density
+        val px = { dp: Int -> (dp * density).toInt() }
         val width = sizes.maxOf { it.second + it.first.first } + 2 * MARGIN
         val height = sizes.maxOf { it.third + it.first.second } + 2 * MARGIN
         val bmp = Bitmap.createBitmap(px(width), px(height), Bitmap.Config.ARGB_8888)
@@ -145,15 +144,24 @@ class GalleryTest {
         val colors = if (dark) intArrayOf(0xFF2A3350.toInt(), 0xFF10131C.toInt()) else intArrayOf(0xFFB9CBE4.toInt(), 0xFFE9D9C4.toInt())
         GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply { setBounds(0, 0, bmp.width, bmp.height); draw(canvas) }
         sizes.forEach { (size, x, y) ->
-            val (w, h) = size
-            val frame = FrameLayout(context)
-            layOut(context, runBlocking { compose(context, widget(), widgetModel(bundle, plain = plain, light = plain && !dark), w, h) }, w, h, frame)
             canvas.save()
             canvas.translate(px(MARGIN + x).toFloat(), px(MARGIN + y).toFloat())
-            frame.draw(canvas)
+            draw(context, canvas, size.first, size.second)
             canvas.restore()
         }
         bmp.captureRoboImage("screenshots/gallery/$name.png")
+    }
+
+    private fun huecast(name: String, bundle: WeatherBundle, dark: Boolean, sizes: List<Triple<Pair<Int, Int>, Int, Int>>) = board(name, dark, sizes) { context, canvas, w, h ->
+        val metrics = context.resources.displayMetrics
+        canvas.scale(metrics.density, metrics.density)
+        BoardDrawing(context, canvas, !dark, TextScale(1f, metrics), w.toFloat(), h.toFloat()).draw(widgetModel(bundle, light = !dark), false)
+    }
+
+    private fun glance(name: String, bundle: WeatherBundle, dark: Boolean, sizes: List<Triple<Pair<Int, Int>, Int, Int>>) = board(name, dark, sizes) { context, canvas, w, h ->
+        val metrics = context.resources.displayMetrics
+        canvas.scale(metrics.density, metrics.density)
+        GlanceDrawing(context, canvas, !dark, TextScale(1f, metrics), w.toFloat(), h.toFloat()).draw(widgetModel(bundle, light = !dark))
     }
 
     private val growing = listOf(
@@ -161,26 +169,16 @@ class GalleryTest {
         Triple(360 to 110, 190, 0), Triple(360 to 250, 190, 130),
         Triple(360 to 380, 570, 0),
     )
-    private fun hot() = ahead(peak = 34.0, evening = 27.0).let { b ->
-        b.copy(
-            current = b.current.copy(weatherCode = 0, temperature = 26.0, feelsLike = 27.0, humidity = 41),
-            hourly = b.hourly.mapIndexed { i, h -> h.copy(weatherCode = 0, precipProbability = 0, temperature = if (i < 3) 27.0 + i else h.temperature) },
-            daily = b.daily.mapIndexed { i, d -> if (i == 0) d.copy(tempMin = 19.0, tempMax = 34.0) else d },
-        )
-    }
-
     private fun one(w: Int, h: Int) = listOf(Triple(w to h, 0, 0))
 
-    @Test fun hourlySizes() = board("hourly_sizes", ::HuecastWidget, SampleData.rainy(), true, growing)
-    @Test fun dailySizes() = board("daily_sizes", ::DailyWidget, SampleData.rainy(), true, growing)
-    @Test fun glanceSizes() = board("glance_sizes", ::OutlookWidget, wetAndWindy(), true, growing)
+    @Test fun widgetSizes() = huecast("widget_sizes", SampleData.rainy(), true, growing)
+    @Test fun widgetDark() = huecast("widget_dark", SampleData.rainy(), true, one(360, 170))
+    @Test fun widgetLight() = huecast("widget_light", sunny(), false, one(360, 170))
 
-    @Test fun hourlyDark() = board("hourly_dark", ::HuecastWidget, sunny(), true, one(360, 170), plain = true)
-    @Test fun hourlyLight() = board("hourly_light", ::HuecastWidget, sunny(), false, one(360, 170), plain = true)
-    @Test fun hourlySky() = board("hourly_sky", ::HuecastWidget, sunny(), false, one(360, 170))
-    @Test fun glanceWarning() = board("glance_warning", ::OutlookWidget, ahead(warning = true), true, one(360, 170))
-    @Test fun glanceHeat() = board("glance_heat", ::OutlookWidget, hot(), false, one(360, 170))
-    @Test fun glanceCalm() = board("glance_calm", ::OutlookWidget, ahead(), false, one(360, 170))
+    @Test fun glanceSizes() = glance("glance_sizes", wetAndWindy(), true, growing)
+    @Test fun glanceWarning() = glance("glance_warning", ahead(warning = true), true, one(360, 170))
+    @Test fun glanceHeat() = glance("glance_heat", hot(), false, one(360, 170))
+    @Test fun glanceCalm() = glance("glance_calm", ahead(), false, one(360, 170))
 
     private companion object { const val MARGIN = 24 }
 }

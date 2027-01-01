@@ -3,14 +3,14 @@ version: alpha
 name: Huecast
 description: The visual system for the Huecast Android weather app and its Home Screen widgets.
 colors:
-  background:    { light: "#F6F5F2", dark: "#0A0C0F" }
-  surface:       { light: "#FFFFFF", dark: "#1B1F26" }
-  surfaceRaised: { light: "#EFEDE8", dark: "#262B34" }
-  segment:       { light: "#FFFFFF", dark: "#3A414D" }
-  border:        { light: "#E6E3DD", dark: "#30363F" }
+  background:    { light: "#F1F4F9", dark: "#1A212C" }
+  surface:       { light: "#FFFFFF", dark: "#222B38" }
+  surfaceRaised: { light: "#E7EBF2", dark: "#2D3747" }
+  segment:       { light: "#FFFFFF", dark: "#435067" }
+  border:        { light: "#DDE3EC", dark: "#364254" }
   textPrimary:   { light: "#15171A", dark: "#F1F2F4" }
-  textSecondary: { light: "#666B73", dark: "#959BA5" }
-  textDisabled:  { light: "#A2A6AD", dark: "#5D636D" }
+  textSecondary: { light: "#5C6470", dark: "#A9B4C3" }
+  textDisabled:  { light: "#A2A6AD", dark: "#6B778A" }
   focusRing:     { light: "#15171A", dark: "#F1F2F4" }
   sun:           { light: "#F2A93B", dark: "#FFB84D" }
   onSun:         { light: "#15171A", dark: "#15171A" }
@@ -31,54 +31,67 @@ levels:
   unknown:  "#8B929C"
 ramps:
   rain:     ["#8A93A0", "#8FD0FF", "#3D86DA", "#1F4FB8", "#7C3AED"]
-  wind:     ["#8A93A0", "#8FE6D2", "#22B8A0", "#0E7F86", "#7C5CD6", "#B03A6E"]
-  humidity: ["#E8B931", "#5DB075", "#4CC3E0", "#1A7F9C"]
+  wind:     ["#8A93A0", "#B4BDCB", "#8E9AAD", "#B565D2", "#C93A9E", "#E8317C"]
+  humidity: ["#CFC6F2", "#B4BDCB", "#8E9AAD", "#766BD6"]
   air:      ["#4F6077", "#6F84A3", "#94A8C4", "#B9C7DA"]
+# Where each colour of a ramp starts: rain in mm/h, wind in km/h.
+steps:
+  rain: { None: 0, Light: 0.1, Moderate: 2.5, Heavy: 7.6, Violent: 50 }
+  wind: { Calm: 0, Light: 2, Moderate: 20, Strong: 39, Gale: 62, Storm: 89 }
+  # Snow in cm an hour. It has words but no ramp, as all snow is white.
+  snow: { None: 0, Light: 0.1, Moderate: 0.5, Heavy: 4 }
+# The two sets of colours: temperature in degrees C and its colour, then the levels above and these.
+temperature:
+  standard:   [[-15, "#8E7CF0"], [-5, "#5A8DF0"], [5, "#4FB6E8"], [13, "#5DCBA5"], [20, "#C9D157"], [26, "#F5B240"], [33, "#F2763C"], [40, "#E0443A"]]
+  colorBlind: [[-15, "#4A5FD0"], [-5, "#4B86E0"], [5, "#78B0EE"], [14, "#A5CDF0"], [16, "#E8DAD4"], [18, "#F3DD86"], [26, "#F2B53A"], [33, "#DD812B"], [40, "#B4531C"]]
+levelsColorBlind:
+  good:     "#4A86D8"
+  fair:     "#9CC4EE"
+  moderate: "#F2DF7A"
+  high:     "#EFA22F"
+  veryHigh: "#C95A1E"
+  extreme:  "#7A3A8C"
+  unknown:  "#8B929C"
 drawings:
   sunNight:       "#1B2A4A"
   sunTwilight:    "#5468A0"
   sunGolden:      "#F2A93B"
   sunDay:         "#F7D774"
-  horizonSky:     "#7FB3F0"
-  horizonSkyLow:  "#CFE4FA"
-  horizonFar:     "#8CA3BD"
-  horizonNear:    "#4F6D8F"
-  horizonFog:     "#E6EBF0"
 moon:
   moonLit:   { light: "#C3CAD6", dark: "#E9ECF2" }
   moonShade: { light: "#5F6A7E", dark: "#3A4252" }
 widget:
   background:   { light: "#F1F4F9", dark: "#1A212C" }
-  ink:          { sky: "#FFFFFF", light: "#1B2433", dark: "#FFFFFF" }
+  ink:          { light: "#1B2433", dark: "#FFFFFF" }
   inkSecondary: { light: "#44546A", dark: "#B4C2D4" }
-  rainOnSky:    "#A8D4FF"
   padding:      { horizontal: 16, vertical: 12 }
   type:
     temperature: [46, 38, 32, 26]
-    headline:    [24, 19, 16, 13]
+    headline:    15
     value:       14
     metric:      13
     small:       12
     axis:        11
-  weatherIcon:  [32, 24, 16]
-  daySky:
-    clear:        ["#205196", "#4477AB"]
-    partlyCloudy: ["#2A568C", "#4E769C"]
-    cloudy:       ["#485769", "#657585"]
-    fog:          ["#4B545D", "#6B747E"]
-    snow:         ["#38557D", "#5B7598"]
-    rain:         ["#3A4A63", "#63758C"]
-    heavyRain:    ["#2E3B4F", "#546478"]
-    thunderstorm: ["#2A2E41", "#515870"]
-  glance:
-    warning: { light: ["#F7B5B2", "#4A0A0C", "#6F2628"], dark: ["#8E1B22", "#FFFFFF", "#F7D0D0"] }
-    gusts:   { light: ["#FBDF9A", "#432E00", "#674C10"], dark: ["#6B4F08", "#FFFFFF", "#F0DFB6"] }
-    rain:    { light: ["#C4DEFB", "#0B2D57", "#2F527D"], dark: ["#14427A", "#FFFFFF", "#C3D9F3"] }
-    heat:    { light: ["#FFC7A3", "#4F1D00", "#74391A"], dark: ["#9A3F10", "#FFFFFF", "#FAD8C4"] }
-    drop:    { light: ["#DDCFFA", "#2A1458", "#503A80"], dark: ["#4A2F7A", "#FFFFFF", "#DCCDF5"] }
-    calm:    { light: ["#F1F4F9", "#1B2433", "#55647A"], dark: ["#1A212C", "#FFFFFF", "#B4C2D4"] }
+board:
+  night:    { light: "#4A5A8C", dark: "#E9ECF2" }
+  cloud:    { light: "#B9C2D0", dark: "#B9C4D3" }
+  overcast: { light: "#7F8794", dark: "#7A8495" }
+  storm:    { light: "#515870", dark: "#515870" }
+  quiet:    { light: "#E3E8F0", dark: "#252E3B" }
+  # Snow is white in both modes. The edge keeps it visible on a white card.
+  snow:     { light: "#FFFFFF", dark: "#FFFFFF" }
+  snowEdge: { light: "#9FB0C6", dark: "#FFFFFF" }
+  corner: 24
+  # Blocks: a track only has colour, a word block holds the condition. Corners are this share of a block's height, up to a word block's.
+  track: 10
+  word: 26
+  blockCorner: 0.25
+  # How much of the temperature colour the chart's fill keeps over the background: below the line, at the bottom, and below the lows of the days.
+  shade: { light: 0.85, dark: 0.75 }
+  shadeEnd: { light: 0.5, dark: 0.4 }
+  faint: { light: 0.4, dark: 0.35 }
 typography:
-  fontFamily: { app: "Inter", widgets: "system" }
+  fontFamily: { app: "Inter", widgets: "system", newWidget: "Inter" }
   ratio: "1.25 (major third) from 16 up, rounded to even sizes; 2 sp steps below 16"
   scale:
     hero:    { size: 104, lineHeight: 108, weight: 400, letterSpacing: -0.04 }
@@ -94,7 +107,7 @@ typography:
     smallStrong: { size: 12, lineHeight: 16, weight: 500, letterSpacing: 0 }
     section: { size: 11,  lineHeight: 14,  weight: 500, letterSpacing: 0.06 }
     axis:    { size: 11,  lineHeight: 14,  weight: 400, letterSpacing: 0 }
-spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 }
+spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 }
 radius:  { sm: 8, card: 20, full: 999 }
 elevation:
   flat:   "1dp border, no shadow"
@@ -102,34 +115,27 @@ elevation:
 size:
   hit: 48
   icon: { sm: 16, md: 20, lg: 24 }
-  weatherIcon: { sm: 24, lg: 32 }
+  sign: 32
   switch: { width: 44, height: 26, knob: 20 }
-  logo: { width: 46, height: 28 }
+  logo: { width: 36, height: 34 }
   mark: 20
 motion:
   quick:  { ms: 180, easing: ease-out }
   screen: { ms: 250, easing: ease-out }
-  sky:    { ms: 700, easing: ease-out }
 chart:
   line: 2.5
   dot: 3.5
   dotGap: 6
   rule: 1
   dash: [3, 5]
-  barMaxWidth: 22
   barRadius: 4
   barMinHeight: 2
   meter: 6
   meterMarker: 5
   meterMarkerGap: 8
-  strip: 8
-  stripGap: 1.5
-  stripInnerRadius: 1
   stripPastOpacity: 0.35
-  labelGap: 4
   lineRoom: 0.33
   rainHourMax: 8
-  rainDayMax: 20
 components:
   card:
     variants: [default]
@@ -182,19 +188,15 @@ components:
   tile:
     variants: [default]
     states: [default, pressed]
-    tokens: { extends: "{components.card}", value: "{typography.value}", note: "{typography.small}" }
+    tokens: { extends: "{components.card}", value: "{typography.value}", note: "{typography.small}", word: "{typography.smallStrong}", track: "{board.track}", axis: "{typography.axis}" }
   factRow:
     variants: [default]
     states: [default]
     tokens: { type: "{typography.body}", label: "{colors.textSecondary}", value: "{colors.textPrimary}", divider: "{colors.border}" }
   lineChart:
-    variants: [extremes, everyPoint]
+    variants: [extremes]
     states: [default]
     tokens: { line: "{chart.line}", dot: "{chart.dot}", rule: "{colors.border}", axis: "{typography.axis}", axisText: "{colors.textSecondary}" }
-  rainBars:
-    variants: [app, widget, glance]
-    states: [default]
-    tokens: { bar: "{data.rain}", radius: "{chart.barRadius}", scale: "{chart.rainHourMax}", rule: "{colors.border}" }
   nextHourChart:
     variants: [default]
     states: [default]
@@ -202,11 +204,11 @@ components:
   meter:
     variants: [levels, fill]
     states: [default]
-    tokens: { height: "{chart.meter}", marker: "{colors.textPrimary}", track: "{colors.border}" }
+    tokens: { height: "{board.track}", current: "{colors.textPrimary}", other: "{colors.textSecondary}" }
   temperatureStrip:
-    variants: [app, widget]
+    variants: [default]
     states: [default]
-    tokens: { height: "{chart.strip}", radius: "{chart.barRadius}", gap: "{chart.stripGap}", innerRadius: "{chart.stripInnerRadius}", rain: "{data.rain}", marker: "{colors.textPrimary}", track: "{colors.border}", past: "{chart.stripPastOpacity}", partIcon: "{size.icon.sm}", partIconColor: "{colors.textSecondary}" }
+    tokens: { height: "{board.track}", gap: "{spacing.xxs}", rain: "{data.rain}", marker: "{colors.textPrimary}", track: "{colors.border}", past: "{chart.stripPastOpacity}", partIcon: "{size.icon.sm}", partIconColor: "{colors.textSecondary}" }
 ---
 
 # Huecast Design System
@@ -228,7 +230,7 @@ Sizes are dp, text is sp, letter spacing is em. Text always follows the phone's 
 3. Regenerate the mirrors.
 4. Change the code.
 
-**Approved homes for other colours.** Weather artwork is illustration, so it keeps its own colours in these files only: `WeatherIconPainter` (icons), `WeatherPalette.skyGradient` (the sky at the top of the app, and widget night skies) and `TempPalette` (the temperature colours chosen in settings).
+**Other colours.** There are none outside this file.
 
 ## Overview
 
@@ -251,18 +253,24 @@ Huecast should never look like a settings-heavy utility, a dashboard of competin
 - `wind`: wind and gusts.
 - `humidity`: humidity.
 - `air`: pressure and visibility.
-- Temperature: the palette the user chose.
+- Temperature: the scale of the chosen set of colours.
 - UV, air quality and pollen: the level they are at.
+
+**Two sets of colours.** Standard, and Colour-blind friendly. They differ in temperature and levels; the second goes from blue to orange, so green is never beside red. Rain and wind are the same in both, as their steps differ for colour-blind people too. A new colour for temperature or levels needs a value in both sets, and must not look like a step of rain or wind.
 
 **Levels.** One scale from good to extreme for UV, air quality and pollen. UV skips `fair`, because it has five steps. Official warnings keep their public meaning: minor is `good`, moderate is `moderate`, severe is `high`, extreme is `veryHigh`, unrated is `unknown`. Levels are never used as text colour and always have a written label beside them.
 
-**Ramps.** Rain, wind, humidity and air strength on meters, weakest to strongest. Used only for meters and the matching metric icons.
+**Ramps.** Rain, wind, humidity and air strength, weakest to strongest. Wind is grey until it is strong, and humidity unless it is dry or very humid, so colour there means it is worth a look. Used only for meters, the matching metric icons and weather blocks. `steps` says where each rain and wind colour starts, with the same steps in the app and the widget.
 
-**Drawings.** Reserved for three small pictures and nothing else: `sun…` for the day strip in the sun sheet, `horizon…` for the view on the visibility tile, `moonLit` and `moonShade` for the moon. They are the same in both modes, except the moon. The moon's two sides stay at least 3:1 apart.
+**Temperature.** The scales in `temperature` colour every temperature in the app and the widgets. The user picks one in Settings.
+
+**One source.** Colours and steps for sky, rain, wind and temperature are defined in this file only. Code reads them from `Tokens.kt`.
+
+**Drawings.** Reserved for two small pictures and nothing else: `sun…` for the day strip in the sun sheet, `moonLit` and `moonShade` for the moon. They are the same in both modes, except the moon. The moon's two sides stay at least 3:1 apart.
 
 ## Typography
 
-Inter is the only face in the app. It is a deliberate choice to keep: its figures are clear at every size, and the app is mostly numbers. Character comes from scale, with a very large, tight temperature against small, plain text. Widgets use the phone's own font, because Android's widget toolkit can't use Inter for its text, and one widget must not mix two fonts.
+Inter is the only face in the app. It is a deliberate choice to keep: its figures are clear at every size, and the app is mostly numbers. Character comes from scale, with a very large, tight temperature against small, plain text. Widgets use the phone's own font, because Android's widget toolkit can't use Inter for its text, and one widget must not mix two fonts. The new widget is drawn as one picture, so it uses Inter throughout, regular and medium.
 
 - `hero`: the current temperature. It may shrink to fit.
 - `display`: the main value in a detail sheet.
@@ -285,35 +293,38 @@ One column. The screen margin is `lg`, cards are `md` apart, and groups with a s
 
 Anything that can be tapped has a hit area of at least `size.hit`, even when it is drawn smaller.
 
-**Settings** is one list with four groups: App, Forecast, Widgets and Help. Every row shows its current value, except the one in Help, which has none.
+**Settings** is one list with four groups: Look, Forecast, Widgets and Help. Every row shows its current value, except How to read Huecast, which has none. A row about colour shows blocks before its value.
 - On/off, or two short options: change it in the row.
 - One choice from a longer list: open a `choice` sheet.
-- Several things to arrange or switch: open a page. Only Home cards and Huecast Glance do this.
-- Reference: Icons and colours opens a page of guide rows. It draws the app's own icons and colours, never pictures of them.
+- Several things to arrange or switch: open a page. Home cards and Huecast Glance do this.
+- A choice that needs to be seen: open a page with a card for each option. Only Colours does this. The card in use has a tick and a `sun` border.
+- Reference: How to read Huecast opens the help page. It draws the app's own blocks, icons and colours, never pictures of them.
 - Explanations go in the sheet or page, not in the main list.
-- About is at the bottom: the logo and name, with one line of text below. Touching either opens the About sheet.
+- About is at the bottom: the logo and name, with the version below. Touching either opens the same page as What's new What's new: each version in `title` with its date, its changes in `body`, and the data sources at the end.
 
 | Group | Row | Control |
 |---|---|---|
-| App | Theme | Sheet: System, Light, Dark |
-| App | Background | Sheet: Weather, Plain |
-| App | Temperature colours | Sheet with previews |
-| App | Weather icons | Sheet with previews |
-| App | Home cards | Page: drag to reorder, switch to show |
+| Look | Theme | Sheet: System, Light, Dark |
+| Look | Colours | Page: Standard, Colour-blind friendly |
+| Look | Home cards | Page: drag to reorder, switch to show |
 | Forecast | Units | Inline: Metric, Imperial |
 | Forecast | Weather model | Sheet |
 | Forecast | Severe weather alerts | Switch |
 | Widgets | City | Sheet |
-| Widgets | Background | Sheet: Weather, Plain |
 | Widgets | Refresh | Sheet: 30 min, 1 hour, 2 hours |
-| Widgets | Huecast Glance | Page: alerts and chart |
-| Help | Icons and colours | Page: what each icon and colour means |
+| Widgets | Huecast Glance | Page: alerts |
+| Help | How to read Huecast | Page: the help page |
+| Help | What's new | Page: the versions |
 
 **Widget layout** follows the rules in `CLAUDE.md`, "Widget layout rules". This file covers how widgets look, not what they show.
 
 ## Elevation & Depth
 
-Huecast is flat. Cards are separated from the sky or background by a 1dp border, because shadows barely show on dark surfaces. The one shadow, `lifted`, appears while a row is being dragged. Sheets sit above a dimmed screen. No glows and no blur.
+Huecast is flat. Cards are separated from the background by a 1dp border, because shadows barely show on dark surfaces. The one shadow, `lifted`, appears while a row is being dragged. Sheets sit above a dimmed screen. No glows and no blur.
+
+## Icons
+
+One set, in `res/drawable`: a 24 grid, 2 wide lines with round ends and joins, outlined, never filled. Each meaning has one drawing, used everywhere for it, and controls follow the same style. An icon is shown only where a word does not fit. The weather itself is a weather block, never a picture.
 
 ## Shapes
 
@@ -321,7 +332,7 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 ## Components
 
-**Card.** The container for all content on a page. Cards are never nested. On a page the background is slightly see-through, so the sky behind it shows: 95% in dark, 90% in light, with the light border also at 90%. Sheets are solid.
+**Card.** The container for all content on a page. Cards are never nested.
 
 **Section label.** Names a group, in capitals, above or at the top of a card.
 
@@ -333,7 +344,11 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Settings row.** Name on the left, current value or control on the right. `value` rows end in a chevron.
 
-**Guide row.** Explains one icon or colour on the Icons and colours page: the icon or a round swatch on the left, its name in `body`, and an optional line in `small`. It cannot be tapped. Icons that stand for two things share one row that names both.
+**Help page.** "How to read Huecast" explains the blocks with the blocks themselves. One card for each part, in the order of the home screen: sky, rain and snow, temperature, wind, icons. Each card has a title, one short rule and samples with their names below. Warnings, UV with air quality and pollen, and Huecast Glance are pages of guide rows, linked at the end. On a new install the page opens once, before the location question, without links or a back button and with "Start" fixed at the bottom. Updating never shows it.
+
+**Widget guide.** Shown when a widget with a forecast is added. It explains with the widget's own drawing of the phone's weather, not with text. "Touch it" is a medium widget that reacts like the real one, with what each half does written below it. "Resize it" shows small, medium and large at one scale, with Android's resize dots and what each size shows. "Add widget" stays fixed at the bottom.
+
+**Guide row.** Explains one icon or colour on the pages linked from the help page: the icon or a round swatch on the left, its name in `body`, and an optional line in `small`. It cannot be tapped. Icons that stand for two things share one row that names both.
 
 **Reorder row.** Used for home cards (`switch`) and the city list (`city`). The drag handle is always on the left. City rows can be swiped to remove, on `danger`. Screen readers get "Move up" and "Move down" actions.
 
@@ -361,7 +376,13 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 
 **Search field.** One per screen, at the top of the city list.
 
-**Tile.** A small card with one measure: section label, value, visual and a short note. Its height grows with the phone's font size, so the note is never cut off. Tiles sit two to a row, or one to a row above 150% font size. Tapping it opens the `detail` sheet.
+**Tile.** A small card with one measure: section label, value with its unit in `small`, the word for it at the right in `smallStrong`, the next 24 hours as tracks, their times and one line in `small` that says when it changes. All tiles have the same height, which grows with the phone's font size. Tiles sit two to a row, or one to a row above 150% font size. Tapping it opens the `detail` sheet.
+
+- **Tracks.** Eight, `board.track` high, one for every three hours from now, in the colour of their level, or of their temperature for feels like. Rain, UV and pollen take the highest value of the three hours, visibility the lowest. None is `board.quiet`.
+- **Times** are in `axis` below the tracks, "Now" in `textPrimary`, and as many as fit without touching.
+- **The word** moves to the start of the line below when it does not fit beside the value.
+- **Precipitation** is the total of the same 24 hours, so the number matches the tracks.
+- The sun and moon cards keep their pictures.
 
 **Fact row.** A label and value inside a detail sheet, separated by dividers.
 
@@ -370,76 +391,107 @@ The radius tells you what kind of thing it is. `full` means a control you can ta
 These rules apply to every chart, in the app and on widgets.
 
 - **Lines** are `chart.line` thick and use one smooth curve that never goes past the values it joins.
-- **`extremes`** puts dots and numbers on the highest and lowest points, and a dot on now. **`everyPoint`** puts a dot and a number on every point, for the hourly and daily temperature charts.
+- **`extremes`** puts dots and numbers on the highest and lowest points, and a dot on now. The app's hourly and daily charts follow "Forecast in the app" instead.
 - **Room below a line.** Where the axis is not zero, as for temperature and pressure, the lowest point stays at least `chart.lineRoom` of the height from the highest point to the axis above that axis, so a low value does not look like none. Charts that start at zero keep zero on their own scale.
 - **Dots** have a gap around them in the surface colour.
 - **Guides** are dashed; the baseline is solid. Both use `border`. A thin solid line also separates the temperature chart from the rain below it.
-- **Guide names** sit on the left, outside the scrolling area.
 - **The time axis** starts at "Now" in `textPrimary`. Midnight shows the day name. Other times use `textSecondary`.
 - **Numbers** never touch a line, the baseline or each other. A number is always outside its bar.
 
-**Rain bars.** Bars use a fixed scale: `rainHourMax` mm for an hour, `rainDayMax` mm for a day. Equal heights always mean equal amounts. The amount, with its decimals, is above every wet bar.
-- `app`: guide lines at Moderate and Heavy, with names.
-- `widget`: no guide lines or names. On any sky the bars use the dark-mode `rain`, whatever the phone's mode; on a clear blue sky they use `rainOnSky`.
-- `glance`: the next-hour chart's logarithmic scale, in the widget's own text colour, with a number on the highest bar only.
+**Next hour.** The card has a track for every five minutes, coloured by its heaviest rain, with the time below every 15 minutes. Its headline says how heavy the rain is and when it starts or stops.
 
-**Next-hour chart.** This chart and Huecast Glance are the approved exceptions to the fixed scale. They use one logarithmic scale, because they answer "when does it start?" and light rain has to be visible. The next-hour chart has guides at Light, Moderate and Heavy.
+**Measure charts.** On a detail sheet every measure has the chart that suits it. All show 24 hours in the width of the sheet, without scrolling, with a column and a time for every three hours. The unit is in the sheet's label, never in the chart.
+- **Wind** is a horizontal band as thick as the wind, in its ramp colours, with a pale edge as thick as the gusts. The speeds and the wind arrows are below, and the same arrows stand above the scale and in the period row, so they are the key to each other. A gale fills the height.
+- **Precipitation** has a bar for every three hours, coloured by its wettest hour, with the amount above and the highest chance below. When some of it is snow, the unit is below each amount. The bar is full at `rainHourMax`, or at the highest amount when that is more.
+- **Feels like** is drawn as the forecast's temperature, with a dashed line in `textSecondary` for the real one.
+- **Humidity** fills a glass from 0 to 100%.
+- **UV** is a hill from sunrise to sunset of the day with the next peak, with its number on top and a line below the hours that need protection (3 or more).
+- **Air quality** has one row of blocks, one for every three hours in the colour of its level with the value inside. Below it the pollutants stand in one row, each with its value and the colour of its level: now, or the day's worst.
+- **Pollen** has a stack of tracks for every three hours, filled up to the level.
+- Every page has the same order: value, days, chart, facts, and the colour scale last. A page keeps its tallest height when another day is touched, with the scale at the bottom.
+- **Pressure** is a plain line with up to nine hours of the past faded and a dot on now. A change under 10 hPa never fills the height.
+- **Visibility** has blocks that fill with `air` as the fog thickens, so a clear day is almost empty. Its levels take the same colours, on the scale and on the tile.
 
-**Meter.** `levels` is a row of coloured bands with a marker and a label for each band; the current label is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `fill` is a single value filling a track.
+**Period row.** Above the chart on a detail sheet: "24 h" and the next five full days as columns, each with its name in `small`, its value in `label` and a track in the colour of its level (the wind arrows for wind). The value is the strongest wind, highest UV, warmest, worst air or pollen, rain total, or mean humidity. Touching one shows it in the label, the value, the chart and the facts. The selected one is on `surfaceRaised` with `radius.sm`. Air quality reaches four days and pollen three, as far as their forecast goes. Pressure and visibility have no row: pressure is about the next hours, and visibility cannot be forecast well for days. The row scrolls when the texts do not fit.
 
-**Temperature strip.** One day in the app's daily list or in a widget's day rows, midnight to midnight, in four blocks of six hours: night, morning, afternoon and evening.
-- The four blocks read as one strip: only its two ends are round, and the gaps are thin.
+**Meter.** `levels` is a row of tracks, one for each level, with its name and where it starts below; the current one is in `textPrimary`. When the labels do not all fit complete, only the current one is shown. `fill` is a single value filling a track.
+
+**Temperature strip.** One day in the app's daily list or in the Huecast widget's day rows, midnight to midnight, in four blocks of six hours: night, morning, afternoon and evening.
+- The four are tracks, `board.track` high.
 - Hours take the chosen temperature colours, each blended with the two hours on either side. Hours without a forecast show the track.
-- A line in `rain` below the strip covers the hours with at least 0.1 mm.
+- A line above the strip covers the hours with at least 0.1 mm, coloured by amount with the rain ramp.
 - Today has the meter's marker at the current time, and the hours before it are dimmed, fading in over the last three hours.
-- The blocks are named once, above the first day, by small outline icons centred on them: moon, sunrise, sun and sunset. They are always `textSecondary`, so they do not look like the coloured weather icons, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
-- The low is on the left of the strip in `textSecondary`, the high on the right in `textPrimary`. The rain chance sits under the weather icon.
-- `app`: the strip leaves when less than 32 dp is free.
-- `widget`: `chart.meter` high, without the marker or dimmed hours. The rain line follows the rain bars' colours on a sky. The icons above it are 12 dp, midway between the line above and the first strip, and show from 48 dp of strip; choosing how many days fit always counts their row, so widening a widget never removes a day. Above 130% font size they leave, to keep the day rows. The rain chance stays beside the weather icon.
+- The blocks are named once, above the first day, by small outline icons centred on them: moon, sunrise, sun and sunset. They are always `textSecondary`, and each has a spoken name. They leave when there are no strips or the four do not fit side by side.
+- The low is on the left of the strip, the high on the right. In the app both have their temperature colour, and the weather block takes the place of the weather icon and rain chance.
+- In the app the strip leaves when less than 32 dp is free.
+
+**Forecast in the app.** The current conditions, the next 24 hours and the 10 days use the Huecast widget's blocks, colours and text rules, mixed into the app's own `background` or `surface`. There are no weather or measure icons in them; only the day list keeps the icons for the parts of the day above its strips.
+- **Now and the next 24 hours** are one strip at the top of the page, from edge to edge, without a card. It scrolls sideways.
+  - The temperature now is in `hero`, in its colour, over its own point on the curve, with a thin line and a dot. "Overcast, feels 11°" is below it, with at most one thing worth knowing after it. The first that applies: rain in the next hour ("rain in 15 min"), rain in the next 12 hours ("rain at 12:00"), strong wind, or "humid" from 80%. While it rains, only strong wind is added. It scrolls away with its hour, so its place always means now.
+  - Above it, for each hour: the time, the weather block and the wind arrows.
+  - From strong wind the arrows are in `textPrimary` and the speed is written below it in `textPrimary`; when only the gusts are strong, it is their speed.
+  - The two hours before now fade out towards the left edge.
+  - The curve takes at most 12 dp per degree and never touches the temperature now or the blocks. Its numbers sit below the line.
+- **Columns.** Days in the line view are equal columns. Five days always fit the card and do not move, unless the phone's font is so large that their text would not fit. Ten days scroll sideways. Where a rain amount does not fit its column, all amounts leave. Each column has: name, weather block, temperature chart and wind arrows, with the speed below them only from strong wind. Here the weather blocks are one text row higher, for the rain amount below the chance. "Now", "Today" and midnight's day name are in `textPrimary`. Each column is read out as one item.
+- **Day list.** Each row has the weather block, then the temperature strip. When a day shown has strong wind or gusts from 50 km/h, its block is as low as a text row and its wind arrows stand below it; the other days keep the full block. An opened day names its values with words, with Gusts and their speed in place of Wind when only they are strong.
 
 ### Widgets
 
-**Touch.** A touch on a widget opens the app. On Huecast Hourly and Daily, where a chart stands beside the current conditions with no day rows or three-column block, a touch on the chart swaps hours and days instead. Only the chart changes; the metrics on the left stay as they are. Both charts have the same left edge and width, and as many days as hours, but never fewer than four days where they fit. Each widget remembers its chart and returns to its own at other sizes. Nothing on the widget marks this, so a setup screen explains it, and resizing, when the widget is added.
+**Touch.** A touch on a widget opens the app, except on Huecast's forecast, which swaps hours and days. Each widget remembers its choice. Nothing on the widget marks this, so a setup page explains it, and resizing, when the widget is added.
 
 **Resizing.** A widget is the same widget at every size. Making it larger only adds; making it smaller only takes away.
-- **Always there:** Huecast Hourly and Daily show the place and current temperature at every size. Huecast Glance shows the temperature and headline at every size, and the place from the first size with room for it.
+- **Always there:** Huecast shows the current temperature at every size. Huecast Glance shows the temperature and one lane at every size.
 - **Nothing disappears when a widget grows.** Every metric, hour and day shown at one size is also shown at any size at least as wide and as tall.
-- **Nothing moves around.** The temperature comes first and its weather icon sits directly to its right, at every size. Metrics keep their order.
-- **Leave order.** Today's metrics leave in this order: sunrise and sunset, air quality, humidity, wind, feels like, rain, high and low. Day rows show the day, its icon, the rain chance, wind, humidity, the low, the temperature strip and the high, in fixed columns. The strip fills the width that is left, with no gap beside it, and is never narrower than 72 dp while wind or humidity is shown. Rain amount is not shown in day rows. If width runs out, humidity leaves first, then wind, then the rain chance. Humidity is the day's mean. When space runs out, the date leaves after humidity and before wind. Huecast Daily's rows show only the rain chance, because the chart that replaces them on wider sizes has no wind.
+- **Nothing moves around.** The temperature comes first, and metrics keep their order.
 - **Items keep their form.** A metric has the same icon, text size and unit at every size. If it does not fit complete, it leaves.
-- **Sizes come in steps.** Temperature, headline and weather icons use the steps in `widget.type` and `widget.weatherIcon`, never a size in between. Other text has one size. Padding never changes, except that Huecast Glance uses 8 dp above and below when it is less than 72 dp high, and less where the temperature and headline need it at large font sizes. Its smallest height is 60 dp.
-- **Even spacing.** Rows of metrics are at most 30 dp apart, times the font size. Huecast Daily moves to its three-column layout as soon as it fits and the rows beside the chart would be further apart than that. Until it fits, spare height collects below the temperature.
-- **Short headlines.** Where a headline does not fit complete, Huecast Glance shows its one-word form, such as "Warning" or "Gusts". Where "Warning" does not fit either, it shows "Alert".
-- **No leftovers.** A day list has at least two days, each with its icon, low and high, or it is not shown.
+- **Sizes come in steps.** Temperature uses the steps in `widget.type`, never a size in between. Other text has one size. Padding is `widget.padding`, with 8 dp above and below on one launcher row.
+- **Short words.** Where the words of Huecast Glance do not fit, they get shorter before they get smaller: "Strong gusts from 14:00", "Gusts 14:00", "14:00".
 - The phone's font size counts as a smaller widget: the same rules decide what leaves. No text is cut off, except a long place name, which ends in "…".
-- **Large fonts.** Huecast Hourly shows at least two hours from 330 dp wide at every font size. Above 130%, where "11:00" does not fit twice, the hours are short ("11"). If they still do not fit, the rain amount leaves today's metrics, and narrower widgets leave it out too. The first two day rows come before today's wind.
-- **Tight text.** Where the temperature and headline of Huecast Glance do not fit above each other, both are drawn without Android's extra space above and below text.
-- **Chart icons.** Where the numbers of the hourly chart would touch its weather icons, or the line would be squeezed, the icons use the smallest step. The number above the highest point is always clear of the icons. The weather icon beside the temperature leaves only where the temperature fills the width.
 
-**On a weather background**, the gradient runs from the top left to the bottom right.
-- Daytime uses `widget.daySky`, which is deeper than the sky at the top of the app because small text sits directly on it. Drizzle, sleet and freezing rain use `rain`; mostly clear uses `clear`; heavy snow uses `snow`. Night uses the app's night skies.
-- All text is `ink.sky`, white, including hours, low values and rain numbers. It reaches 4.5:1 everywhere on every sky.
-- Colour is only in icons, bars and temperature lines. Rain icons use `rainOnSky`.
+**Background.** The app and the widgets share the same two backgrounds, dark and light (`background` and `widget.background` have the same values), never one that follows the weather. In dark mode the app's quiet blocks are `surfaceRaised`, so they show on cards. Widgets use `widget.background` with the light or dark inks, following the phone's mode. Rain uses the app's `rain`.
 
-**On a plain background**, widgets use `widget.background` with the light or dark inks, following the phone's mode. Rain uses the app's `rain`.
+**Huecast.** One resizable widget: the current moment on the left, the forecast on the right. It always has the plain background (`widget.background`) and uses the widget inks, text sizes, padding and font scaling. Colour carries the weather.
+- **Blocks.** One shape everywhere, in the app and here, `spacing.xxs` apart, with corners a quarter of the height (`board.blockCorner`), so every size looks the same. The size says what is inside: a *track* only has colour, a *weather block* can hold a number (one text row and 5 dp), a *word block* holds the condition (`board.word`). Spare height goes to the temperature chart. A day's hours are shown as eight tracks of three hours.
+- **Weather block.** One block for the sky and the rain of an hour or a day. It shows the sky, and turns to the rain's colour with the chance in it when rain is likely.
+  - Sky: an outline is clear, a fill is cloud. The outline is `sun` by day and `board.night` at night: the moon's white on dark, night blue on light. Partly cloudy adds a light `board.cloud` fill, cloudy a full one; overcast, fog and wet weather use `board.overcast`; a thunderstorm uses `board.storm`.
+  - Thunder: a thunderstorm always has the storm icon in its block, on the rain's colour when rain is likely. Each sign has one meaning: the bolt is thunder, the colour is how much rain, the number is the chance. Where both do not fit, the bolt stays and the number leaves.
+- **Snow.** Where snow falls instead of rain, a block, track or bar is `board.snow` with a `board.snowEdge` edge, whatever the amount. Weather blocks have a snowflake before the chance; without room for both, only the chance. Snow is written in centimetres (inches in imperial) and rain in millimetres. A day or a group of hours counts as snow when at least half of its water falls as snow. Sleet and freezing rain are rain, as they fall wet. The thin line above the day strips uses `board.snowEdge`.
+- **Sky, rain and wind now.** Three lines with the same logic, evenly spaced: a sign on the left and its word beside it in the metric size. Sky: a small weather block without the chance, and the condition. Rain: the umbrella (a snowflake for snow) with the time of the next rain, "Now" or "Dry". Wind: the arrows with Calm, Gentle breeze or Gentle, Breezy, Strong wind or Strong, Gale, Storm, and Strong gusts or Gusty when only the gusts are strong. The words start at the same place, except beside three or four arrows. The longest word that fits is used, and a shorter word comes before smaller text. Calm has its ring, so the line never goes. Where the words do not fit, the condition is in a word block, with rain and wind below it. On one launcher row, rain and wind share a line in the small size, without the word.
+- **Wind arrows.** Arrows with a shaft, straight on the background, pointing where the wind blows to. Their number is the strength, by `steps.wind`: one for light, two for moderate, three for strong, four for a gale or storm; a small ring when calm. Gusts from 50 km/h count as strong. They are `inkSecondary`, and `ink` from strong wind. Arrows shrink to fit; none is left out. In this widget's forecast only strong wind and gales have them, below the weather blocks and beside them in the day rows, where there is room.
+- **Rain.** Coloured by amount with the rain ramp at `steps.rain`, blending between steps. Rain is likely from 0.1 mm or from a 30% chance, and then the chance is shown, however low. A likely hour without an amount has the lightest rain colour. Without a chance in the forecast, only the colour shows.
+- **The current moment** has the sky, rain and wind in three lines, as described above.
+- **Temperature chart.** The temperature colours under a line of `chart.line`, cut into the same columns, with the number inside. The line stays `spacing.xs` below the top where there is room, and never goes above its highest value.
+- **Hours and days.** At most five columns of either, with the same blocks. A day's rain has the colour of its wettest hour, and its column has two curves, the high and the low, with the colour going from one to the other. Below the low curve the colour is faint. Each number sits under its curve.
+- **Text in a block** has the block's own hue, darkened or lightened just until it reaches 4.5:1, so numbers blend in with their colour. A block on which neither `onSun` nor white would be readable is lightened first. Supporting text on the background or on `board.quiet` is `inkSecondary`.
+- **Chart fill.** On the temperature chart the lines carry the full colour. The fill keeps `board.shade` of it from the line to below the number, then fades to `board.shadeEnd`. Between a day's two curves it stays at `board.shade`, and below the low curve it is `board.faint`. Its numbers have the colour of their line, darkened or lightened, whichever reads better on the fill, only until they reach 4.5:1, in the regular weight. Weather blocks and the day bars keep their full colours.
+- **The current temperature** is text in its temperature colour, as close to the scale as large text allows: 3:1 from 24 sp, 4.5:1 below that.
+- **Other temperatures** outside blocks take their temperature colour, darkened in light mode or lightened in dark mode to reach 4.5:1. Yellows turn to amber when darkened, not olive.
+- **Day rows** show below the hours when three fit, then four, up to seven: a day is added only when every row keeps at least 28 dp. They are the temperature strips with the same blocks.
+- **Touch.** Where only one forecast fits, touching it swaps hours and days. Sizes with room for three day rows show them below the hours instead. Touching anywhere else opens the app.
+- **Little room.** In a day column without room for two numbers, the low moves beside the high, then leaves. In a day row the date leaves first. In the current moment the word block. Text never goes below `axis`; the chart gets flat instead.
 
- Huecast Glance takes one background and two text colours from its current signal, listed as background, text, supporting text.
+**Huecast Glance.** What is coming in the next 12 hours, in the blocks, colours and text rules of Huecast.
+- **Lanes.** Each thing that is coming has one line of words and below it a lane: 12 blocks, one for each hour from now. The blocks of the hours it lasts are in its colour, the others in `board.quiet`. The hours are written once, under the last lane.
+- **Colours.** Rain and snow as in the weather block. Strong gusts in the wind ramp from Strong up. Official warnings in the colour of their level (`levels.high` for severe, `levels.veryHigh` for extreme). Heat, a drop and a calm day show the temperature of each hour.
+- **Words.** A sign, the words, and at the end of the line what they leave out ("until 17:00", "up to 55 km/h"), only when it fits. Rain has the umbrella, gusts their arrows, a warning its hazard on a block in its colour, heat and a drop the thermometer.
+- **Order.** Severe and extreme warnings, then gusts from 70 km/h, rain, gusts from 50 km/h, 32° or more, and, without heat, a drop of 6° within 3 hours. A warning that started more than an hour ago goes last. Each can be switched off. The temperature is the last lane when nothing above shows it. Without anything coming, it says how long it stays dry.
+- **Size.** At most three lanes, as many as fit. Spare height makes the blocks taller, up to 120 dp for all lanes together and three times their width, and from `board.word` the temperature lanes have their numbers. On one launcher row there is one lane, and the temperature is beside the lane, and at two columns beside the words. A warning in force that has no lane has its sign beside the temperature.
 
 ## Logo
 
-The Huecast logo is a temperature line with the sun at its peak: a day that warms up and cools down.
+The Huecast logo is three blocks, one for each thing the app shows first: the sky, rain and temperature. They step across like the hours of a forecast.
 
-- **Line:** one smooth curve, from 5° at the left to 33° at the peak and milder again at the right. Its colours are those temperatures on the default palette. They do not change with the palette the user chose. The left end is always lower than the right, so the shape is not symmetrical.
-- **Sun:** `sun`, in its light or dark value. It is the only other thing in the logo.
-- **Gap:** the background shows between the sun and the line, as it does around chart dots.
-- **Thickness:** much thicker than `chart.line`, so it holds up as a small icon.
-- **App icon:** on dark `surface`. Use light `surface` only where the logo sits on a light page.
-- **One colour:** line and sun in a single colour, with the gap kept, for Android themed icons.
+- **Sky:** the outline of a clear hour, in `sun`, in its light or dark value.
+- **Rain:** a full block in the third colour of `ramps.rain`, one step to the right.
+- **Temperature:** the widest block, below both, from 5° to 33° in the standard set. The colours do not change with the set the user chose.
+- **Shape:** the corners are a quarter of a block's height, as in the forecast. The gaps between the blocks are equal.
+- **App icon:** on dark `background`. Use the light version only where the logo sits on a light page.
+- **One colour:** the same three blocks in a single colour, with the sky still an outline, for Android themed icons.
 - **Name:** "Huecast" in `textPrimary`, to the right of the logo. It uses `display`, or `titleLg` with the logo at `size.logo` in Settings.
-- **In the app:** drawn straight on the background, without the icon's square. The sun follows the app's light or dark theme.
-- Never add a baseline, a shadow, a glow, an outline or other colours.
+- **In the app:** drawn straight on the background, without the icon's square. The sky follows the app's light or dark theme.
+- Never add a word, an icon, a shadow, a glow or other colours.
 
-The files are `docs/logo/huecast.svg` and `huecast-light.svg`, the launcher icon in `res/drawable/ic_launcher_*.xml`, and the line for the app in `res/drawable/logo_line.xml`. They hold the colours as plain values, so update them if the default palette, `sun` or `surface` changes.
+The files are `docs/logo/huecast.svg` and `huecast-light.svg`, and the launcher icon in `res/drawable/ic_launcher_*.xml`. They hold the colours as plain values, so update them if the standard set, `sun`, `ramps.rain` or `background` changes. In the app it is `Logo` in `SettingsScreen.kt`.
 
 ## Do's and Don'ts
 
@@ -447,7 +499,6 @@ The files are `docs/logo/huecast.svg` and `huecast-light.svg`, the launcher icon
 - Use blue for rain and nothing else.
 - Show the current value on every settings row.
 - Pair every level colour with a word.
-- Keep all text on a widget sky white.
 - Check a changed widget with the size sweep test, not only at its default size.
 - Keep supporting text readable; use `textSecondary`, not something fainter.
 - Check light and dark, plus the largest font size, before calling a screen finished.
@@ -455,8 +506,8 @@ The files are `docs/logo/huecast.svg` and `huecast-light.svg`, the launcher icon
 
 **Don't**
 - Use sun for text, buttons, warnings or decoration.
-- Add a second way to show that something is selected.
-- Use a light sky behind widget text; a new sky must keep white at 4.5:1 or better.
+- Add a second way to show that something is selected, apart from the card in use on the Colours page.
+- Colour a background by the weather.
 - Stretch a rain chart to fit its highest bar.
 - Put a card inside a card, or add a shadow to one.
 - Use emoji as icons, except country flags in city search, where they tell apart cities with the same name.

@@ -53,8 +53,8 @@ class ReorderTest {
     }
 
     @Test fun longPressDragMovesCardDown() {
-        val saved = drag("card-Hourly", 0f, 80f, 12)!!
-        assertEquals(HomeCard.Hourly, saved[saved.indexOf(HomeCard.Daily) + 1])
+        val saved = drag("card-NextHour", 0f, 80f, 12)!!
+        assertEquals(HomeCard.NextHour, saved[saved.indexOf(HomeCard.Daily) + 1])
     }
 
     @Test fun longPressDragMovesTileSideways() {
@@ -72,7 +72,7 @@ class ReorderTest {
         }
         compose.onNodeWithTag("card-Wind").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Gusts now").assertIsDisplayed()
+        compose.onNodeWithText("Strongest gust").assertIsDisplayed()
     }
 
     @Test fun dailyViewIsNamed() {

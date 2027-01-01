@@ -1,11 +1,14 @@
 package app.huecast.ui.components
 
+import app.huecast.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
@@ -133,34 +134,35 @@ fun IconSegmented(icons: List<Pair<Int, String>>, selected: Int, onSelect: (Int)
 
 /** One choice from a list. Only the chosen row has a mark. */
 @Composable
-fun SelectRow(title: String, selected: Boolean, onClick: () -> Unit, detail: String? = null, preview: (@Composable () -> Unit)? = null) {
+fun SelectRow(title: String, selected: Boolean, onClick: () -> Unit, detail: String? = null) {
     val c = Huecast.colors
     Row(
         Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick).then(ROW),
         horizontalArrangement = Arrangement.spacedBy(Tokens.Space.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        preview?.invoke()
         Label(title, detail, Modifier.weight(1f))
         Box(Modifier.size(Tokens.Size.mark).clip(CircleShape).background(if (selected) c.sun else c.sun.copy(alpha = 0f)), contentAlignment = Alignment.Center) {
-            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = c.onSun, modifier = Modifier.size(14.dp))
+            if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = c.onSun, modifier = Modifier.size(14.dp))
         }
     }
 }
 
-/** A setting and its current value, or a [preview] of it. A value that does not fit is shortened. */
+/** A setting and its current value, after [blocks] of its colours. A value that does not fit is shortened. */
 @Composable
-fun SettingsRow(title: String, value: String, onClick: () -> Unit, preview: (@Composable () -> Unit)? = null) {
+fun SettingsRow(title: String, value: String, onClick: () -> Unit, blocks: List<Color> = emptyList()) {
     val c = Huecast.colors
     Row(
         Modifier.clickable(role = Role.Button, onClick = onClick).then(ROW),
         horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = HuecastType.body, color = c.text, modifier = Modifier.padding(vertical = Tokens.Space.sm))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            if (preview != null) preview()
-            else Text(value, style = HuecastType.body, color = c.textSecondary, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.sm, Alignment.End), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (blocks.isNotEmpty()) SmallBlocks(blocks)
+            Text(value, style = HuecastType.body, color = c.textSecondary, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
     }
 }
 
@@ -177,3 +179,11 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
         contentAlignment = Alignment.Center,
     ) { Text(label, style = HuecastType.label, color = if (enabled) c.surface else c.textDisabled) }
 }
+
+@Composable
+private fun SmallBlocks(colors: List<Color>) = Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xxs)) {
+    val shape = RoundedCornerShape((SMALL * Tokens.Board.blockCorner).dp)
+    colors.forEach { Box(Modifier.size(SMALL.dp).background(it, shape).border(1.dp, Huecast.colors.border, shape)) }
+}
+
+private const val SMALL = 14

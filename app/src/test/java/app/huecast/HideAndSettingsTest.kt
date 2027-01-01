@@ -27,12 +27,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.huecast.data.Settings
 import app.huecast.data.SettingsStore
 import app.huecast.domain.ForecastModel
-import app.huecast.domain.GlanceChart
 import app.huecast.domain.HomeCard
 import app.huecast.domain.Place
 import app.huecast.domain.Signal
 import app.huecast.domain.Summary
 import app.huecast.domain.UnitFormatter
+import app.huecast.domain.ColorSet
 import app.huecast.domain.UnitSystem
 import app.huecast.ui.components.Formats
 import app.huecast.ui.components.LocalFormats
@@ -58,24 +58,23 @@ class HideAndSettingsTest {
 
     @Test fun glanceAlertsCanBeSwitchedOff() {
         var saved = emptySet<Signal>()
-        var savedChart = GlanceChart.Auto
         compose.setContent {
             var hidden by remember { mutableStateOf(emptySet<Signal>()) }
-            var chart by remember { mutableStateOf(GlanceChart.Auto) }
-            HuecastTheme(true) { OutlookConfig(hidden, chart, UnitSystem.Metric, { hidden = it }, { chart = it }) { saved = hidden; savedChart = chart } }
+            HuecastTheme(true) { OutlookConfig(hidden, UnitSystem.Metric, { hidden = it }) { saved = hidden } }
         }
         compose.onAllNodes(isToggleable())[Signal.alerts.indexOf(Signal.Rain)].performClick()
-        compose.onNodeWithText("Temperature").performClick()
         compose.onNodeWithText("Done").performClick()
-        assertEquals(GlanceChart.Temperature, savedChart)
         assertEquals(setOf(Signal.Rain), saved)
     }
 
     @Test fun setupExplainsTouchAndResize() {
         var added = 0
-        compose.setContent { HuecastTheme(true) { ForecastConfig("Huecast Hourly") { added++ } } }
-        compose.onNodeWithText("switches between hours and days", substring = true).assertExists()
-        compose.onNodeWithText("drag its edges", substring = true).assertExists()
+        compose.setContent { HuecastTheme(true) { ForecastConfig("Huecast", app.huecast.widget.sampleModel()) { added++ } } }
+        compose.onNodeWithText("Opens Huecast").assertExists()
+        compose.onNodeWithText("Changes to days").assertExists()
+        compose.onNodeWithContentDescription("Forecast by hour").performClick()
+        compose.onNodeWithText("Changes to hours").assertExists()
+        listOf("Small", "Medium", "Large").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Add widget").performClick()
         assertEquals(1, added)
     }
@@ -115,6 +114,14 @@ class HideAndSettingsTest {
         compose.onNodeWithText("Next hour", ignoreCase = true).assertExists()
     }
 
+    @Test fun helpOpensOnceAndOnlyOnANewInstall() = runBlocking {
+        val store = SettingsStore(ApplicationProvider.getApplicationContext())
+        assertEquals(false, store.opensWithHelp(newInstall = false))
+        assertEquals(true, store.opensWithHelp(newInstall = true))
+        store.setHelpSeen()
+        assertEquals(false, store.opensWithHelp(newInstall = true))
+    }
+
     @Test fun widgetCityFallsBackToLocationWhenDeleted() = runBlocking {
         val store = SettingsStore(ApplicationProvider.getApplicationContext())
         val porto = Place("porto", "Porto", latitude = 41.15, longitude = -8.61)
@@ -136,7 +143,7 @@ class HideAndSettingsTest {
             fun set(new: Settings) { s = new; shown = new }
             HuecastTheme(true) {
                 SettingsScreen(
-                    s, onBack = {}, onUnits = { set(s.copy(units = it)) }, onTheme = {}, onTempPalette = {},
+                    s, onBack = {}, onUnits = { set(s.copy(units = it)) }, onTheme = {}, onColorSet = { set(s.copy(colorSet = it)) },
                     onCardOrder = { set(s.copy(cardOrder = it)) }, onCardHidden = { _, _ -> }, onRefresh = {}, onAlerts = {},
                     onForecastModel = { set(s.copy(forecastModel = it)) }, savedPlaces = places,
                     onWidgetPlace = { set(s.copy(widgetPlaceId = it)) },
@@ -149,9 +156,16 @@ class HideAndSettingsTest {
 
     @Test fun mainListShowsCurrentValues() {
         settings(Settings(widgetPlaceId = porto.id))
-        listOf("Porto", "30 min", "Best match", "14 of 14", "5 alerts, auto chart").forEach {
+        listOf("Porto", "30 min", "Best match", "13 of 13", "5 alerts").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
+    }
+
+    @Test fun theColorBlindSetCanBeChosen() {
+        settings()
+        compose.onNodeWithText("Colours").performClick()
+        option("Colour-blind friendly").performClick()
+        assertEquals(ColorSet.ColorBlind, shown.colorSet)
     }
 
     @Test fun unitsChangeInTheRow() {
@@ -193,7 +207,7 @@ class HideAndSettingsTest {
         val actions = compose.onNodeWithContentDescription("Reorder Next hour")
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnUiThread { actions.first { it.label == "Move down" }.action() }
-        assertEquals(listOf(HomeCard.Hourly, HomeCard.NextHour), shown.cardOrder.take(2))
+        assertEquals(listOf(HomeCard.Daily, HomeCard.NextHour), shown.cardOrder.take(2))
     }
 
     @Test fun longValueStaysClearOfTheName() {

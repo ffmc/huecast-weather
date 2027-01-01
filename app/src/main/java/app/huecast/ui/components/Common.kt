@@ -40,8 +40,8 @@ fun HuecastCard(
     Column(
         modifier
             .clip(CardShape)
-            .background(c.surface.copy(alpha = if (c.isDark) 0.95f else 0.9f))
-            .border(1.dp, c.border.copy(alpha = if (c.isDark) 1f else 0.9f), CardShape)
+            .background(c.surface)
+            .border(1.dp, c.border, CardShape)
             .padding(padding),
         content = content,
     )

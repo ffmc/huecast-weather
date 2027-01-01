@@ -2,7 +2,6 @@ package app.huecast.domain
 
 enum class HomeCard(val label: String, val full: Boolean = false) {
     NextHour("Next hour", true),
-    Hourly("Hourly", true),
     Daily("Daily", true),
     Wind("Wind"),
     Humidity("Humidity"),
@@ -18,7 +17,7 @@ enum class HomeCard(val label: String, val full: Boolean = false) {
 
     companion object {
         val default: List<HomeCard> = entries.toList()
-        private val tiles = default.drop(3)
+        private val tiles = default.drop(2)
 
         private fun parseNames(stored: String?): List<HomeCard> =
             stored.orEmpty().split(',').filter { it.isNotBlank() }.flatMap { id ->

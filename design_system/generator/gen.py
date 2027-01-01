@@ -14,8 +14,7 @@ root+=[f'--drawing-{kb(k)}-{m}:{v[m]}' for k,v in d['moon'].items() for m in v]
 for k,v in d['ramps'].items(): root+=[f'--ramp-{k}-{i+1}:{c}' for i,c in enumerate(v)]
 for k in('ink','inkSecondary','background'):
     for s,c in d['widget'][k].items(): root.append(f'--widget-{kb(k)}-{kb(s)}:{c}')
-root.append(f"--data-rain-sky-bars:{d['data']['rain']['dark']}")
-root.append(f"--widget-rain-on-sky:{d['widget']['rainOnSky']}")
+root.append(f"--data-rain-dark:{d['data']['rain']['dark']}")
 for k,v in d['typography']['scale'].items():
     n=kb(k); root+=[f"--type-{n}:{v['weight']} {v['size']}px/{v['lineHeight']}px Huecast Inter,Inter,sans-serif".replace('Huecast Inter','"Huecast Inter"'),f"--type-{n}-tracking:{v['letterSpacing']}em"]
 root+=[f'--space-{k}:{v}px' for k,v in d['spacing'].items()]+[f'--radius-{k}:{v}px' for k,v in d['radius'].items()]
@@ -31,12 +30,13 @@ cols+='<h3>Text on its surfaces</h3><div class="g3">'+''.join(f'<div class="ts" 
 cols+='<h3>Data: one colour per measure</h3><div class="sws">'+''.join(swatch(f'--data-{k}',k,tri(v)) for k,v in d['data'].items())+'</div>'
 cols+='<h3>Levels: good to extreme</h3><div class="sws">'+''.join(swatch(f'--level-{kb(k)}',k,v) for k,v in d['levels'].items())+'</div>'
 cols+='<h3>Ramps: meters only</h3>'+''.join(f'<div class="ramp"><b>{k}</b>'+''.join(f'<i style="background:var(--ramp-{k}-{i+1})"><span>{c}</span></i>' for i,c in enumerate(v))+'</div>' for k,v in d['ramps'].items())
+def bar(name,items): return f'<div class="ramp"><b>{name}</b>'+''.join(f'<i style="background:{c}"><span>{t}</span></i>' for t,c in items)+'</div>'
+cols+='<h3>Rain and wind steps</h3>'+''.join(bar(k,[(f'{n} {x}',d['ramps'][k][i]) for i,(n,x) in enumerate(v.items())]) for k,v in d['steps'].items() if k in d['ramps'])
+cols+='<h3>Levels, colour-blind friendly</h3>'+bar('colorBlind',list(d['levelsColorBlind'].items()))
+cols+='<h3>Temperature</h3>'+''.join(bar(k,[(f'{t}°',c) for t,c in v]) for k,v in d['temperature'].items())
+cols+='<h3>Sky blocks</h3>'+''.join(bar(m,[(k,d['board'][k][m]) for k in('night','cloud','overcast','storm','snow')]) for m in MODES)
 cols+='<h3>Drawings: sun strip, visibility view and moon only</h3><div class="sws">'+''.join(swatch(f'--drawing-{kb(k)}',k,v) for k,v in d['drawings'].items())+''.join(swatch(f'--drawing-{kb(k)}-{m}',f'{k} {m}',v[m]) for k,v in d['moon'].items() for m in v)+'</div>'
-gl=d['widget']['glance']
-cols+='<h3>Huecast Glance signals</h3><div class="g3 gl">'+''.join(f'<div style="background:{t[0]};color:{t[1]}"><b>{s.capitalize()}, {m}</b><span style="color:{t[2]}">Supporting text</span><small style="color:{t[2]}">{" ".join(t)}</small></div>' for s,x in gl.items() for m,t in x.items())+'</div>'
 w=d['widget']
-sk=w['daySky']
-cols+='<h3>Widget daytime skies</h3><div class="g3 gl">'+''.join(f'<div style="background:linear-gradient(135deg,{a},{b});color:{w["ink"]["sky"]}"><b>{k}</b><small>{a} {b}</small></div>' for k,(a,b) in sk.items())+'</div>'
 cols+='<h3>Plain widgets</h3><div class="g3 gl">'+''.join(f'<div style="background:{w["background"][m]};color:{w["ink"][m]}"><b>{m}: ink {w["ink"][m]}</b><span style="color:{w["inkSecondary"][m]}">inkSecondary {w["inkSecondary"][m]}</span></div>' for m in MODES)+'</div>'
 samp=dict(hero='13°',display='22 km/h',value='82%',titleLg='16°',title='Settings',heading='Overcast until 14:00',bodyLg='Search for a city',body='Official warnings for your location',label='Metric',small='European centre, global, 10 days',smallStrong='Today',section='NEXT 24 HOURS',axis='Moderate')
 typ=''.join(f'<div class="ty"><div><b>{k}</b><span>{v["size"]}/{v["lineHeight"]} · {v["weight"]} · {v["letterSpacing"]}em</span></div><p style="font:var(--type-{kb(k)});letter-spacing:var(--type-{kb(k)}-tracking)">{samp[k]}</p></div>' for k,v in d['typography']['scale'].items())
@@ -50,7 +50,7 @@ def lst(a,b): return ''.join(f'<li>{x.replace("`","")}</li>' for x in re.findall
 body=body.replace('{{DO}}',lst('**Do**',"**Don't**")).replace('{{DONT}}',lst("**Don't**",'\0'))
 for k,v in dict(COLORS=cols,TYPE=typ,SPACE=spc,RADIUS=rad,ELEV=elev,MOTION=mot,CHARTTOK=cht,NAME=d['name'],DESC=d['description']).items(): body=body.replace('{{'+k+'}}',v)
 css=open('style.css').read()
-js='const T='+json.dumps(dict(chart=d['chart'],sky=d['widget']['daySky']))+';\n'+open('widget.js').read()+open('page.js').read()
+js='const T='+json.dumps(dict(chart=d['chart'],bg=d['widget']['background']['dark'],rain=d['data']['rain']['dark']))+';\n'+open('page.js').read()
 html=f'''<!DOCTYPE html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Huecast Design System</title>
 <!-- Generated from design.md. Edit design.md and regenerate this file; do not edit it by hand. -->
@@ -74,21 +74,22 @@ sz=d['size'];wd=d['widget'];ch=d['chart']
 parts=[]
 for m in MODES:
     parts.append(obj(m.capitalize(),[f'val {k} = {kc(v[m])}' for k,v in {**d['colors'],**d['data'],**d['moon']}.items()]))
-parts.append(obj('Level',[f'val {k} = {kc(v)}' for k,v in d['levels'].items()]))
+parts.append(obj('Level',[f"val {n} = Levels({', '.join(f'{k} = {kc(v)}' for k,v in d[s].items())})" for n,s in(('standard','levels'),('colorBlind','levelsColorBlind'))]))
 parts.append(obj('Drawing',[f'val {k} = {kc(v)}' for k,v in d['drawings'].items()]))
+parts.append(obj('Steps',[f"val {k} = listOf({', '.join(f'{chr(34)}{n}{chr(34)} to {float(x)}' for n,x in v.items())})" for k,v in d['steps'].items()]))
+for k in d['steps'].keys()&d['ramps'].keys(): assert len(d['steps'][k])==len(d['ramps'][k]),f'{k}: one step per ramp colour'
+parts.append(obj('Temperature',[f"val {k} = listOf({', '.join(f'{float(t)} to 0xFF{c[1:]}' for t,c in v)})" for k,v in d['temperature'].items()]))
 parts.append(obj('Ramp',[f"val {k} = listOf({', '.join(map(kc,v))})" for k,v in d['ramps'].items()]))
-def tone(t): return f"GlanceTone({', '.join(map(ki,t))})"
 w_=[f'val {k}{m.capitalize()} = {ki(c)}' for k in('background','ink','inkSecondary') for m,c in wd[k].items()]
-w_+=[f"val rainOnSky = {ki(wd['rainOnSky'])}",f"const val paddingHorizontal = {wd['padding']['horizontal']}",f"const val paddingVertical = {wd['padding']['vertical']}"]
-w_+=[f"val {k}Sizes = listOf({', '.join(map(str,wd['type'][k]))})" for k in('temperature','headline')]
-w_+=[f"const val {k}Size = {wd['type'][k]}" for k in('value','metric','small','axis')]
-w_+=[f"val weatherIcons = listOf({', '.join(map(str,wd['weatherIcon']))})"]
-w_+=['val daySky = mapOf(']+[f'    "{k}" to ({ki(a)} to {ki(b)}),' for k,(a,b) in wd['daySky'].items()]+[')']
-w_+=['val glance = mapOf(']+[f'    "{k}" to ({tone(v["light"])} to {tone(v["dark"])}),' for k,v in wd['glance'].items()]+[')']
+w_+=[f"const val paddingHorizontal = {wd['padding']['horizontal']}",f"const val paddingVertical = {wd['padding']['vertical']}"]
+w_+=[f"val temperatureSizes = listOf({', '.join(map(str,wd['type']['temperature']))})"]
+w_+=[f"const val {k}Size = {wd['type'][k]}" for k in('headline','value','metric','small','axis')]
 parts.append(obj('Widget',w_))
+board=d['board']
+parts.append(obj('Board',[f'val {k}{m.capitalize()} = {ki(c)}' for k in('night','cloud','overcast','storm','quiet','snow','snowEdge') for m,c in board[k].items()]+[f"const val {k} = {fl(board[k])}" for k in('corner','track','word','blockCorner')]+[*[f"const val shade{m.capitalize()} = {fl(x)}" for m,x in board['shade'].items()],*[f"const val {k}{m.capitalize()} = {fl(x)}" for k in('shadeEnd','faint') for m,x in board[k].items()]]))
 parts.append(obj('Space',[f'val {k} = {dp(v)}' for k,v in d['spacing'].items()]))
 parts.append(obj('Radius',[f'val {k} = {dp(v)}' for k,v in d['radius'].items()]))
-parts.append(obj('Size',[f"val hit = {dp(sz['hit'])}",f"val mark = {dp(sz['mark'])}"]+[f'val icon{k.capitalize()} = {dp(v)}' for k,v in sz['icon'].items()]+[f'val weatherIcon{k.capitalize()} = {dp(v)}' for k,v in sz['weatherIcon'].items()]+[f'val switch{k.capitalize()} = {dp(v)}' for k,v in sz['switch'].items()]+[f'val logo{k.capitalize()} = {dp(v)}' for k,v in sz['logo'].items()]))
+parts.append(obj('Size',[f"val hit = {dp(sz['hit'])}",f"val mark = {dp(sz['mark'])}",f"val sign = {dp(sz['sign'])}"]+[f'val icon{k.capitalize()} = {dp(v)}' for k,v in sz['icon'].items()]+[f'val switch{k.capitalize()} = {dp(v)}' for k,v in sz['switch'].items()]+[f'val logo{k.capitalize()} = {dp(v)}' for k,v in sz['logo'].items()]))
 parts.append(obj('Motion',[f"const val {k} = {v['ms']}" for k,v in d['motion'].items()]))
 parts.append(obj('Chart',[f"const val dashOn = {fl(ch['dash'][0])}",f"const val dashOff = {fl(ch['dash'][1])}"]+[f'const val {k} = {fl(v)}' for k,v in ch.items() if k!='dash']))
 styles='\n'.join(f"    val {k} = style({v['size']}, {v['lineHeight']}, {v['weight']}, {v['letterSpacing']:.2f})" for k,v in T.items())
@@ -102,8 +103,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** Background, text and supporting text of a Huecast Glance signal. */
-class GlanceTone(val back: Int, val text: Int, val soft: Int)
+/** One colour for each level, from good to extreme. */
+class Levels(val good: Color, val fair: Color, val moderate: Color, val high: Color, val veryHigh: Color, val extreme: Color, val unknown: Color)
 
 object Tokens {{
     const val typeCount = {len(T)}
@@ -134,12 +135,8 @@ for m in MODES:
     chk(f'{m} seg',C['textPrimary'][m],C['segment'][m],4.5); chk(f'{m} onSun',C['onSun'][m],C['sun'][m],4.5); chk(f'{m} onDanger',C['onDanger'][m],C['danger'][m],4.5)
     chk(f'{m} button',C['surface'][m],C['textPrimary'][m],4.5)
     for k,v in d['data'].items(): chk(f'{m} data {k}',v[m],C['surface'][m],4.5)
-for s,x in gl.items():
-    for m,t in x.items(): chk(f'glance {s} {m}',t[1],t[0],4.5);chk(f'glance soft {s} {m}',t[2],t[0],4.5)
 for m in MODES:
     for k in('ink','inkSecondary'): chk(f'widget {k} {m}',w[k][m],w['background'][m],4.5)
-for k,(a,b) in sk.items():
-    for x in(a,b): chk('sky '+k,w['ink']['sky'],x,4.5);chk('rain icon on '+k,w['rainOnSky'],x,3)
 print('contrast failures',bad)
 def refs(o):
     if isinstance(o,dict):

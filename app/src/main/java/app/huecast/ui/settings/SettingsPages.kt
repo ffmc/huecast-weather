@@ -1,5 +1,7 @@
 package app.huecast.ui.settings
 
+import app.huecast.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import app.huecast.domain.GlanceChart
+import app.huecast.domain.CHANGELOG
 import app.huecast.domain.HomeCard
 import app.huecast.domain.Outlook
 import app.huecast.domain.Signal
@@ -38,7 +37,6 @@ import app.huecast.ui.components.HuecastCard
 import app.huecast.ui.components.HuecastSwitch
 import app.huecast.ui.components.ReorderList
 import app.huecast.ui.components.SectionLabel
-import app.huecast.ui.components.SelectRow
 import app.huecast.ui.components.SwitchRow
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastType
@@ -50,7 +48,7 @@ internal fun SettingsFrame(title: String, onBack: () -> Unit, scroll: ScrollStat
     val c = Huecast.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(Tokens.Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.text) }
+            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back", tint = c.text) }
             Text(title, style = HuecastType.title, color = c.text)
         }
         Column(
@@ -80,6 +78,28 @@ internal fun Rows(vararg rows: @Composable () -> Unit) {
 }
 
 @Composable
+internal fun NewsPage(onBack: () -> Unit) = SettingsFrame("What's new", onBack) {
+    val c = Huecast.colors
+    CHANGELOG.forEach { release ->
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(release.version, style = HuecastType.title, color = c.text)
+                Text(release.date, style = HuecastType.small, color = c.textSecondary)
+            }
+            release.changes.forEach { Text(it, style = HuecastType.body, color = c.textSecondary) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.sm)) {
+        SectionLabel("Data sources")
+        Text(
+            "Forecasts, air quality and city search by Open-Meteo.com (CC BY 4.0). " +
+                "Alerts by MeteoAlarm (EUMETNET) and the US National Weather Service.",
+            style = HuecastType.small, color = c.textSecondary,
+        )
+    }
+}
+
+@Composable
 internal fun HomeCardsPage(
     order: List<HomeCard>, hidden: Set<HomeCard>,
     onOrder: (List<HomeCard>) -> Unit, onHidden: (HomeCard, Boolean) -> Unit, onBack: () -> Unit,
@@ -91,7 +111,7 @@ internal fun HomeCardsPage(
                 ReorderList(order, key = { it.name }, name = { it.label }, onReorder = onOrder) { card, handle ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(handle.size(Tokens.Size.hit), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Menu, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
+                            Icon(painterResource(R.drawable.ic_grip), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(Tokens.Size.iconMd))
                         }
                         Row(
                             Modifier
@@ -123,8 +143,8 @@ internal fun signalDetail(signal: Signal, units: UnitFormatter): String = when (
 /** What the Huecast Glance widget shows. */
 @Composable
 internal fun GlanceOptions(
-    hidden: Set<Signal>, chart: GlanceChart, system: UnitSystem,
-    onHidden: (Set<Signal>) -> Unit, onChart: (GlanceChart) -> Unit,
+    hidden: Set<Signal>, system: UnitSystem,
+    onHidden: (Set<Signal>) -> Unit,
 ) {
     val units = UnitFormatter(system)
     Group("Huecast Glance alerts") {
@@ -133,12 +153,5 @@ internal fun GlanceOptions(
                 SwitchRow(signal.label, signal !in hidden, { onHidden(if (it) hidden - signal else hidden + signal) }, signalDetail(signal, units))
             }
         }.toTypedArray())
-    }
-    Group("Huecast Glance chart") {
-        GlanceChart.entries.forEach { SelectRow(it.label, it == chart, { onChart(it) }) }
-        Text(
-            "Shown when the widget is large. Automatic shows rain and wind when rain or strong gusts are coming, and temperature otherwise.",
-            style = HuecastType.small, color = Huecast.colors.textSecondary, modifier = Modifier.padding(vertical = Tokens.Space.md),
-        )
     }
 }

@@ -38,6 +38,8 @@ data class WeatherBundle(
     val past: List<HourPoint> = emptyList(),
     /** Every hour from yesterday to the last day. Kept apart from [hourly], which other code searches as the next two days. */
     val stripHours: List<StripHour> = emptyList(),
+    /** The hours after [hourly], for the pages that show the days ahead. */
+    val later: List<HourPoint> = emptyList(),
 )
 
 @Serializable
@@ -83,8 +85,11 @@ data class HourPoint(
     val pressure: Double = 0.0,
     val visibility: Double = 0.0,
     val windGust: Double = 0.0,
+    /** In cm. */
+    val snowfall: Double = 0.0,
 ) {
     val condition: Condition get() = Condition.fromWmo(weatherCode)
+    fun amount(units: UnitFormatter) = if (condition.isSnow && snowfall > 0) units.snow(snowfall) else units.precip(precipitation)
 }
 
 @Serializable
@@ -102,14 +107,18 @@ data class DayPoint(
     val windDirection: Int,
     /** The day's mean, in percent; null when the forecast has none. */
     val humidity: Int? = null,
+    /** In cm. */
+    val snowSum: Double = 0.0,
+    val gustMax: Double = 0.0,
 ) {
     val condition: Condition get() = Condition.fromWmo(weatherCode)
+    val snow: Boolean get() = mostlySnow(precipSum, snowSum) ?: condition.isSnow
+    fun amount(units: UnitFormatter) = if (snow && snowSum > 0) units.snow(snowSum) else units.precip(precipSum)
 }
 
 @Serializable
 data class AirQuality(
     val europeanAqi: Int? = null,
-    val usAqi: Int? = null,
     val pm25: Double? = null,
     val pm10: Double? = null,
     val ozone: Double? = null,
@@ -119,7 +128,17 @@ data class AirQuality(
 )
 
 @Serializable
-data class AirHour(val time: Long, val europeanAqi: Int, val pollen: Double = 0.0)
+data class AirHour(
+    val time: Long,
+    val europeanAqi: Int,
+    val pollen: Double = 0.0,
+    /** The highest level of any type, as each has its own limits. Null in forecasts saved before 1.5.0. */
+    val pollenLevel: Int? = null,
+    val pm25: Double? = null,
+    val pm10: Double? = null,
+    val ozone: Double? = null,
+    val no2: Double? = null,
+)
 
 @Serializable
 enum class Severity { Minor, Moderate, Severe, Extreme, Unknown }

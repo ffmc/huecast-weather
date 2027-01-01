@@ -1,5 +1,6 @@
 package app.huecast.data
 
+import app.huecast.domain.topPollen
 import app.huecast.domain.AirHour
 import app.huecast.domain.AirQuality
 import app.huecast.domain.Condition
@@ -27,6 +28,7 @@ data class Forecast(
     val yesterdayTemp: Double? = null,
     val past: List<HourPoint> = emptyList(),
     val stripHours: List<StripHour> = emptyList(),
+    val later: List<HourPoint> = emptyList(),
 )
 
 class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
@@ -57,9 +59,9 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
             .addQueryParameter("latitude", "%.4f".format(Locale.US, lat))
             .addQueryParameter("longitude", "%.4f".format(Locale.US, lon))
             .addQueryParameter("timeformat", "unixtime")
-            .addQueryParameter("forecast_hours", "48")
-            .addQueryParameter("current", "european_aqi,us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,$POLLEN")
-            .addQueryParameter("hourly", "european_aqi,$POLLEN")
+            .addQueryParameter("forecast_hours", "120")
+            .addQueryParameter("current", "european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,$POLLEN")
+            .addQueryParameter("hourly", "european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,$POLLEN")
             .build()
         return parseAirQuality(http.getString(url))
     }
@@ -71,10 +73,16 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
         val aqis = dto.hourly?.europeanAqi.orEmpty()
         return AirQuality(
             hourly = times.indices.mapNotNull { i ->
-                aqis.getOrNull(i)?.let { AirHour(times[i], it.toInt(), dto.hourly?.pollenAt(i) ?: 0.0) }
+                aqis.getOrNull(i)?.let {
+                    val pollen = dto.hourly?.pollenAt(i).orEmpty()
+                    val h = dto.hourly!!
+                    AirHour(
+                        times[i], it.toInt(), pollen.values.sum(), topPollen(pollen).takeIf { pollen.isNotEmpty() },
+                        h.pm25?.getOrNull(i), h.pm10?.getOrNull(i), h.ozone?.getOrNull(i), h.no2?.getOrNull(i),
+                    )
+                }
             },
             europeanAqi = c.europeanAqi?.toInt(),
-            usAqi = c.usAqi?.toInt(),
             pm25 = c.pm25,
             pm10 = c.pm10,
             ozone = c.ozone,
@@ -116,10 +124,10 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
             "weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m," +
             "visibility,dew_point_2m,uv_index"
         const val HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,precipitation," +
-            "weather_code,is_day,cloud_cover,wind_speed_10m,wind_direction_10m,uv_index,relative_humidity_2m,pressure_msl,visibility,wind_gusts_10m"
+            "weather_code,is_day,cloud_cover,wind_speed_10m,wind_direction_10m,uv_index,relative_humidity_2m,pressure_msl,visibility,wind_gusts_10m,snowfall"
         const val POLLEN = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
         const val DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max," +
-            "precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant,relative_humidity_2m_mean"
+            "precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_direction_10m_dominant,relative_humidity_2m_mean,snowfall_sum,wind_gusts_10m_max"
     }
 }
 
@@ -141,6 +149,28 @@ private class ForecastDto(
         val d = daily
         val m = minutely
         val hourStart = c.time - c.time % 3600
+        // Open-Meteo gives rain, chance, gusts and UV for the hour before each timestamp, so an hour takes them from the next one.
+        // A shorter-range model returns nulls past its horizon; drop those hours and days.
+        val ahead = h?.time.orEmpty().withIndex().filter { (i, t) -> t >= hourStart && h!!.temperature.at(i, Double.NaN).isFinite() && h.temperature.at(i + 1, Double.NaN).isFinite() }.map { (i, t) ->
+            HourPoint(
+                time = t,
+                temperature = h!!.temperature.at(i),
+                feelsLike = h.apparent.at(i),
+                precipProbability = h.precipProbability.at(i + 1).toInt(),
+                precipitation = h.precipitation.at(i + 1),
+                weatherCode = h.codeFrom(i),
+                isDay = h.isDay.at(i, 1.0) > 0.5,
+                cloudCover = h.cloudCover.at(i).toInt(),
+                windSpeed = h.windSpeed.at(i),
+                uvIndex = h.uvIndex.at(i + 1),
+                windDirection = h.windDirection.at(i).toInt(),
+                humidity = h.humidity.at(i).toInt(),
+                pressure = h.pressure.at(i),
+                visibility = h.visibility.at(i),
+                windGust = h.windGust.at(i + 1),
+                snowfall = h.snowfall.at(i + 1),
+            )
+        }
         return Forecast(
             utcOffsetSeconds = utcOffsetSeconds,
             current = CurrentConditions(
@@ -162,29 +192,10 @@ private class ForecastDto(
             minutely = m?.time.orEmpty().mapIndexed { i, t ->
                 MinutePoint(t - 900, m?.precipitation?.getOrNull(i) ?: 0.0)
             }.filter { it.time >= c.time },
-            // Open-Meteo gives rain, chance, gusts and UV for the hour before each timestamp, so an hour takes them from the next one.
-            // A shorter-range model returns nulls past its horizon; drop those hours and days.
-            hourly = h?.time.orEmpty().withIndex().filter { (i, _) -> h!!.temperature.at(i, Double.NaN).isFinite() && h.temperature.at(i + 1, Double.NaN).isFinite() }.map { (i, t) ->
-                HourPoint(
-                    time = t,
-                    temperature = h!!.temperature.at(i),
-                    feelsLike = h.apparent.at(i),
-                    precipProbability = h.precipProbability.at(i + 1).toInt(),
-                    precipitation = h.precipitation.at(i + 1),
-                    weatherCode = h.codeFrom(i),
-                    isDay = h.isDay.at(i, 1.0) > 0.5,
-                    cloudCover = h.cloudCover.at(i).toInt(),
-                    windSpeed = h.windSpeed.at(i),
-                    uvIndex = h.uvIndex.at(i + 1),
-                    windDirection = h.windDirection.at(i).toInt(),
-                    humidity = h.humidity.at(i).toInt(),
-                    pressure = h.pressure.at(i),
-                    visibility = h.visibility.at(i),
-                    windGust = h.windGust.at(i + 1),
-                )
-            }.let { all -> all.filter { it.time >= hourStart }.take(HOURS_AHEAD) },
+            hourly = ahead.take(HOURS_AHEAD),
+            later = ahead.drop(HOURS_AHEAD),
             stripHours = h?.time.orEmpty().withIndex().filter { (i, _) -> h!!.temperature.at(i, Double.NaN).isFinite() && h.temperature.at(i + 1, Double.NaN).isFinite() }
-                .map { (i, t) -> StripHour(t, h!!.temperature.at(i), h.precipitation.at(i + 1)) },
+                .map { (i, t) -> StripHour(t, h!!.temperature.at(i), h.precipitation.at(i + 1), Condition.fromWmo(h.codeFrom(i)).isSnow) },
             past = h?.time.orEmpty().indices.filter { h!!.time!![it] < hourStart }.map { i ->
                 HourPoint(
                     time = h!!.time!![i],
@@ -215,6 +226,8 @@ private class ForecastDto(
                     windMax = d.windMax.at(i),
                     windDirection = d.windDirection.at(i).toInt(),
                     humidity = d.humidity?.getOrNull(i)?.toInt(),
+                    snowSum = d.snowSum.at(i),
+                    gustMax = d.gustMax.at(i),
                 )
             },
         )
@@ -271,6 +284,7 @@ private class HourlyDto(
     @SerialName("pressure_msl") val pressure: List<Double?>? = null,
     val visibility: List<Double?>? = null,
     @SerialName("wind_gusts_10m") val windGust: List<Double?>? = null,
+    val snowfall: List<Double?>? = null,
 )
 
 @Serializable
@@ -284,7 +298,9 @@ private class DailyDto(
     val sunrise: List<Long?>? = null,
     val sunset: List<Long?>? = null,
     @SerialName("uv_index_max") val uvMax: List<Double?>? = null,
+    @SerialName("snowfall_sum") val snowSum: List<Double?>? = null,
     @SerialName("wind_speed_10m_max") val windMax: List<Double?>? = null,
+    @SerialName("wind_gusts_10m_max") val gustMax: List<Double?>? = null,
     @SerialName("wind_direction_10m_dominant") val windDirection: List<Double?>? = null,
     @SerialName("relative_humidity_2m_mean") val humidity: List<Double?>? = null,
 )
@@ -296,6 +312,10 @@ private class AirDto(val current: AirCurrentDto? = null, val hourly: AirHourlyDt
 private class AirHourlyDto(
     val time: List<Long>? = null,
     @SerialName("european_aqi") val europeanAqi: List<Double?>? = null,
+    @SerialName("pm2_5") val pm25: List<Double?>? = null,
+    val pm10: List<Double?>? = null,
+    val ozone: List<Double?>? = null,
+    @SerialName("nitrogen_dioxide") val no2: List<Double?>? = null,
     @SerialName("alder_pollen") val alder: List<Double?>? = null,
     @SerialName("birch_pollen") val birch: List<Double?>? = null,
     @SerialName("grass_pollen") val grass: List<Double?>? = null,
@@ -303,13 +323,14 @@ private class AirHourlyDto(
     @SerialName("olive_pollen") val olive: List<Double?>? = null,
     @SerialName("ragweed_pollen") val ragweed: List<Double?>? = null,
 ) {
-    fun pollenAt(i: Int): Double = listOf(alder, birch, grass, mugwort, olive, ragweed).sumOf { it?.getOrNull(i) ?: 0.0 }
+    fun pollenAt(i: Int): Map<String, Double> =
+        mapOf("Alder" to alder, "Birch" to birch, "Grass" to grass, "Mugwort" to mugwort, "Olive" to olive, "Ragweed" to ragweed)
+            .mapNotNull { (k, v) -> v?.getOrNull(i)?.let { k to it } }.toMap()
 }
 
 @Serializable
 private class AirCurrentDto(
     @SerialName("european_aqi") val europeanAqi: Double? = null,
-    @SerialName("us_aqi") val usAqi: Double? = null,
     @SerialName("pm2_5") val pm25: Double? = null,
     val pm10: Double? = null,
     val ozone: Double? = null,

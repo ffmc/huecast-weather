@@ -1,7 +1,6 @@
 package app.huecast.data
 
 import app.huecast.domain.ForecastModel
-import app.huecast.domain.IconSet
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -10,13 +9,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.huecast.domain.GlanceChart
 import app.huecast.domain.Hazard
 import app.huecast.domain.HomeCard
 import app.huecast.domain.LevelPeriod
 import app.huecast.domain.Place
 import app.huecast.domain.Signal
-import app.huecast.domain.TempPalette
+import app.huecast.domain.ColorSet
 import app.huecast.domain.UnitSystem
 import app.huecast.domain.remaining
 import kotlinx.coroutines.flow.Flow
@@ -34,15 +32,11 @@ data class Settings(
     val alertNotifications: Boolean = true,
     val cardOrder: List<HomeCard> = HomeCard.default,
     val tenDays: Boolean = false,
-    val tempPalette: TempPalette = TempPalette.Current,
-    val iconSet: IconSet = IconSet.Soft,
+    val colorSet: ColorSet = ColorSet.Standard,
     val forecastModel: ForecastModel = ForecastModel.Best,
-    val weatherBackground: Boolean = true,
-    val widgetWeatherBackground: Boolean = true,
     val hiddenCards: Set<HomeCard> = emptySet(),
     val dismissedAlerts: Set<String> = emptySet(),
     val hiddenSignals: Set<Signal> = emptySet(),
-    val glanceChart: GlanceChart = GlanceChart.Auto,
     /** The saved city widgets show; null for the current location. */
     val widgetPlaceId: String? = null,
 )
@@ -59,19 +53,16 @@ class SettingsStore(private val context: Context) {
         val alertNotifications = booleanPreferencesKey("alert_notifications")
         val cardOrder = stringPreferencesKey("card_order")
         val tenDays = booleanPreferencesKey("ten_days")
-        val tempPalette = stringPreferencesKey("temp_palette")
-        val iconSet = stringPreferencesKey("icon_set")
+        val colorSet = stringPreferencesKey("temp_palette")
         val forecastModel = stringPreferencesKey("forecast_model")
-        val weatherBackground = booleanPreferencesKey("weather_background")
-        val widgetWeatherBackground = booleanPreferencesKey("widget_weather_background")
         val hiddenCards = stringSetPreferencesKey("hidden_cards")
         val dismissedAlerts = stringSetPreferencesKey("dismissed_alerts")
         val hiddenSignals = stringSetPreferencesKey("hidden_signals")
-        val glanceChart = stringPreferencesKey("glance_chart")
         val widgetPlace = stringPreferencesKey("widget_place")
         val places = stringPreferencesKey("saved_places")
         val lastLocation = stringPreferencesKey("last_location")
         val notifiedRegion = stringPreferencesKey("notified_region")
+        val helpSeen = booleanPreferencesKey("help_seen")
         val notifiedWarnings = stringPreferencesKey("notified_warnings")
     }
 
@@ -83,15 +74,11 @@ class SettingsStore(private val context: Context) {
             alertNotifications = p[Keys.alertNotifications] ?: true,
             cardOrder = HomeCard.parse(p[Keys.cardOrder]),
             tenDays = p[Keys.tenDays] ?: false,
-            tempPalette = p[Keys.tempPalette]?.let { runCatching { TempPalette.valueOf(it) }.getOrNull() } ?: TempPalette.Current,
-            iconSet = p[Keys.iconSet]?.let { runCatching { IconSet.valueOf(it) }.getOrNull() } ?: IconSet.Soft,
+            colorSet = p[Keys.colorSet]?.let { runCatching { ColorSet.valueOf(it) }.getOrNull() } ?: ColorSet.Standard,
             forecastModel = p[Keys.forecastModel]?.let { runCatching { ForecastModel.valueOf(it) }.getOrNull() } ?: ForecastModel.Best,
-            weatherBackground = p[Keys.weatherBackground] ?: true,
-            widgetWeatherBackground = p[Keys.widgetWeatherBackground] ?: true,
             hiddenCards = HomeCard.parseSet(p[Keys.hiddenCards]),
             dismissedAlerts = p[Keys.dismissedAlerts].orEmpty(),
             hiddenSignals = Signal.alerts.filter { it.name in p[Keys.hiddenSignals].orEmpty() }.toSet(),
-            glanceChart = p[Keys.glanceChart]?.let { runCatching { GlanceChart.valueOf(it) }.getOrNull() } ?: GlanceChart.Auto,
             widgetPlaceId = p[Keys.widgetPlace],
         )
     }
@@ -105,10 +92,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setCardOrder(order: List<HomeCard>) = store.edit { it[Keys.cardOrder] = order.joinToString(",") { c -> c.name } }
 
-    suspend fun setTempPalette(palette: TempPalette) = store.edit { it[Keys.tempPalette] = palette.name }
-    suspend fun setIconSet(set: IconSet) = store.edit { it[Keys.iconSet] = set.name }
-    suspend fun setWeatherBackground(on: Boolean) = store.edit { it[Keys.weatherBackground] = on }
-    suspend fun setWidgetWeatherBackground(on: Boolean) = store.edit { it[Keys.widgetWeatherBackground] = on }
+    suspend fun setColorSet(palette: ColorSet) = store.edit { it[Keys.colorSet] = palette.name }
     suspend fun setForecastModel(model: ForecastModel) = store.edit { it[Keys.forecastModel] = model.name }
     suspend fun setTenDays(on: Boolean) = store.edit { it[Keys.tenDays] = on }
 
@@ -119,7 +103,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setHiddenSignals(signals: Set<Signal>) = store.edit { it[Keys.hiddenSignals] = signals.map { s -> s.name }.toSet() }
 
-    suspend fun setGlanceChart(chart: GlanceChart) = store.edit { it[Keys.glanceChart] = chart.name }
+    /** Only a new install opens with the help page, until it has been read. */
+    suspend fun opensWithHelp(newInstall: Boolean) = newInstall && store.data.first()[Keys.helpSeen] != true
+
+    suspend fun setHelpSeen() = store.edit { it[Keys.helpSeen] = true }
 
     suspend fun setWidgetPlace(id: String?) = store.edit { if (id == null) it.remove(Keys.widgetPlace) else it[Keys.widgetPlace] = id }
 

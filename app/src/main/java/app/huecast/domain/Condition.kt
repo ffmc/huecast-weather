@@ -1,5 +1,7 @@
 package app.huecast.domain
 
+import app.huecast.ui.theme.Tokens
+
 /** Simplified weather condition derived from WMO weather codes, as used by Open-Meteo. */
 enum class Condition(val label: String, val isPrecip: Boolean = false) {
     Clear("Clear"),
@@ -15,6 +17,8 @@ enum class Condition(val label: String, val isPrecip: Boolean = false) {
     Snow("Snow", true),
     HeavySnow("Heavy snow", true),
     Thunderstorm("Thunderstorm", true);
+
+    val isSnow get() = this == Snow || this == HeavySnow
 
     companion object {
         fun fromWmo(code: Int): Condition = when (code) {
@@ -40,9 +44,9 @@ enum class Intensity(val label: String) {
     None(""), Light("Light"), Moderate("Moderate"), Heavy("Heavy");
 
     companion object {
-        const val LIGHT = 0.1
-        const val MODERATE = 2.5
-        const val HEAVY = 7.6
+        val LIGHT = Tokens.Steps.rain[1].second
+        val MODERATE = Tokens.Steps.rain[2].second
+        val HEAVY = Tokens.Steps.rain[3].second
 
         fun of(mmPerHour: Double): Intensity = when {
             mmPerHour >= HEAVY -> Heavy

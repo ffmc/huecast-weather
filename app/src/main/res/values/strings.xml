@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Huecast</string>
-    <string name="widget_name">Huecast Hourly</string>
-    <string name="widget_desc">Current weather and the next hours, with the coming days when large. Resizable; on the medium size, touch the chart to see the days.</string>
-    <string name="daily_widget_name">Huecast Daily</string>
-    <string name="daily_widget_desc">Current weather and the coming days: highs, lows and rain. Resizable; on the medium size, touch the chart to see the hours.</string>
     <string name="outlook_widget_name">Huecast Glance</string>
     <string name="outlook_widget_desc">What is coming in the next 12 hours: rain, gusts, heat and temperature drops</string>
+    <string name="board_widget_name">Huecast</string>
+    <string name="board_widget_desc">Current weather and the next hours or days. Touch the forecast to swap them; when large it shows both.</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.compose
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.huecast.domain.HourPoint
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.UnitSystem
 import app.huecast.domain.WeatherBundle
@@ -30,7 +31,6 @@ import app.huecast.domain.HomeCard
 import app.huecast.ui.components.DetailSheetContent
 import app.huecast.ui.theme.Huecast
 import app.huecast.ui.theme.HuecastTheme
-import app.huecast.ui.theme.WeatherPalette
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -58,14 +58,11 @@ class ScreenshotTest {
         HuecastTheme(dark) {
             CompositionLocalProvider(LocalFormats provides formats) {
                 val c = Huecast.colors
-                val sky = WeatherPalette.appSky(bundle.current.condition, bundle.current.isDay, c.isDark)
                 HomeScaffold(
                     title = bundle.place.name,
                     isCurrent = bundle.place.isCurrentLocation,
                     pageCount = pages,
                     page = 0,
-                    skyFrom = sky.first,
-                    skyTo = sky.second,
                     onLocations = {},
                     onSettings = {},
                 ) {
@@ -85,6 +82,23 @@ class ScreenshotTest {
     @Test fun homeRainyLight() {
         compose.setContent { Home(SampleData.rainy(), dark = false) }
         shoot("home_rainy_light")
+    }
+
+    private fun colorBlind(dark: Boolean) {
+        compose.setContent {
+            CompositionLocalProvider(app.huecast.ui.theme.LocalColorSet provides app.huecast.domain.ColorSet.ColorBlind) { Home(SampleData.rainy(), dark) }
+        }
+        shoot("home_color_blind_${if (dark) "dark" else "light"}")
+    }
+
+    @Test fun homeColorBlindDark() = colorBlind(true)
+    @Test fun homeColorBlindLight() = colorBlind(false)
+
+    @Test fun noForecastDark() {
+        compose.setContent {
+            HuecastTheme(true) { Box(Modifier.background(Huecast.colors.background)) { app.huecast.ui.home.Message("No forecast", "You seem to be offline.", "Try again", {}) } }
+        }
+        shoot("no_forecast_dark")
     }
 
     @Test fun homeHeavyRainDark() {
@@ -113,6 +127,24 @@ class ScreenshotTest {
         compose.setContent { Home(hoursLeft(0), dark = true) }
         compose.onRoot().assertExists()
     }
+
+    @Config(qualifiers = "w400dp-h2900dp-xxhdpi")
+    @Test fun homeSnowDark() {
+        compose.setContent { Home(snowy(), dark = true) }
+        shoot("home_snow_dark")
+    }
+
+    @Config(qualifiers = "w400dp-h2900dp-xxhdpi")
+    @Test fun homeSnowLight() {
+        compose.setContent { Home(snowy(), dark = false) }
+        shoot("home_snow_light")
+    }
+
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetSnow() = sheet(HomeCard.Precipitation, snowy(), "sheet_snow_dark")
+
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetSnowLight() = sheet(HomeCard.Precipitation, snowy(), "sheet_snow_light", dark = false)
 
     @Test fun sheetsWithNoHoursLeft() {
         var card by androidx.compose.runtime.mutableStateOf(HomeCard.entries.first())
@@ -281,9 +313,36 @@ class ScreenshotTest {
         shoot("daily_line_dark")
     }
 
-    private fun sheet(card: HomeCard, bundle: WeatherBundle = SampleData.rainy(), name: String = "sheet_${card.name.lowercase()}_dark") {
+    /** The whole strip at once, for rain coming, a hot evening and a cold, windy night. */
+    @Config(qualifiers = "w1600dp-h1100dp-hdpi")
+    @Test fun nowAndNext() {
+        val rain = SampleData.rainy()
+        val hot = rain.copy(
+            current = rain.current.copy(weatherCode = 0, temperature = 31.0, feelsLike = 33.0),
+            minutely = emptyList(),
+            hourly = rain.hourly.mapIndexed { i, it -> it.copy(weatherCode = 0, precipitation = 0.0, precipProbability = 0, windSpeed = 8.0, windGust = 12.0, temperature = 25 + 6 * kotlin.math.cos(i * Math.PI / 12)) },
+            stripHours = rain.stripHours.map { it.copy(temperature = it.temperature + 16) },
+        )
+        val cold = SampleData.clearNight().let { b ->
+            b.copy(current = b.current.copy(windSpeed = 45.0, windGust = 60.0), hourly = b.hourly.mapIndexed { i, it -> it.copy(windSpeed = 48.0 - i * 3, windGust = 60.0 - i * 3) }, stripHours = b.stripHours.map { it.copy(temperature = it.temperature - 14) })
+        }
         compose.setContent {
-            HuecastTheme(true) {
+            CompositionLocalProvider(LocalFormats provides formats) {
+                androidx.compose.foundation.layout.Column {
+                    listOf(rain to true, hot to false, cold to true).forEach { (bundle, dark) ->
+                        HuecastTheme(dark) {
+                            androidx.compose.foundation.layout.Box(Modifier.background(Huecast.colors.background)) { app.huecast.ui.components.NowAndNext(bundle, SampleData.NOW) }
+                        }
+                    }
+                }
+            }
+        }
+        shoot("now_and_next")
+    }
+
+    private fun sheet(card: HomeCard, bundle: WeatherBundle = tenDays(), name: String = "sheet_${card.name.lowercase()}_dark", dark: Boolean = true, touch: String? = null) {
+        compose.setContent {
+            HuecastTheme(dark) {
                 CompositionLocalProvider(LocalFormats provides formats) {
                     androidx.compose.foundation.layout.Box(Modifier.background(Huecast.colors.surface).padding(horizontal = app.huecast.ui.theme.Tokens.Space.xl)) {
                         DetailSheetContent(card, bundle, SampleData.NOW)
@@ -291,11 +350,33 @@ class ScreenshotTest {
                 }
             }
         }
+        if (touch != null) {
+            compose.onNodeWithText(touch).performClick()
+            compose.waitForIdle()
+        }
         shoot(name)
     }
 
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetWind() = sheet(HomeCard.Wind)
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetWindDay() {
+        sheet(HomeCard.Wind, name = "sheet_wind_day_light", dark = false, touch = "Tue")
+        compose.onNodeWithText("Tuesday", substring = true, ignoreCase = true).assertExists()
+    }
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetAirQualityDay() {
+        sheet(HomeCard.AirQuality, name = "sheet_airquality_day_light", dark = false, touch = "Thu")
+        compose.onNodeWithText("Thursday", substring = true, ignoreCase = true).assertExists()
+    }
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetPollenDay() {
+        sheet(HomeCard.Pollen, name = "sheet_pollen_day_light", dark = false, touch = "Wed")
+        compose.onNodeWithText("Wednesday", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText("Thu").assertDoesNotExist()
+    }
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetFeelsLikeDay() = sheet(HomeCard.FeelsLike, name = "sheet_feelslike_day_light", dark = false, touch = "Tue")
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetPrecipitation() = sheet(HomeCard.Precipitation)
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
@@ -309,7 +390,11 @@ class ScreenshotTest {
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetVisibility() = sheet(HomeCard.Visibility)
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetVisibilityLight() = sheet(HomeCard.Visibility, name = "sheet_visibility_light", dark = false)
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetAirQuality() = sheet(HomeCard.AirQuality)
+    @Config(qualifiers = "w400dp-h900dp-xxhdpi")
+    @Test fun sheetPollen() = sheet(HomeCard.Pollen)
     @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
     @Test fun sheetSun() = sheet(HomeCard.Sun)
     @Config(qualifiers = "w400dp-h1000dp-xxhdpi")
@@ -344,10 +429,23 @@ class ScreenshotTest {
         captureScreenRoboImage("screenshots/settings_theme_sheet_dark.png")
     }
 
+    @Test fun settingsColorsDark() {
+        settings()
+        compose.onNodeWithText("Colours").performClick()
+        shoot("settings_colors_dark")
+    }
+
     @Test fun settingsAboutDark() {
         settings()
         compose.onNodeWithText("Huecast").performScrollTo()
         shoot("settings_about_dark")
+    }
+
+    @Test fun settingsNewsDark() {
+        settings()
+        compose.onNodeWithText("Huecast").performScrollTo().performClick()
+        compose.onNodeWithText("What's new").assertExists()
+        shoot("settings_news_dark")
     }
 
     @Test fun settingsAboutLight() {
@@ -369,12 +467,12 @@ class ScreenshotTest {
     }
 
     @Test fun forecastConfigDark() {
-        compose.setContent { HuecastTheme(true) { app.huecast.widget.ForecastConfig("Huecast Hourly") {} } }
+        compose.setContent { HuecastTheme(true) { app.huecast.widget.ForecastConfig("Huecast", app.huecast.widget.sampleModel()) {} } }
         shoot("forecast_config_dark")
     }
 
     @Test fun outlookConfigLight() {
-        compose.setContent { HuecastTheme(false) { app.huecast.widget.OutlookConfig(setOf(app.huecast.domain.Signal.Drop), app.huecast.domain.GlanceChart.Auto, UnitSystem.Metric, {}, {}) {} } }
+        compose.setContent { HuecastTheme(false) { app.huecast.widget.OutlookConfig(setOf(app.huecast.domain.Signal.Drop), UnitSystem.Metric, {}) {} } }
         shoot("outlook_config_light")
     }
 
@@ -385,7 +483,7 @@ class ScreenshotTest {
             HuecastTheme(true) {
                 CompositionLocalProvider(LocalFormats provides formats) {
                     Box(Modifier.background(Huecast.colors.background).padding(16.dp)) {
-                        app.huecast.ui.locations.ReorderableSaved(cities, mapOf("Porto" to SampleData.rainy()), {}, {}, {})
+                        app.huecast.ui.locations.ReorderableSaved(cities, mapOf("Porto" to SampleData.rainy(), "Braga" to heavyRain(), "Faro" to dry().let { b -> b.copy(current = b.current.copy(weatherCode = 0, temperature = 19.0)) }), {}, {}, {})
                     }
                 }
             }
@@ -440,4 +538,47 @@ internal fun dry(): WeatherBundle {
 internal fun hoursLeft(n: Int): WeatherBundle {
     val b = SampleData.rainy()
     return b.copy(hourly = b.hourly.filter { it.time + 3600 > SampleData.NOW + 60 }.take(n))
+}
+
+/** The sample with hours for ten days, as the real forecast has, and wind that changes. */
+internal fun tenDays(): WeatherBundle {
+    val b = SampleData.rainy()
+    return b.copy(
+        // As far as the real forecasts go: pollen ends a day before air quality.
+        air = b.air!!.copy(hourly = List(112) { i ->
+            val h = b.air!!.hourly[i % 48]
+            h.copy(time = SampleData.NOW + i * 3600L, europeanAqi = 18 + i / 2, pollenLevel = if (i < 88) 1 + i / 24 % 4 else null)
+        }),
+        hourly = List(240) { i ->
+            val wind = 22 + 20 * kotlin.math.sin(i / 7.0) + 8 * kotlin.math.sin(i / 31.0)
+            val hour = (10 + i) % 24
+            b.hourly[i % 48].copy(
+                time = SampleData.NOW + i * 3600L, windSpeed = wind.coerceAtLeast(1.0), windGust = wind.coerceAtLeast(1.0) * 1.5,
+                uvIndex = if (hour in 8..18) 6 * kotlin.math.sin((hour - 7) / 12.0 * Math.PI) else 0.0,
+                visibility = if (i % 48 in 12..20) 900.0 + 400 * (i % 48 - 12) else 18000.0,
+            )
+        },
+    ).let { it.copy(hourly = it.hourly.take(48), later = it.hourly.drop(48)) }
+}
+
+/** Rain that turns to snow in three hours, a snowy day after it and strong wind on two days. */
+internal fun snowy(): WeatherBundle {
+    val b = tenDays()
+    val midnight = SampleData.NOW - 10 * 3600
+    fun snow(time: Long) = (time - SampleData.NOW) / 3600 in 3..8 || (time - midnight) / 86_400 == 2L && (time - midnight) / 3600 % 24 in 6..17
+    fun turn(h: HourPoint) = if (!snow(h.time)) h.copy(temperature = h.temperature - 11, feelsLike = h.feelsLike - 11) else h.copy(
+        temperature = h.temperature - 11, feelsLike = h.feelsLike - 11, weatherCode = 73, precipitation = 1.5 + (h.time / 3600 % 4), precipProbability = 85,
+        snowfall = .7 * (1.5 + (h.time / 3600 % 4)),
+    )
+    return b.copy(
+        hourly = b.hourly.map(::turn), later = b.later.map(::turn),
+        daily = b.daily.mapIndexed { i, d ->
+            val windy = if (i == 1) 48.0 else if (i == 3) 66.0 else d.windMax
+            val gusts = if (i == 4) 64.0 else d.gustMax
+            if (i == 2) d.copy(weatherCode = 73, precipProbability = 85, precipSum = 30.0, snowSum = 21.0, tempMin = -4.0, tempMax = 1.0)
+            else d.copy(tempMin = d.tempMin - 11, tempMax = d.tempMax - 11, windMax = windy, gustMax = gusts)
+        },
+        stripHours = b.stripHours.map { h -> h.copy(temperature = h.temperature - 11, precipitation = if (snow(h.time)) 2.0 else h.precipitation, snow = snow(h.time)) },
+        minutely = b.minutely, alerts = emptyList(),
+    )
 }

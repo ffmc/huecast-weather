@@ -5,8 +5,10 @@ import app.huecast.data.OpenMeteoApi
 import app.huecast.domain.Condition
 import app.huecast.domain.MoonPhase
 import app.huecast.domain.Summary
+import app.huecast.domain.TimeFormat
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.UnitSystem
+import app.huecast.domain.WeatherBundle
 import app.huecast.ui.preview.SampleData
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -54,6 +56,23 @@ class DomainTest {
         val bundle = SampleData.rainy()
         assertEquals("Moderate rain starting in 15 min.", Summary.nextHour(bundle, SampleData.NOW))
         assertTrue(Summary.hasNextHourPrecip(bundle, SampleData.NOW))
+    }
+
+    @Test fun currentConditionsAddTheMostImportantThing() {
+        val now = SampleData.NOW
+        val rain = SampleData.rainy()
+        val time = TimeFormat(rain.utcOffsetSeconds, is24h = true)
+        fun extra(b: WeatherBundle) = Summary.extra(b, now, time)
+        val later = rain.copy(minutely = emptyList())
+        val dry = later.copy(hourly = later.hourly.map { it.copy(precipitation = 0.0) })
+        val windy = dry.current.copy(windSpeed = 45.0)
+        assertEquals("rain in 15 min", extra(rain))
+        assertEquals("rain at 12:00", extra(later))
+        assertEquals("humid", extra(dry))
+        assertEquals("strong wind", extra(dry.copy(current = windy)))
+        assertEquals(null, extra(dry.copy(current = dry.current.copy(humidity = 79))))
+        assertEquals(null, extra(rain.copy(current = rain.current.copy(weatherCode = 61))))
+        assertEquals("strong wind", extra(rain.copy(current = windy.copy(weatherCode = 61))))
     }
 
     @Test fun nextHourSummaryFallsBackToCondition() {
