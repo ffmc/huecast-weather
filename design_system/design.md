@@ -38,7 +38,7 @@ ramps:
 steps:
   rain: { None: 0, Light: 0.1, Moderate: 2.5, Heavy: 7.6, Violent: 50 }
   wind: { Calm: 0, Light: 2, Moderate: 20, Strong: 39, Gale: 62, Storm: 89 }
-  # Snow in cm an hour. It has words but no ramp, as all snow is white.
+  # Snow in cm an hour. It has words but no ramp, as every amount of snow is white.
   snow: { None: 0, Light: 0.1, Moderate: 0.5, Heavy: 4 }
 # The two sets of colours: temperature in degrees C and its colour, then the levels above and these.
 temperature:
@@ -77,11 +77,12 @@ widget:
     glanceSentence:    [26, 20, 15]
 board:
   night:    { light: "#4A5A8C", dark: "#E9ECF2" }
-  cloud:    { light: "#B9C2D0", dark: "#B9C4D3" }
-  overcast: { light: "#7F8794", dark: "#7A8495" }
+  # Grey reads as rain or storm, so dry clouds are white, or light where white would not show on the page.
+  cloud:    { light: "#D0D9E5", dark: "#FFFFFF" }
+  overcast: { light: "#AEB9C8", dark: "#CBD3DE" }
   storm:    { light: "#515870", dark: "#515870" }
   quiet:    { light: "#E3E8F0", dark: "#252E3B" }
-  # Snow is white in both modes. The edge keeps it visible on a white card.
+  # Amounts of snow are white in both modes. The edge keeps it visible on a white card.
   snow:     { light: "#FFFFFF", dark: "#FFFFFF" }
   snowEdge: { light: "#9FB0C6", dark: "#FFFFFF" }
   corner: 24
@@ -461,9 +462,10 @@ These rules apply to every chart, in the app and on widgets.
 **Huecast.** One resizable widget: the current moment on the left, the forecast on the right. It always has the plain background (`widget.background`) and uses the widget inks, text sizes, padding and font scaling. Colour carries the weather.
 - **Blocks.** One shape everywhere, in the app and here, `spacing.xxs` apart, with corners a quarter of the height (`board.blockCorner`), so every size looks the same. The size says what is inside: a *track* only has colour, a *weather block* can hold a number (one text row and 5 dp), a *word block* holds the condition (`board.word`). Spare height goes to the temperature chart. A day's hours are shown as eight tracks of three hours.
 - **Weather block.** One block for the sky and the rain of an hour or a day. It shows the sky, and turns to the rain's colour with the chance in it when rain is likely.
-  - Sky: an outline is clear, a fill is cloud. The outline is `sun` by day and `board.night` at night: the moon's white on dark, night blue on light. Partly cloudy adds a light `board.cloud` fill, cloudy a full one; overcast, fog and wet weather use `board.overcast`; a thunderstorm uses `board.storm`.
+  - Sky: an outline is clear, a fill is cloud. The outline is `sun` by day and `board.night` at night: the moon's white on dark, night blue on light. Partly cloudy fills the lower half with `board.cloud`, cloudy the whole block without an outline; overcast, fog and wet weather use `board.overcast`; a thunderstorm uses `board.storm`. In a word block, partly cloudy fills the lower third and the word is above it. The sky is cloudy below 85% cloud cover and overcast from there, in blocks and in words.
+  - Days: a day with a thunderstorm, snow or likely rain shows its most severe hour. Any other day shows the middle one of its daylight hours, ordered from clear to overcast and fog, and tonight the middle one of its night hours.
   - Thunder: a thunderstorm always has the storm icon in its block, on the rain's colour when rain is likely. Each sign has one meaning: the bolt is thunder, the colour is how much rain, the number is the chance. Where both do not fit, the bolt stays and the number leaves.
-- **Snow.** Where snow falls instead of rain, a block, track or bar is `board.snow` with a `board.snowEdge` edge, whatever the amount. Weather blocks have a snowflake before the chance; without room for both, only the chance. Snow is written in centimetres (inches in imperial) and rain in millimetres. A day or a group of hours counts as snow when at least half of its water falls as snow. Sleet and freezing rain are rain, as they fall wet. The thin line above the day strips uses `board.snowEdge`.
+- **Snow.** A weather block with snow keeps its sky, `board.overcast`, with a snowflake before the chance, or above it in tall blocks; without room for both, only the chance. Where only the amount is shown, as in the precipitation charts and tracks, snow is `board.snow` with a `board.snowEdge` edge, whatever the amount. Snow is written in centimetres (inches in imperial) and rain in millimetres. A day or a group of hours counts as snow when at least half of its water falls as snow. Sleet and freezing rain are rain, as they fall wet. The thin line above the day strips uses `board.snowEdge`.
 - **Sky, rain and wind now.** Three lines with the same logic, evenly spaced: a sign on the left and its word beside it in the metric size. Sky: a small weather block without the chance, and the condition. Rain: the umbrella (a snowflake for snow) with the time of the next rain, "Now" or "Dry". When the condition is rain or snow it always says "Now", even if the amount rounds to nothing. Rain on another day has the day first ("Sat 13:00"), and only the day where both do not fit. Wind: the arrows with Calm, Gentle breeze or Gentle, Breezy, Strong wind or Strong, Gale, Storm, and Strong gusts or Gusty when only the gusts are strong. The words start at the same place, except beside three or four arrows. The longest word that fits is used, and a shorter word comes before smaller text. Calm has its ring, so the line never goes. Where the words do not fit, the condition is in a word block, with rain and wind below it. On one launcher row, rain and wind share a line in the small size, without the word.
 - **Wind arrows.** Arrows with a shaft, straight on the background, pointing where the wind blows to. Their number is the strength, by `steps.wind`: one for light, two for moderate, three for strong, four for a gale or storm; a small ring when calm. Gusts from 50 km/h count as strong. They are always `inkSecondary`, so only their number shows the strength. Arrows shrink to fit; none is left out. In this widget's forecast only strong wind and gales have them, below the weather blocks. In the day rows the block gets lower to make room for them, as in the app.
 - **Rain.** Coloured by amount with the rain ramp at `steps.rain`, blending between steps. Rain is likely from 0.1 mm or from a 30% chance, and then the chance is shown, however low. A likely hour without an amount has the lightest rain colour. Without a chance in the forecast, only the colour shows.
@@ -482,7 +484,7 @@ These rules apply to every chart, in the app and on widgets.
 - **Sentence.** The most important thing in the next 12 hours: "Rain at 12:00", "Strong gusts from 14:00". When nothing is coming, when the next rain comes: "Dry until Sunday", "Chance of rain" below the 50% that counts as coming, "No rain this week". No sign, no numbers beside it. Where only a time or a temperature fits ("12:00"), it has its sign: the umbrella, the gusts' arrows, the warning's hazard in its colour or the thermometer.
 - **Row.** With something coming, 12 blocks, one for each hour from now, in its colour while it lasts and in `board.quiet` otherwise, with the hours below. Otherwise up to seven days as weather blocks, with their names below. The chance of rain is in its block where it fits. An hour's block is usually too narrow, and then the highest chance of that rain is once at the end of the sentence's line, in `inkSecondary`. Today counts only the hours left.
 - **Wind.** Strong wind that the sentence is not about has its arrows below the blocks: each day's below its block, and the strongest of the next 12 hours once, below the hours it lasts. The blocks get lower to make room, and without room the arrows leave.
-- **Colours.** Rain and snow as in the weather block. Strong gusts in the wind ramp from Strong up. Official warnings in the colour of their level (`levels.high` for severe, `levels.veryHigh` for extreme). Heat and a drop show the temperature of each hour.
+- **Colours.** Days and rain as in the weather block. Hours of snow are `board.snow`, as no clouds are shown beside them. Strong gusts in the wind ramp from Strong up. Official warnings in the colour of their level (`levels.high` for severe, `levels.veryHigh` for extreme). Heat and a drop show the temperature of each hour.
 - **Steps.** The height of an hour's temperature block follows the temperature, as neighbouring temperatures have nearly the same colour. The scale runs from the lowest to the highest hour and never covers less than 8°, so a day that hardly changes looks level.
 - **Order.** Severe and extreme warnings, then gusts from 70 km/h, rain, gusts from 50 km/h, 32° or more, and, without heat, a drop of 6° within 3 hours. Only the first is shown; the app has the rest. A warning that started more than an hour ago goes last, and then has its sign beside the temperature. Each can be switched off.
 - **Size.** Texts use `glanceTemperature` and `glanceSentence`, a step for each size of the widget. Half of the spare height goes to the blocks, up to 90 dp, and the rest around the sentence. On one launcher row the temperature is on the left of the sentence and the row, and at two columns only of the sentence. The place is shown from two launcher rows and four columns.

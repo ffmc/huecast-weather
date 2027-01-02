@@ -105,14 +105,14 @@ internal class BoardDrawing(
         val soon = rain.drop(1)
         val gust = if (m.stale) hour?.windGust ?: 0.0 else now.windGust
         val step = windStep(speed, gust)
-        val kind = sky(m.condition, hour?.cloudCover)
-        val said = if (kind == Sky.Clear) "Clear" else if (kind == Sky.Cloudy) "Cloudy" else m.condition.label
+        val kind = sky(m.condition)
+        val said = if (kind == Sky.Clear) "Clear" else m.condition.label
 
         val words = windWords(speed, gust)
         val mark = if (snowing) R.drawable.ic_hazard_snow else R.drawable.ic_rain
         fun condition(x: Float, y: Float, width: Float) {
-            val back = if (falling >= WET) c.falling(falling, snowing).also { fallBlock(x, y, width, word, it) } else skyBlock(x, y, width, word, kind, m.isDay)
-            inside(listOf(said), x, y, width, word, if (falling >= WET && snowing) c.onSnow else c.on(back))
+            val back = if (falling >= WET) cellBlock(Cell("", kind, m.isDay, 0, falling, 0.0, 0, 0.0, null, snow = snowing), x, y, width, word) else skyBlock(x, y, width, word, kind, m.isDay, CLOUD)
+            inside(listOf(said), x, y, width, if (falling < WET && kind == Sky.Partly) word * (1 - CLOUD) else word, c.on(back))
         }
 
         // A shorter word before smaller text.
@@ -188,7 +188,7 @@ internal class BoardDrawing(
     // ---- hours or days, as columns ----
 
     private fun hourCells() = m.hours.drop(1).take(COLUMNS).map {
-        Cell(m.time.hour(it.time), sky(it.condition, it.cloudCover), it.isDay, it.precipProbability, it.precipitation, it.windSpeed, it.windDirection, it.temperature, null, snow = it.condition.isSnow)
+        Cell(m.time.hour(it.time), sky(it.condition), it.isDay, it.precipProbability, it.precipitation, it.windSpeed, it.windDirection, it.temperature, null, snow = it.condition.isSnow)
     }
 
     private fun fitting(cells: List<Cell>, w: Float): List<Cell> {
@@ -199,7 +199,7 @@ internal class BoardDrawing(
     private fun dayCells() = m.days.drop(1).take(COLUMNS).map { it.point }.map { day ->
         val wettest = m.bundle.stripHours.filter { it.time >= day.date && it.time < day.date + 86_400 }.maxOfOrNull { it.precipitation } ?: 0.0
         Cell(
-            m.time.weekday(day.date + 12 * 3600), sky(day.condition, null), true, day.precipProbability, wettest,
+            m.time.weekday(day.date + 12 * 3600), sky(day.condition), true, day.precipProbability, wettest,
             day.windMax, day.windDirection, day.tempMax, day.tempMin, step = windStep(day.windMax, day.gustMax), snow = day.snow,
         )
     }
@@ -285,6 +285,8 @@ internal class BoardDrawing(
 
 /** The most hours or days shown as columns. */
 private const val COLUMNS = 5
+/** The share of a word block that is cloud when partly cloudy, with the word above it. */
+private const val CLOUD = .35f
 
 /** The narrowest temperature strip with the icons of the parts of the day above it. */
 private const val STRIP_PARTS = 48f

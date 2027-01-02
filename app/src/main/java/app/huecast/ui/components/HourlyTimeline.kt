@@ -68,7 +68,7 @@ internal fun hourCells(hours: List<HourPoint>, current: CurrentConditions, now: 
     val midnight = time.hourOfDay(h.time) == 0
     if (h.time <= now) hourCell(
         h.copy(
-            temperature = current.temperature, weatherCode = current.weatherCode, isDay = current.isDay,
+            temperature = current.temperature, weatherCode = current.weatherCode, cloudCover = current.cloudCover ?: h.cloudCover, isDay = current.isDay,
             windSpeed = current.windSpeed, windGust = current.windGust, windDirection = current.windDirection,
         ),
         "Now", units, strong = true,

@@ -340,7 +340,7 @@ private fun PlaceRow(
             val high = blockRow(axis)
             val block = high * 1.9f
             BlockCanvas(Modifier.size(block.dp, high.dp), colors, axis) { w ->
-                weatherBlock(Cell("", sky(now.condition, null), now.isDay, 0, now.precipitation, 0.0, 0, 0.0, null, snow = now.condition.isSnow), 0f, 0f, w, high)
+                weatherBlock(Cell("", sky(now.condition), now.isDay, 0, now.precipitation, 0.0, 0, 0.0, null, snow = now.condition.isSnow), 0f, 0f, w, high)
             }
             Spacer(Modifier.width(8.dp))
             Text(u.temp(now.temperature), Modifier.widthIn(min = numberWidth), textAlign = TextAlign.End, style = MaterialTheme.typography.headlineMedium, color = Color(colors.temperatureText(now.temperature, large = true)))

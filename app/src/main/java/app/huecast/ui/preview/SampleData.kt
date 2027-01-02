@@ -44,6 +44,7 @@ object SampleData {
                 humidity = 70 + (i * 3) % 20,
                 pressure = 1009.0 + i * 0.3,
                 visibility = 18000.0 - i * 150,
+                cloudCover = when (code) { 0 -> 0; 1 -> 20; 2 -> 50; 3 -> if (i in 7..8) 75 else 95; else -> 100 },
                 uvIndex = if (hourOfDay in 10..15) 2.0 else 0.0,
             )
         }

@@ -7,7 +7,8 @@ enum class Condition(val label: String, val isPrecip: Boolean = false) {
     Clear("Clear"),
     MostlyClear("Mostly clear"),
     PartlyCloudy("Partly cloudy"),
-    Cloudy("Overcast"),
+    Cloudy("Cloudy"),
+    Overcast("Overcast"),
     Fog("Foggy"),
     Drizzle("Drizzle", true),
     Rain("Rain", true),
@@ -21,11 +22,12 @@ enum class Condition(val label: String, val isPrecip: Boolean = false) {
     val isSnow get() = this == Snow || this == HeavySnow
 
     companion object {
-        fun fromWmo(code: Int): Condition = when (code) {
+        /** Code 3 covers every sky from mostly cloudy up: the [cover] in percent tells cloudy from overcast, and an unknown one (0 or null) is overcast. */
+        fun fromWmo(code: Int, cover: Int? = null): Condition = when (code) {
             0 -> Clear
             1 -> MostlyClear
             2 -> PartlyCloudy
-            3 -> Cloudy
+            3 -> if (cover != null && cover in 1..84) Cloudy else Overcast
             45, 48 -> Fog
             51, 53, 55 -> Drizzle
             56, 57, 66, 67 -> FreezingRain
@@ -34,7 +36,7 @@ enum class Condition(val label: String, val isPrecip: Boolean = false) {
             71, 73, 77, 85 -> Snow
             75, 86 -> HeavySnow
             95, 96, 99 -> Thunderstorm
-            else -> if (code in 68..69) Sleet else Cloudy
+            else -> if (code in 68..69) Sleet else Overcast
         }
     }
 }

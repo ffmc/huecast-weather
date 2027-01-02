@@ -33,7 +33,7 @@ class BoardWidgetTest {
                 val contrast = ColorUtils.calculateContrast(text, back)
                 if (contrast < 4.5) failures += "$name light=$light $palette %.2f".format(contrast)
             }
-            for (back in listOf(c.background, c.quiet, c.cloud, c.partly, c.overcast, c.storm)) check("block %08X".format(back), c.on(back), back)
+            for (back in listOf(c.background, c.quiet, c.cloud, c.overcast, c.storm)) check("block %08X".format(back), c.on(back), back)
             for (t in -20..45) {
                 check("chart $t", c.chartText(t.toDouble(), c.shade(t.toDouble())), c.shade(t.toDouble()))
                 check("low $t", c.chartText(t.toDouble(), c.faint(t.toDouble())), c.faint(t.toDouble()))
@@ -68,20 +68,20 @@ class BoardWidgetTest {
     /** Sky and rain in one block, with the thunder icon kept on every colour and the chance leaving first. */
     @Test fun weatherBlocks() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val sheet = Bitmap.createBitmap(1140, 300, Bitmap.Config.ARGB_8888)
+        val sheet = Bitmap.createBitmap(1540, 300, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet).apply { scale(3f, 3f) }
         for ((i, light) in listOf(false, true).withIndex()) {
             val colors = BoardColors(light, ColorSet.Standard)
             canvas.save()
             canvas.translate(0f, i * 50f)
-            canvas.drawRect(0f, 0f, 380f, 50f, android.graphics.Paint().apply { color = colors.background })
+            canvas.drawRect(0f, 0f, 514f, 50f, android.graphics.Paint().apply { color = colors.background })
             val painter = app.huecast.ui.components.BlockPainter(context, canvas, 12f).apply { c = colors }
             fun cell(sky: Sky, chance: Int, mm: Double, day: Boolean = true) = Cell("", sky, day, chance, mm, 0.0, 0, 0.0, null)
             listOf(
-                cell(Sky.Clear, 0, 0.0), cell(Sky.Clear, 0, 0.0, false), cell(Sky.Partly, 0, 0.0, false), cell(Sky.Overcast, 65, 1.0),
+                cell(Sky.Clear, 0, 0.0), cell(Sky.Clear, 0, 0.0, false), cell(Sky.Partly, 0, 0.0), cell(Sky.Partly, 0, 0.0, false), cell(Sky.Cloudy, 0, 0.0), cell(Sky.Overcast, 0, 0.0), cell(Sky.Overcast, 65, 1.0),
                 cell(Sky.Storm, 0, 0.0), cell(Sky.Storm, 40, 0.3), cell(Sky.Storm, 90, 60.0), Cell("", Sky.Overcast, true, 85, 2.0, 0.0, 0, 0.0, null, snow = true),
             ).forEachIndexed { k, it -> painter.weatherBlock(it, 4f + k * 44, 14f, 42f, 22f) }
-            painter.weatherBlock(cell(Sky.Storm, 90, 60.0), 4f + 8 * 44, 14f, 20f, 22f)
+            painter.weatherBlock(cell(Sky.Storm, 90, 60.0), 4f + 11 * 44, 14f, 20f, 22f)
             canvas.restore()
         }
         sheet.captureRoboImage("screenshots/weather_blocks.png")

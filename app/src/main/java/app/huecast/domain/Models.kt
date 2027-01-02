@@ -57,8 +57,10 @@ data class CurrentConditions(
     val windGust: Double,
     val visibility: Double,
     val uvIndex: Double,
+    /** In percent; null in forecasts saved before 1.13.0. */
+    val cloudCover: Int? = null,
 ) {
-    val condition: Condition get() = Condition.fromWmo(weatherCode)
+    val condition: Condition get() = Condition.fromWmo(weatherCode, cloudCover)
 }
 
 /** Precipitation in mm over a 15-minute slot starting at [time]. */
@@ -88,7 +90,7 @@ data class HourPoint(
     /** In cm. */
     val snowfall: Double = 0.0,
 ) {
-    val condition: Condition get() = Condition.fromWmo(weatherCode)
+    val condition: Condition get() = Condition.fromWmo(weatherCode, cloudCover)
     fun amount(units: UnitFormatter) = if (condition.isSnow && snowfall > 0) units.snow(snowfall) else units.precip(precipitation)
 }
 
@@ -110,8 +112,10 @@ data class DayPoint(
     /** In cm. */
     val snowSum: Double = 0.0,
     val gustMax: Double = 0.0,
+    /** In percent, over the hours that decide the day's sky; null where those are unknown. */
+    val cloudCover: Int? = null,
 ) {
-    val condition: Condition get() = Condition.fromWmo(weatherCode)
+    val condition: Condition get() = Condition.fromWmo(weatherCode, cloudCover)
     val snow: Boolean get() = mostlySnow(precipSum, snowSum) ?: condition.isSnow
     fun amount(units: UnitFormatter) = if (snow && snowSum > 0) units.snow(snowSum) else units.precip(precipSum)
 }

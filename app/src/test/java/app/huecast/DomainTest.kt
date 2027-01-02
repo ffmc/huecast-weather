@@ -26,6 +26,7 @@ class DomainTest {
     @Test fun wmoCodesMapToConditions() {
         assertEquals(Condition.Clear, Condition.fromWmo(0))
         assertEquals(Condition.PartlyCloudy, Condition.fromWmo(2))
+        assertEquals(listOf(Condition.Cloudy, Condition.Overcast, Condition.Overcast), listOf(84, 85, null).map { Condition.fromWmo(3, it) })
         assertEquals(Condition.Fog, Condition.fromWmo(45))
         assertEquals(Condition.Drizzle, Condition.fromWmo(53))
         assertEquals(Condition.Rain, Condition.fromWmo(80))

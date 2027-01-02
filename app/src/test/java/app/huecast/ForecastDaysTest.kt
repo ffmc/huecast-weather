@@ -1,5 +1,8 @@
 package app.huecast
 
+import app.huecast.domain.Condition
+import app.huecast.domain.DayPoint
+import app.huecast.domain.HourPoint
 import app.huecast.domain.StripHour
 import app.huecast.domain.TimeFormat
 import app.huecast.domain.forecastDays
@@ -52,6 +55,30 @@ class ForecastDaysTest {
         val last = forecastDays(short, SampleData.NOW)[3].point
         assertEquals(bundle.daily[3].tempMin, last.tempMin, 0.0)
         assertEquals(bundle.daily[3].precipProbability, last.precipProbability)
+    }
+
+    /** Tuesday, dry and clear except for [hours] of the day, by their hour. */
+    private fun tuesday(chance: Int = 5, hours: Map<Int, Pair<Int, Int>>): DayPoint {
+        val b = bundle.copy(stripHours = bundle.stripHours.map { it.copy(precipitation = 0.0) })
+        fun of(h: HourPoint): HourPoint {
+            val at = ((h.time - midnight) / 3600 % 24).toInt()
+            val (code, cover) = hours[at] ?: (0 to 0)
+            return h.copy(weatherCode = code, cloudCover = cover, isDay = at in 8..17, precipitation = 0.0, precipProbability = if (at in hours) chance else 5)
+        }
+        return forecastDays(b.copy(hourly = b.hourly.map(::of), later = b.later.map(::of)), SampleData.NOW)[2].point
+    }
+
+    @Test fun aDryDayHasItsTypicalSkyByDay() {
+        assertEquals(Condition.Clear, tuesday(hours = mapOf(3 to (3 to 100), 9 to (3 to 100), 22 to (45 to 100))).condition)
+        assertEquals(Condition.PartlyCloudy, tuesday(hours = (8..12).associateWith { 2 to 50 } + (13..16).associateWith { 3 to 100 }).condition)
+        assertEquals(Condition.Cloudy, tuesday(hours = (8..17).associateWith { 3 to 84 }).condition)
+        assertEquals(Condition.Overcast, tuesday(hours = (8..17).associateWith { 3 to 85 }).condition)
+    }
+
+    @Test fun rainSnowAndThunderTakeTheDay() {
+        assertEquals(Condition.Rain, tuesday(chance = 60, hours = mapOf(20 to (61 to 100))).condition)
+        assertEquals(Condition.Snow, tuesday(hours = mapOf(20 to (71 to 100))).condition)
+        assertEquals(Condition.Thunderstorm, tuesday(hours = mapOf(20 to (95 to 100))).condition)
     }
 
     @Test fun morningStartsAtSix() {

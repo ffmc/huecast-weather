@@ -111,11 +111,10 @@ private const val FADE = 24
 
 internal enum class Sky { Clear, Partly, Cloudy, Overcast, Storm }
 
-/** The [cover] in percent only tells cloudy from overcast, so the block never disagrees with the condition. */
-internal fun sky(condition: Condition, cover: Int?) = when (condition) {
+internal fun sky(condition: Condition) = when (condition) {
     Condition.Clear, Condition.MostlyClear -> Sky.Clear
     Condition.PartlyCloudy -> Sky.Partly
-    Condition.Cloudy -> if (cover != null && cover in 1..84) Sky.Cloudy else Sky.Overcast
+    Condition.Cloudy -> Sky.Cloudy
     Condition.Thunderstorm -> Sky.Storm
     else -> Sky.Overcast
 }
@@ -133,7 +132,6 @@ internal class BoardColors(
     val sun = app.sun.toArgb()
     val night = if (light) Tokens.Board.nightLight else Tokens.Board.nightDark
     val cloud = block(if (light) Tokens.Board.cloudLight else Tokens.Board.cloudDark)
-    val partly = block(mix(background, cloud, .45f))
     val overcast = block(if (light) Tokens.Board.overcastLight else Tokens.Board.overcastDark)
 
     val storm = block(if (light) Tokens.Board.stormLight else Tokens.Board.stormDark)
@@ -339,11 +337,10 @@ internal open class BlockPainter(
         return s.indices.reversed().map { s.take(it).trimEnd() + "…" }.firstOrNull { width(it, size, true) <= room } ?: ""
     }
 
-    /** Draws a sky block and returns the colour behind a text in it. */
-    protected fun skyBlock(x: Float, y: Float, w: Float, h: Float, kind: Sky, day: Boolean): Int {
+    /** Draws a sky block and returns the colour behind a text in it. Partly cloudy has cloud in its lower [share], and a text above it. */
+    protected fun skyBlock(x: Float, y: Float, w: Float, h: Float, kind: Sky, day: Boolean, share: Float = .5f): Int {
         val back = when (kind) {
-            Sky.Clear -> c.background
-            Sky.Partly -> c.partly
+            Sky.Clear, Sky.Partly -> c.background
             Sky.Cloudy -> c.cloud
             Sky.Overcast -> c.overcast
             Sky.Storm -> c.storm
@@ -352,6 +349,12 @@ internal open class BlockPainter(
         val line = Tokens.Chart.rule
         val shape = block(x + line / 2, y + line / 2, w - line, h - line)
         fill(shape, back)
+        if (kind == Sky.Partly) {
+            canvas.save()
+            canvas.clipRect(x, y + h * (1 - share), x + w, y + h)
+            fill(shape, c.cloud)
+            canvas.restore()
+        }
         stroke.color = edge
         stroke.strokeWidth = line
         canvas.drawPath(shape, stroke)
@@ -371,11 +374,18 @@ internal open class BlockPainter(
         }
     }
 
+    /** The sky of an hour or day, or the colour of its rain when that is likely. Snow keeps its overcast sky. Returns the colour behind a text in it. */
+    protected fun cellBlock(cell: Cell, x: Float, y: Float, w: Float, h: Float): Int {
+        if (!cell.wet) return skyBlock(x, y, w, h, cell.sky, cell.day)
+        if (cell.snows) return skyBlock(x, y, w, h, Sky.Overcast, cell.day)
+        return c.rain(cell.likely).also { fallBlock(x, y, w, h, it) }
+    }
+
     /** The sky of an hour or day, or its rain or snow with the chance when it is likely. Thunder and snow have their icon before the chance. */
     fun weatherBlock(cell: Cell, x: Float, y: Float, w: Float, h: Float, amount: String? = null) {
-        val snow = cell.wet && cell.snow && cell.sky != Sky.Storm
-        val back = if (cell.wet) c.falling(cell.likely, snow).also { fallBlock(x, y, w, h, it) } else skyBlock(x, y, w, h, cell.sky, cell.day)
-        val color = if (snow) c.onSnow else c.on(back)
+        val snow = cell.snows
+        val back = cellBlock(cell, x, y, w, h)
+        val color = c.on(back)
         val chance = if (cell.wet && cell.chance > 0) "${cell.chance}%" else null
         val centre = y + h / 2
         val line = if (amount != null && chance != null) centre - row * .42f else centre
@@ -671,18 +681,19 @@ internal class Cell(
     /** A likely hour is never dry, even when the forecast amount rounds to nothing. */
     val likely = if (chance >= CHANCE) maxOf(rain, WET) else rain
     val wet = likely >= WET
+    val snows = wet && snow && sky != Sky.Storm
 }
 
 internal fun hourCell(h: HourPoint, name: String, units: UnitFormatter, strong: Boolean = false): Cell {
     return Cell(
-        name, sky(h.condition, h.cloudCover), h.isDay, h.precipProbability, h.precipitation, h.windSpeed, h.windDirection, h.temperature, null,
+        name, sky(h.condition), h.isDay, h.precipProbability, h.precipitation, h.windSpeed, h.windDirection, h.temperature, null,
         h.condition.label, h.amount(units), units.wind(shownWind(h.windSpeed, h.windGust)), strong, windStep(h.windSpeed, h.windGust), h.condition.isSnow,
     )
 }
 
 /** The rain has the colour of the day's wettest hour. */
 internal fun dayCell(day: DayPoint, hours: List<StripHour>, name: String, units: UnitFormatter, strong: Boolean = false, night: Boolean = false) = Cell(
-    name, sky(day.condition, null), !night, day.precipProbability,
+    name, sky(day.condition), !night, day.precipProbability,
     hours.filter { it.time >= day.date && it.time < day.date + 86_400 }.maxOfOrNull { it.precipitation } ?: 0.0,
     day.windMax, day.windDirection, day.tempMax, day.tempMin, day.condition.label, day.amount(units), units.wind(shownWind(day.windMax, day.gustMax)), strong,
     windStep(day.windMax, day.gustMax), day.snow,

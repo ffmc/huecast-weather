@@ -1,5 +1,8 @@
 package app.huecast.domain
 
+import app.huecast.ui.theme.Tokens
+import kotlin.math.roundToInt
+
 /**
  * A day of the forecast, from one morning to the next. [point] has the numbers of those hours, and its date is when the day starts.
  * The sun and UV stay those of the calendar day. [tonight] is what is left of the night before today, only until the morning.
@@ -7,6 +10,18 @@ package app.huecast.domain
 class ForecastDay(val point: DayPoint, val strip: List<StripHour>, val hours: List<HourPoint>, val tonight: Boolean = false)
 
 private const val DAY = 86_400L
+
+/**
+ * The sky of a day with these [hours]: the most severe when it storms, snows or is likely to rain.
+ * Otherwise the middle one by day, or by [night], as WMO codes go from clear to overcast, fog and drizzle.
+ */
+internal fun DayPoint.withSky(hours: List<HourPoint>, night: Boolean): DayPoint {
+    val worst = hours.maxOf { it.weatherCode }
+    val falls = precipProbability >= Outlook.POSSIBLE || hours.any { it.precipitation >= Tokens.Steps.rain[1].second || it.condition.isSnow }
+    if (falls || Condition.fromWmo(worst) == Condition.Thunderstorm) return copy(weatherCode = worst, cloudCover = null)
+    val seen = hours.filter { it.isDay != night }.ifEmpty { hours }.sortedBy { it.weatherCode }
+    return copy(weatherCode = seen[(seen.size - 1) / 2].weatherCode, cloudCover = seen.map { it.cloudCover }.average().roundToInt())
+}
 
 /** The days from [now] on. Before the morning, the first is tonight. */
 fun forecastDays(bundle: WeatherBundle, now: Long): List<ForecastDay> {
@@ -27,12 +42,10 @@ fun forecastDays(bundle: WeatherBundle, now: Long): List<ForecastDay> {
         if (points.size >= enough) {
             val windiest = points.maxBy { it.windSpeed }
             point = point.copy(
-                // The day's most severe weather, as in Open-Meteo's own days.
-                weatherCode = points.maxOf { it.weatherCode },
                 precipProbability = points.maxOf { it.precipProbability },
                 snowSum = points.sumOf { it.snowfall },
                 windMax = windiest.windSpeed, windDirection = windiest.windDirection, gustMax = points.maxOf { it.windGust },
-            )
+            ).withSky(points, tonight)
         }
         return ForecastDay(point, strip, points, tonight)
     }

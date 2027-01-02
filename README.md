@@ -16,7 +16,7 @@ It's free, with no account, no ads and no API key.
 ## Made to be read quickly
 
 - **Colour means temperature.** Cold and warm have the same colours in the hourly curve, the daily strips and the widgets, so you see a warm afternoon before you read a number.
-- **One block for sky and rain.** An outline is a clear sky, and the fuller the block, the more cloud. It turns blue when rain is likely, darker for more rain, with the chance written inside. Snow is white with a snowflake.
+- **One block for sky and rain.** An outline is a clear sky, and the fuller the block, the more cloud. It turns blue when rain is likely, darker for more rain, with the chance written inside. Snow has a snowflake on the grey of its sky. A dry day shows its usual sky by day, not its worst hour.
 - **The week fits in one look.** Every day is a strip with the colours of its temperatures, which shows the warmest and coldest days straight away.
 - **Wind and humidity stay quiet.** They are grey on a normal day and get colour when the wind is strong or the air is dry or very humid. More arrows mean stronger wind.
 - **The main point comes in words.** "Moderate rain starting in 15 min" or "Overcast, feels 11°" tells you what matters, and the chart shows the detail.

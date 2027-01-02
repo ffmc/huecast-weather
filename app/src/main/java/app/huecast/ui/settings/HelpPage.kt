@@ -67,8 +67,10 @@ private fun sample(sky: Sky, day: Boolean = true, chance: Int = 0, rain: Double 
 
 private val SKIES = listOf(
     "Clear" to sample(Sky.Clear),
-    "Clear night" to sample(Sky.Clear, day = false),
     "Partly cloudy" to sample(Sky.Partly),
+    "Cloudy" to sample(Sky.Cloudy),
+    "Clear night" to sample(Sky.Clear, day = false),
+    "Partly cloudy night" to sample(Sky.Partly, day = false),
     "Overcast, fog" to sample(Sky.Overcast),
     "Thunderstorm" to sample(Sky.Storm),
     "Storm with rain" to sample(Sky.Storm, chance = 90, rain = Tokens.Steps.rain.last().second),
@@ -149,12 +151,12 @@ private fun HelpCards(u: UnitFormatter) {
     val axis = dp(HuecastType.small)
     val high = blockRow(axis)
     Text("Colour tells you the weather. Numbers are there when you need them.", style = HuecastType.body, color = c.textSecondary)
-    HelpCard("Sky", "An outline is clear. The fuller the block, the more cloud. The lightning is thunder.") {
+    HelpCard("Sky", "An outline is clear. The fuller the block, the more cloud. Overcast is a little greyer, and the lightning is thunder. A dry day shows its usual sky by day.") {
         Samples(SKIES.map { it.first }, 3) { i ->
             BlockCanvas(Modifier.fillMaxWidth().height(high.dp), colors, axis) { w -> weatherBlock(SKIES[i].second, 0f, 0f, w, high) }
         }
     }
-    HelpCard("Rain and snow", "The block turns blue when rain is likely, darker for more in an hour, and white for snow. The first number is the chance, and the one below it the amount.") {
+    HelpCard("Rain and snow", "The block turns blue when rain is likely, darker for more in an hour. Snow has a snowflake on its grey sky. The first number is the chance, and the one below it the amount.") {
         val names = Tokens.Steps.rain.drop(1).map { (name, mm) -> "$name\nfrom ${u.precip(mm).replace(".0 ", " ")}" } + "Sleet" + "Snow"
         Samples(names, 3) { i ->
             BlockCanvas(Modifier.fillMaxWidth().height(high.dp), colors, axis) { w -> weatherBlock(FALLS[i], 0f, 0f, w, high) }

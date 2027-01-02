@@ -1,11 +1,12 @@
 {
-  "versionCode": 23,
-  "versionName": "1.12.0",
-  "size": 3624336,
-  "sha256": "4fc607785df6138ef6baa34dc8e6bc5ddc838d31ab8c726b1f547c7ccb3b0cdf",
+  "versionCode": 24,
+  "versionName": "1.13.0",
+  "size": 3620320,
+  "sha256": "b4394f2cc7d3585b8a062a802ed296a41bbe74643846b546d3f72fe3fcc59759",
   "changes": [
-    "The next 24 hours show the amount of rain or snow, below its chance",
-    "In the line view of the days, an opened day is a tab joined to its hours, and the other days get shorter",
-    "The Huecast widget no longer says dry when it rains lightly"
+    "Clouds are white, or light grey in light mode: half a block is partly cloudy and a full one cloudy. Overcast is a little greyer",
+    "A dry day shows its usual sky by day, so a few cloudy hours no longer make it overcast",
+    "Cloudy and overcast are told apart everywhere, from 85% cloud",
+    "Snow has a snowflake on the grey of its sky, as white now means cloud"
   ]
 }

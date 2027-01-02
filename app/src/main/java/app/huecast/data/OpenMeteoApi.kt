@@ -122,7 +122,7 @@ class OpenMeteoApi(private val http: OkHttpClient, private val json: Json) {
     private companion object {
         const val CURRENT = "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation," +
             "weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m," +
-            "visibility,dew_point_2m,uv_index"
+            "visibility,dew_point_2m,uv_index,cloud_cover"
         const val HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,precipitation," +
             "weather_code,is_day,cloud_cover,wind_speed_10m,wind_direction_10m,uv_index,relative_humidity_2m,pressure_msl,visibility,wind_gusts_10m,snowfall"
         const val POLLEN = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
@@ -187,6 +187,7 @@ private class ForecastDto(
                 windGust = c.windGust ?: 0.0,
                 visibility = c.visibility ?: 0.0,
                 uvIndex = c.uvIndex ?: 0.0,
+                cloudCover = c.cloudCover?.toInt(),
             ),
             // Each timestamp ends its 15 minutes; the first one is already over.
             minutely = m?.time.orEmpty().mapIndexed { i, t ->
@@ -264,6 +265,7 @@ private class CurrentDto(
     val visibility: Double? = null,
     @SerialName("dew_point_2m") val dewPoint: Double? = null,
     @SerialName("uv_index") val uvIndex: Double? = null,
+    @SerialName("cloud_cover") val cloudCover: Double? = null,
 )
 
 @Serializable

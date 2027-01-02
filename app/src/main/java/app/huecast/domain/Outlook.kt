@@ -135,9 +135,9 @@ class Outlook(
             val left = day.hours.filter { it.time + HOUR > now }
             val strip = if (left.isEmpty()) day.strip.filter { it.time + HOUR > now } else left.map { StripHour(it.time, it.temperature, it.precipitation) }
             val point = if (i > 0 || left.isEmpty()) day.point else day.point.copy(
-                weatherCode = left.maxOf { it.weatherCode }, precipProbability = left.maxOf { it.precipProbability },
+                precipProbability = left.maxOf { it.precipProbability },
                 precipSum = left.sumOf { it.precipitation }, snowSum = left.sumOf { it.snowfall },
-            )
+            ).withSky(left, day.tonight)
             val noon = day.point.date + 12 * HOUR - MORNING
             OutlookDay(if (day.tonight) "Tonight" else if (time.startOfDay(noon) == time.startOfDay(now)) "Today" else time.weekday(noon), point, strip, day.tonight, left.firstOrNull { it.precipProbability >= POSSIBLE || it.precipitation >= Tokens.Steps.rain[1].second }?.time)
         }

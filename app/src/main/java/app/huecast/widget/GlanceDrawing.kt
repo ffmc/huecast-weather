@@ -124,10 +124,12 @@ internal class GlanceDrawing(
         week.take(days).forEachIndexed { i, day ->
             val left = x + i * (each + GAP)
             val cell = cells[i]
-            if (cell.wet) c.falling(cell.likely, cell.snow).let {
-                fallBlock(left, y, each, height, it)
-                chance(cell.chance, left, y, each, height, it)
-            } else skyBlock(left, y, each, height, cell.sky, cell.day)
+            val back = cellBlock(cell, left, y, each, height)
+            if (cell.snows && height >= row * 2) {
+                val snowflake = axis * 1.1f
+                icon(R.drawable.ic_hazard_snow, left + each / 2, y + height / 2 - row / 2, snowflake, c.on(back))
+                chance(cell.chance, left, y + height / 2, each, row, back)
+            } else if (cell.wet) chance(cell.chance, left, y, each, height, back)
             if (arrows > 0 && cell.step >= STRONG) minOf(each, windWidth(cell.step)).let { wind(cell.step, cell.direction, left + (each - it) / 2, y + height + GAP / 2, it, row) }
             if (named) label(day.name, left + each / 2, y + room + GAP + axis * .65f, axis, if (i == 0) c.ink else c.secondary, align = Paint.Align.CENTER)
         }
