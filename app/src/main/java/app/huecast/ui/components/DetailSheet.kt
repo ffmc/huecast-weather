@@ -410,7 +410,7 @@ private fun sheetData(card: HomeCard, bundle: WeatherBundle, now: Long, date: Lo
                 },
                 chart = if (next.size < 2) null else chart {
                     val values = next.steps().map { step -> step.maxOf { it.europeanAqi } }
-                    ValueBlocks(values.map { "$it" to aqiBands(palette).at(it - .5).color }, stepLabels(next.map { it.time }, time, 0.takeIf { live }))
+                    AirChart(values, stepLabels(next.map { it.time }, time, 0.takeIf { live }))
                 },
             )
         }

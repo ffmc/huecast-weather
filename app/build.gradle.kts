@@ -20,8 +20,8 @@ android {
         applicationId = "app.huecast.weather"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.13.2"
+        versionCode = 27
+        versionName = "1.13.3"
     }
 
     signingConfigs {

@@ -308,16 +308,6 @@ internal open class BlockPainter(
         return s
     }
 
-    /** Blocks side by side over the whole canvas, each with its text inside. */
-    fun valueBlocks(values: List<Pair<String, Int>>, w: Float, h: Float) {
-        val each = (w - GAP * (values.size - 1)) / values.size
-        values.forEachIndexed { i, (text, color) ->
-            val x = i * (each + GAP)
-            fallBlock(x, 0f, each, h, color)
-            number(text, x + each / 2, h / 2, axis, color)
-        }
-    }
-
     /** Blocks side by side over the whole canvas, each with the first of its words that fits. */
     fun stepBlocks(steps: List<Pair<List<String>, Int>>, w: Float, h: Float) {
         val each = (w - GAP * (steps.size - 1)) / steps.size

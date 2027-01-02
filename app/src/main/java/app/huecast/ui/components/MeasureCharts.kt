@@ -272,13 +272,27 @@ internal fun LevelsChart(levels: List<Int>, colors: List<Color>, labels: List<St
     }
 }
 
-/** A block for every three hours, in the colour of its level, with its value inside. */
+/** A block for every three hours that fills from 0 to 100 in the colour of its level. Extreme air, over 100, fills all of it. */
 @Composable
-internal fun ValueBlocks(values: List<Pair<String, Color>>, labels: List<String>) = Frame(labels) {
-    val axis = dp(HuecastType.small)
-    val high = blockRow(axis)
-    BlockCanvas(Modifier.fillMaxWidth().height(high.dp), boardColors(Huecast.colors.surface), axis) { w ->
-        valueBlocks(values.map { (text, color) -> text to color.toArgb() }, w, high)
+internal fun AirChart(values: List<Int>, labels: List<String>) = Frame(labels) {
+    val c = Huecast.colors
+    val colors = boardColors(c.surface)
+    val palette = LocalColorSet.current
+    fun color(v: Int) = WeatherPalette.aqi(v, palette)
+    PlotCanvas(labels.size) {
+        val corner = CornerRadius(with(scope) { (Tokens.Board.word * Tokens.Board.blockCorner).dp.toPx() })
+        fun y(v: Int) = height * (1 - v.coerceAtMost(100) / 100f)
+        values.forEachIndexed { i, v ->
+            val left = i * column + gap / 2
+            val block = Path().apply { addRoundRect(RoundRect(left, 0f, left + column - gap, height, corner)) }
+            scope.drawPath(block, Color(colors.quiet))
+            scope.clipPath(block) { drawRect(color(v), Offset(left, y(v)), Size(column - gap, height - y(v))) }
+        }
+        // The number is in the fill, or right above a low one.
+        fun inside(v: Int) = y(v) + gap * 2 + text <= height
+        numbers(values.map { "$it" }, { if (inside(values[it])) Color(colors.on(color(values[it]).toArgb())) else c.text }) { i ->
+            values[i].let { if (inside(it)) y(it) + gap * 2 else y(it) - text - gap }
+        }
     }
 }
 

@@ -412,7 +412,7 @@ These rules apply to every chart, in the app and on widgets.
 - **Feels like** is drawn as the forecast's temperature, with a dashed line in `textSecondary` for the real one.
 - **Humidity** fills a glass from 0 to 100%.
 - **UV** is a hill from sunrise to sunset of the day with the next peak, with its number on top and a line below the hours that need protection (3 or more).
-- **Air quality** has one row of blocks, one for every three hours in the colour of its level with the value inside. Below it the pollutants stand in one row, each with its value and the colour of its level: now, or the day's worst.
+- **Air quality** has a block for every three hours that fills from 0 to 100 in the colour of its level. The value is at the top of the fill, or right above it where the fill is too low. Over 100 the block is full. Below it the pollutants stand in one row, each with its value and the colour of its level: now, or the day's worst.
 - **Pollen** has a stack of tracks for every three hours, filled up to the level.
 - Every page has the same order: value, days, chart, facts, and the colour scale last. A page keeps its tallest height when another day is touched, with the scale at the bottom.
 - **Pressure** is a plain line with up to nine hours of the past faded and a dot on now. A change under 10 hPa never fills the height.

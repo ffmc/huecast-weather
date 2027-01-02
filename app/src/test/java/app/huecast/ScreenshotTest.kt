@@ -426,6 +426,12 @@ class ScreenshotTest {
     @Test fun sheetVisibilityLight() = sheet(HomeCard.Visibility, name = "sheet_visibility_light", dark = false)
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetAirQuality() = sheet(HomeCard.AirQuality)
+
+    /** Every level, from a fill too low for its number to one over 100. */
+    @Test fun sheetAirQualityLevels() = sheet(HomeCard.AirQuality, tenDays().let { b ->
+        val levels = listOf(4, 15, 24, 45, 70, 92, 108, 140)
+        b.copy(air = b.air!!.copy(europeanAqi = levels[0], hourly = b.air!!.hourly.mapIndexed { i, h -> h.copy(europeanAqi = levels[i / 3 % 8]) }))
+    }, "sheet_airquality_levels_light", dark = false)
     @Config(qualifiers = "w400dp-h900dp-xxhdpi")
     @Test fun sheetPollen() = sheet(HomeCard.Pollen)
     @Config(qualifiers = "w400dp-h1000dp-xxhdpi")

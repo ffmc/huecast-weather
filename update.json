@@ -1,9 +1,9 @@
 {
-  "versionCode": 26,
-  "versionName": "1.13.2",
-  "size": 3620316,
-  "sha256": "9c90f95d2233e84b4ddab1a1e7b9a04a4ed349b27fd1a992dfcb5914240fbc8a",
+  "versionCode": 27,
+  "versionName": "1.13.3",
+  "size": 3620320,
+  "sha256": "3039f3b1cb08618dd80517bf9f6a53449fc4feafd95223e70c01e7b18f150670",
   "changes": [
-    "The next days and their hours look like the next 24 hours: thin blocks that only get taller for an amount of rain or snow, with the wind right below them"
+    "On the air quality page, each block fills with its value, from 0 to 100, so you see how good or bad the air is"
   ]
 }
