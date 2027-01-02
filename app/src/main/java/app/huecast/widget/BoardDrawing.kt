@@ -149,11 +149,14 @@ internal class BoardDrawing(
             if (lines(x, width, top, bottom)) return
             val line = bottom - row / 2
             val size = axis * 1.35f
-            icon(mark, x + size / 2, line, size, c.secondary)
             val from = x + size + SPACE
-            val next = soon.firstOrNull { from + width(it, axis) + SPACE + windWidth(step) * .6f <= x + width } ?: soon.last()
+            val fitting = soon.firstOrNull { from + width(it, axis) + SPACE + windWidth(step) * .6f <= x + width }
+            // Strong wind never leaves: the hour of the rain does, as the forecast has it, or the whole sign when it stays dry.
+            val next = fitting ?: if (step >= STRONG) "" else soon.last()
+            val sign = next.isNotEmpty() || soon.last() != "Dry"
+            if (sign) icon(mark, x + size / 2, line, size, c.secondary)
             label(next, from, line, axis, c.ink)
-            val end = from + width(next, axis) + SPACE
+            val end = if (sign) from + width(next, axis) + SPACE else x
             val free = x + width - end
             if (free >= windWidth(step) * .6f) minOf(free, windWidth(step)).let { wind(step, direction, x + width - it, bottom - row, it, row) }
             if (bottom - row - SPACE - word < top) return
@@ -190,7 +193,7 @@ internal class BoardDrawing(
     // ---- hours or days, as columns ----
 
     private fun hourCells() = m.hours.drop(1).take(COLUMNS).map {
-        Cell(m.time.hour(it.time), sky(it.condition), it.isDay, it.precipProbability, it.precipitation, it.windSpeed, it.windDirection, it.temperature, null, snow = it.condition.isSnow)
+        Cell(m.time.hour(it.time), sky(it.condition), it.isDay, it.precipProbability, it.precipitation, it.windSpeed, it.windDirection, it.temperature, null, step = windStep(it.windSpeed, it.windGust), snow = it.condition.isSnow)
     }
 
     private fun fitting(cells: List<Cell>, w: Float): List<Cell> {

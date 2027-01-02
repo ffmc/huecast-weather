@@ -408,22 +408,23 @@ internal open class BlockPainter(
     }
 
     /** The wind's direction, with one more arrow for each step in strength, centred in [w]. Only their number shows the strength. A ring when calm. */
-    fun wind(step: Int, direction: Int, x: Float, y: Float, w: Float, h: Float) {
+    fun wind(step: Int, direction: Int, x: Float, y: Float, w: Float, h: Float, color: Int = c.secondary) {
         if (step == 0) {
-            stroke.color = c.secondary
+            stroke.color = color
             stroke.strokeWidth = Tokens.Chart.line * .6f
             canvas.drawCircle(x + w / 2, y + h / 2, axis * .25f, stroke)
             return
         }
         val pitch = minOf(windWidth(1), w / step)
-        repeat(step) { arrow(x + w / 2 + (it - (step - 1) / 2f) * pitch, y + h / 2, pitch * .38f, direction, c.secondary) }
+        repeat(step) { arrow(x + w / 2 + (it - (step - 1) / 2f) * pitch, y + h / 2, pitch * .38f, direction, color) }
     }
 
     /** The width of the arrows for [step] at their full size. */
     fun windWidth(step: Int) = axis * 1.1f * maxOf(step, 1)
 
     /**
-     * Hours or days side by side: name, weather and temperature, down to [end]. Strong wind has its arrows below the weather. With [exact], for the app,
+     * Hours or days side by side: name, weather and temperature, down to [end]. Strong wind has its arrows below the weather, and where
+     * they do not fit above the chart, the temperatures are plain blocks. With [exact], for the app,
      * they have the same [heads] as the next 24 hours.
      */
     fun columns(cells: List<Cell>, x0: Float, y0: Float, w: Float, end: Float, number: Float, exact: Boolean = false) {
@@ -436,11 +437,13 @@ internal open class BlockPainter(
         val names = axis * 1.25f
         val weatherY = y0 + names
         val weather = (end - weatherY - numberRow - GAP).coerceIn(row, tall)
-        val windy = !exact && cells.any { it.step >= STRONG } && end - weatherY - weather - row >= numberRow * 2 + SPACE * 2
+        val strong = !exact && cells.any { it.step >= STRONG }
+        val windy = strong && end - weatherY - weather - row >= numberRow * 2 + SPACE * 2
+        if (strong && !windy && plainColumns(cells, column, ::x, y0, end, number)) return
         val top = if (exact) heads(cells, column, ::x) + SPACE else {
             cells.forEachIndexed { i, cell ->
                 label(cell.name, mid(i), y0 + axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
-                weatherBlock(cell, x(i), weatherY, column, weather)
+                if (strong && !windy && cell.step >= STRONG) windBlock(cell, x(i), weatherY, column, weather) else weatherBlock(cell, x(i), weatherY, column, weather)
                 if (windy && cell.step >= STRONG) wind(cell.step, cell.direction, x(i), weatherY + weather + GAP, column, row)
             }
             weatherY + weather + GAP + if (windy) row + GAP else 0f
@@ -502,6 +505,38 @@ internal open class BlockPainter(
             label(pairs?.get(i) ?: degrees(cell.temperature), mid(i), highCentre[i], number, c.chartText(cell.temperature, c.shade(cell.temperature)), align = Paint.Align.CENTER)
             if (lowY != null) label(degrees(lows[i]), mid(i), lowY[i] + GAP + numberRow / 2 - 1, number, c.chartText(lows[i], c.faint(lows[i])), align = Paint.Align.CENTER)
         }
+    }
+
+    /** [columns] with little height and strong wind: lower weather blocks, the arrows, and each temperature in a block. Draws nothing and returns false where even those do not fit. */
+    private fun plainColumns(cells: List<Cell>, each: Float, x: (Int) -> Float, y0: Float, end: Float, number: Float): Boolean {
+        val weatherY = y0 + axis * 1.25f
+        val room = end - weatherY - axis * 1.25f - GAP * 2
+        val arrows = minOf(room - row, axis)
+        if (arrows < axis * .7f) return false
+        val top = weatherY + row + arrows + GAP * 2
+        val size = if (end - top >= number * 1.35f) number else axis
+        val pairs = cells.map { cell -> degrees(cell.temperature) + (cell.low?.let { " ${degrees(it)}" } ?: "") }.takeIf { all -> all.all { width(it, size) <= each - SPACE } }
+        cells.forEachIndexed { i, cell ->
+            label(cell.name, x(i) + each / 2, y0 + axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
+            weatherBlock(cell, x(i), weatherY, each, row)
+            if (cell.step >= STRONG) minOf(each, cell.step * arrows * 1.1f).let { wind(cell.step, cell.direction, x(i) + (each - it) / 2, weatherY + row + GAP, it, arrows) }
+            val back = c.shade(cell.temperature)
+            fill(block(x(i), top, each, end - top), back)
+            label(pairs?.get(i) ?: degrees(cell.temperature), x(i) + each / 2, (top + end) / 2, size, c.chartText(cell.temperature, back), align = Paint.Align.CENTER)
+        }
+        return true
+    }
+
+    /** A weather block on the lowest widgets, with the arrows in place of the chance. Thunder and snow keep their icon. */
+    private fun windBlock(cell: Cell, x: Float, y: Float, w: Float, h: Float) {
+        val back = cellBlock(cell, x, y, w, h)
+        val centre = y + h * if (cell.wet) .5f else when (cell.sky) { Sky.Partly -> Sky.Cloudy.level / 2; Sky.Cloudy -> 1 - Sky.Cloudy.level / 2; else -> .5f }
+        val mark = if (cell.sky == Sky.Storm) R.drawable.ic_hazard_storm else if (cell.snows) R.drawable.ic_hazard_snow else null
+        val bolt = if (mark == null) 0f else boltWidth(axis) + GAP
+        val arrows = minOf(windWidth(cell.step), w - SPACE - bolt)
+        val left = x + (w - bolt - arrows) / 2
+        if (mark != null) icon(mark, left + boltWidth(axis) / 2, centre, axis, c.on(back))
+        wind(cell.step, cell.direction, left + bolt, centre - h / 2, arrows, h, c.on(back))
     }
 
     /**

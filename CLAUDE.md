@@ -64,7 +64,7 @@ Needs JDK 17+ and the Android SDK (platform 35, build-tools 35). Create `local.p
 - Keep the adaptive icon in `res/mipmap-anydpi-v26/` (aapt fails if moved to `mipmap-anydpi`).
 
 ## Status
-- Done and verified: compiles (debug + release/R8), 322 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
+- Done and verified: compiles (debug + release/R8), 324 tests pass, lint has no errors, screenshots reviewed for all screens and widgets in light and dark.
 - The user tries each build on their phone. Automated checks only cover unit tests and rendered screenshots, so location permission, widget refresh, notifications and drag-to-reorder have had limited testing.
 - Public on GitHub (ffmc/huecast-weather). `Huecast.apk` in the repo root is the latest release build; `docs/screenshots/` is the gallery used by the README, rendered by `GalleryTest` and `ScreenshotTest` and exported by `docs/screenshots/refresh.sh` (app/screenshots is generated and git-ignored).
 

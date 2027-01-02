@@ -141,6 +141,56 @@ class BoardWidgetTest {
         sheet.captureRoboImage("screenshots/board_winds.png")
     }
 
+    private fun windy(gust: Double, lull: Int? = null) = SampleData.rainy().let { b ->
+        val codes = listOf(0, 2, 63, 95, 73, 3)
+        b.copy(
+            hourly = b.hourly.mapIndexed { i, h ->
+                val code = codes[i % 6]
+                val wet = code > 3
+                h.copy(weatherCode = code, precipitation = if (wet) 2.0 else 0.0, precipProbability = if (wet) 85 else 0, windGust = if (i == lull) 0.0 else gust)
+            },
+            daily = b.daily.map { it.copy(gustMax = gust) }, later = b.later.map { it.copy(windGust = gust) },
+        )
+    }
+
+    /** Strong wind changes every size that shows a forecast: it never leaves for lack of room. */
+    @Test fun strongWindShowsOnEverySize() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val missing = mutableListOf<String>()
+        val (calm, strong) = listOf(0.0, 70.0).map { widgetModel(windy(it)) }
+        for (font in listOf(1f, 1.3f, 2f)) for (w in listOf(140, 182, 250, 344, 414)) for (h in listOf(64, 76, 84, 110, 140, 176, 230, 340, 428)) for (days in listOf(false, true)) {
+            var alone = false
+            fun pixels(model: app.huecast.widget.WidgetModel): IntArray {
+                val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                BoardDrawing(context, Canvas(image), false, TextScale(font, context.resources.displayMetrics), w.toFloat(), h.toFloat()).run { draw(model, days); alone = this.alone }
+                return IntArray(w * h).also { image.getPixels(it, 0, w, 0, 0, w, h) }
+            }
+            if (pixels(calm).contentEquals(pixels(strong)) && !alone) missing += "$w x $h at $font, days $days"
+        }
+        org.junit.Assert.assertEquals(emptyList<String>(), missing)
+    }
+
+    /** Rain, thunder, snow and strong wind together on the small sizes. */
+    @Test fun windySmall() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val sheet = Bitmap.createBitmap(1720, 1560, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f); drawColor(0xFF777777.toInt()) }
+        val model = widgetModel(windy(70.0, lull = 1).let { it.copy(current = it.current.copy(windGust = 60.0)) })
+        for ((i, font) in listOf(1f, 1.3f).withIndex()) {
+            var y = 6f
+            for (light in listOf(false, true)) for ((w, h) in listOf(414 to 84, 344 to 62, 182 to 176)) {
+                for ((k, days) in (if (w < 200) listOf(false, true) else listOf(i == 1)).withIndex()) {
+                    canvas.save()
+                    canvas.translate(6f + i * 428 + k * 190, y)
+                    BoardDrawing(context, canvas, light, TextScale(font, context.resources.displayMetrics), w.toFloat(), h.toFloat()).draw(model, days)
+                    canvas.restore()
+                }
+                y += h + 10
+            }
+        }
+        sheet.captureRoboImage("screenshots/board_windy_small.png")
+    }
+
     /** Strong wind below the sky in the day rows, on dry and wet days. */
     @Test fun windyDays() {
         val context = ApplicationProvider.getApplicationContext<Application>()
