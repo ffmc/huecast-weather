@@ -154,7 +154,7 @@ private fun HelpCards(u: UnitFormatter) {
             BlockCanvas(Modifier.fillMaxWidth().height(high.dp), colors, axis) { w -> weatherBlock(SKIES[i].second, 0f, 0f, w, high) }
         }
     }
-    HelpCard("Rain and snow", "The block turns blue when rain is likely, darker for more in an hour, and white for snow. The number is the chance.") {
+    HelpCard("Rain and snow", "The block turns blue when rain is likely, darker for more in an hour, and white for snow. The first number is the chance, and the one below it the amount.") {
         val names = Tokens.Steps.rain.drop(1).map { (name, mm) -> "$name\nfrom ${u.precip(mm).replace(".0 ", " ")}" } + "Sleet" + "Snow"
         Samples(names, 3) { i ->
             BlockCanvas(Modifier.fillMaxWidth().height(high.dp), colors, axis) { w -> weatherBlock(FALLS[i], 0f, 0f, w, high) }

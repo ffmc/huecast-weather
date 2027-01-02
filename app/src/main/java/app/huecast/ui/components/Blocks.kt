@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -547,15 +551,17 @@ internal open class BlockPainter(
         fun x(i: Int) = x0 + i * column
         fun mid(i: Int) = x(i) + column / 2
         val weatherY = axis * 1.25f
-        val windY = weatherY + tall + GAP
+        val each = column - GAP
+        val amounts = cells.filter { it.rain >= WET }.all { width(it.amount, axis) <= each - SPACE }
+        // Each hour's wind stays right under its own block, which is taller with an amount.
+        fun windY(cell: Cell) = weatherY + tall + GAP + if (amounts && cell.rain >= WET) row else 0f
         cells.forEachIndexed { i, cell ->
-            val each = column - GAP
             label(cell.name, mid(i), axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
-            weatherBlock(cell, x(i), weatherY, each, tall)
-            windCell(cell, x(i), windY, each)
+            weatherBlock(cell, x(i), weatherY, each, windY(cell) - GAP - weatherY, cell.amount.takeIf { amounts && cell.rain >= WET })
+            windCell(cell, x(i), windY(cell), each)
         }
 
-        val top = windY + row * (if (cells.any { it.step >= STRONG }) 2 else 1) + SPACE * 4
+        val top = cells.maxOf { windY(it) + row * if (it.step >= STRONG) 2 else 1 } + SPACE * 4
         val now = degrees(cells[0].temperature)
         val nowX = mid(0)
         val left = (nowX - width(now, big) / 2).coerceAtLeast(x0 / 4)
@@ -611,6 +617,30 @@ internal open class BlockPainter(
     fun row(w: Float, h: Float, colors: List<Int>) {
         val each = (w - GAP * (colors.size - 1)) / colors.size
         colors.forEachIndexed { i, color -> fallBlock(i * (each + GAP), 0f, each, h, color) }
+    }
+
+    /** The days without their chart while one is open: name, weather, high and low, and wind. The [selected] one is drawn in the colours [on] its tab. */
+    fun dayTabs(cells: List<Cell>, w: Float, number: Float, selected: Int, on: BoardColors) {
+        val column = w / cells.size
+        val plain = c
+        fun high(cell: Cell) = "${degrees(cell.temperature)} "
+        fun low(cell: Cell) = cell.low?.let(::degrees) ?: ""
+        val size = if (cells.all { width(high(it) + low(it), number) <= column - SPACE }) number else axis
+        val numberRow = ceil(number * 1.35f)
+        val weatherY = axis * 1.25f
+        val numbersY = weatherY + tall + GAP
+        cells.forEachIndexed { i, cell ->
+            c = if (i == selected) on else plain
+            val x = i * column
+            val mid = x + column / 2
+            label(cell.name, mid, axis * .55f, axis, if (i == selected) c.ink else c.secondary, i == selected, Paint.Align.CENTER)
+            weatherBlock(cell, x + SPACE, weatherY, column - SPACE * 2, tall)
+            val left = mid - width(high(cell) + low(cell), size) / 2
+            label(high(cell), left, numbersY + numberRow / 2, size, c.ink)
+            label(low(cell), left + width(high(cell), size), numbersY + numberRow / 2, size, c.secondary)
+            wind(cell.step, cell.direction, x, numbersY + numberRow, column, row)
+        }
+        c = plain
     }
 
     /** The wind's arrows, with the speed below them from strong wind. */
@@ -686,9 +716,12 @@ internal fun BlockCanvas(modifier: Modifier, colors: BoardColors, axis: Float, d
     }
 }
 
-/** Hours or days as columns, as on the widget but with the amounts and speeds. They scroll sideways, with [scrolling] applied, only when they do not fit. */
+/**
+ * Hours or days as columns, as on the widget but with the amounts and speeds. They scroll sideways, with [scrolling] applied, only when they do not fit.
+ * With one [selected] the columns are tabs without the chart, in the same places, and that one is joined to what follows. [side] is the space beside them.
+ */
 @Composable
-internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = Modifier, scrolling: Modifier = Modifier, onClick: ((Int) -> Unit)? = null) {
+internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = Modifier, scrolling: Modifier = Modifier, side: Dp = Tokens.Space.lg, state: ScrollState = rememberScrollState(), selected: Int? = null, onClick: ((Int) -> Unit)? = null) {
     val colors = boardColors(Huecast.colors.surface)
     val axis = dp(HuecastType.small)
     val number = dp(HuecastType.label)
@@ -699,15 +732,28 @@ internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = 
     val widest = with(density) { texts.maxOf { measurer.measure(it, HuecastType.smallStrong, softWrap = false).size.width }.toDp() }
     val end = axis * 1.25f + blockRow(axis) + row + GAP + chart.value * LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(modifier) {
-        val fits = (maxWidth - Tokens.Space.lg * 2) / cells.size >= widest + Tokens.Space.xxs * 2
-        val scroll = if (fits) Modifier else scrolling.horizontalScroll(rememberScrollState())
-        Box(scroll.padding(horizontal = Tokens.Space.lg)) {
+        val fits = (maxWidth - side * 2) / cells.size >= widest + Tokens.Space.xxs * 2
+        val scroll = if (fits) Modifier else scrolling.horizontalScroll(state)
+        // Tabs are cut off at the sides of their panel, other columns at the sides of the card.
+        Box(if (selected == null) scroll.padding(horizontal = side) else Modifier.padding(horizontal = side).then(scroll)) {
             val width = if (fits) Modifier.fillMaxWidth() else Modifier.width(maxOf(COLUMN * density.fontScale.coerceAtLeast(1f), widest + Tokens.Space.sm) * cells.size)
-            val wind = if (cells.any { it.step >= STRONG }) row * 2 else row
-            BlockCanvas(width.height((end + GAP + wind).dp), colors, axis) { w ->
-                columns(cells, 0f, 0f, w, end, number, exact = true)
+            if (selected == null) {
+                val wind = if (cells.any { it.step >= STRONG }) row * 2 else row
+                BlockCanvas(width.height((end + GAP + wind).dp), colors, axis) { w ->
+                    columns(cells, 0f, 0f, w, end, number, exact = true)
+                }
+            } else {
+                val on = boardColors(Huecast.colors.surfaceRaised)
+                Row(Modifier.matchParentSize()) {
+                    cells.indices.forEach {
+                        val tab = if (it == selected) Modifier.background(Huecast.colors.surfaceRaised, RoundedCornerShape(topStart = Tokens.Radius.sm, topEnd = Tokens.Radius.sm)) else Modifier
+                        Box(Modifier.weight(1f).fillMaxHeight().then(tab))
+                    }
+                }
+                val high = axis * 1.25f + blockRow(axis) + GAP + ceil(number * 1.35f) + row
+                BlockCanvas(width.padding(vertical = Tokens.Space.sm).height(high.dp), colors, axis) { w -> dayTabs(cells, w, number, selected, on) }
             }
-            ColumnDescriptions(cells, Modifier.matchParentSize(), onClick)
+            ColumnDescriptions(cells, Modifier.matchParentSize(), selected, onClick)
         }
     }
 }
@@ -716,14 +762,17 @@ private val COLUMN = 62.dp
 
 /** One stop for screen readers per column. */
 @Composable
-internal fun ColumnDescriptions(cells: List<Cell>, modifier: Modifier, onClick: ((Int) -> Unit)? = null) {
+internal fun ColumnDescriptions(cells: List<Cell>, modifier: Modifier, selected: Int? = null, onClick: ((Int) -> Unit)? = null) {
     val units = LocalFormats.current.units
     Row(modifier) {
         cells.forEachIndexed { i, cell ->
             val low = cell.low?.let { ", low ${units.temp(it)}" } ?: ""
             val said = "${cell.name}, ${cell.condition}, ${units.temp(cell.temperature)}$low, ${cell.chance}% chance of rain, ${cell.amount}, wind ${cell.speed} from ${UnitFormatter.direction(cell.direction)}"
             val touch = if (onClick == null) Modifier else Modifier.clickable { onClick(i) }
-            Box(Modifier.weight(1f).fillMaxHeight().then(touch).semantics { contentDescription = said })
+            Box(Modifier.weight(1f).fillMaxHeight().then(touch).semantics {
+                contentDescription = said
+                if (selected != null) this.selected = i == selected
+            })
         }
     }
 }

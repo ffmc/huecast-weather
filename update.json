@@ -1,10 +1,11 @@
 {
-  "versionCode": 22,
-  "versionName": "1.11.5",
-  "size": 3607952,
-  "sha256": "21601d01741716c96b1b7326db77ba9787ca8c21fe1bc1b8087dad2d52885dac",
+  "versionCode": 23,
+  "versionName": "1.12.0",
+  "size": 3624336,
+  "sha256": "4fc607785df6138ef6baa34dc8e6bc5ddc838d31ab8c726b1f547c7ccb3b0cdf",
   "changes": [
-    "The current location has a map pin as its icon",
-    "In the list of cities, the weather lines up"
+    "The next 24 hours show the amount of rain or snow, below its chance",
+    "In the line view of the days, an opened day is a tab joined to its hours, and the other days get shorter",
+    "The Huecast widget no longer says dry when it rains lightly"
   ]
 }

@@ -195,6 +195,16 @@ class BoardWidgetTest {
         sheet.captureRoboImage("screenshots/board_rain_tomorrow.png")
     }
 
+    /** When the sky says rain, the umbrella never says dry. */
+    @Test fun lightRainNow() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val b = SampleData.rainy()
+        val model = widgetModel(b.copy(current = b.current.copy(weatherCode = 61, precipitation = 0.0), hourly = b.hourly.map { it.copy(precipitation = 0.0, precipProbability = 0) }))
+        val canvas = Canvas(Bitmap.createBitmap(414, 180, Bitmap.Config.ARGB_8888))
+        val said = BoardDrawing(context, canvas, false, TextScale(1f, context.resources.displayMetrics), 414f, 180f).draw(model, false)
+        assertEquals(said, true, "Raining" in said && "Dry" !in said)
+    }
+
     /** Chance and amount that disagree, as in real forecasts, with the warmest hour in the middle. */
     @Test fun rains() {
         val context = ApplicationProvider.getApplicationContext<Application>()

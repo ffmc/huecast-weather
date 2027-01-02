@@ -9,10 +9,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.huecast.R
 import app.huecast.domain.DayPoint
+import app.huecast.domain.HourPoint
 import app.huecast.domain.TempStrip
 import app.huecast.domain.UnitFormatter
 import app.huecast.domain.WeatherBundle
@@ -86,20 +90,21 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 selected = if (line) 1 else 0, onSelect = { line = it == 1 },
             )
         }
-        val open: @Composable (Int) -> Unit = { i ->
-            val left = forecast[i].hours.filter { it.time + 3600 > now }
-            if (left.size > 1) DayHours(hourCells(left, bundle.current, now, f.units, time))
-            DayDetails(days[i], f.units, time.clock(days[i].sunrise), time.clock(days[i].sunset))
+        val left: (Int) -> List<HourPoint> = { i -> forecast[i].hours.filter { it.time + 3600 > now } }
+        val open: @Composable (Int, Boolean) -> Unit = { i, panel ->
+            if (left(i).size > 1) DayHours(hourCells(left(i), bundle.current, now, f.units, time), if (panel) 0.dp else Tokens.Space.lg)
+            DayDetails(Modifier.padding(horizontal = if (panel) 0.dp else 18.dp).padding(top = Tokens.Space.xs, bottom = if (panel) 0.dp else Tokens.Space.lg), days[i], f.units, time.clock(days[i].sunrise), time.clock(days[i].sunset))
         }
         if (line) {
-            DayLines(cells) { expanded = if (expanded == it) -1 else it }
-            if (expanded in days.indices) {
-                HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Huecast.colors.border)
-                Text(
-                    "${labels[expanded]} ${under[expanded]}", style = MaterialTheme.typography.bodyLarge, color = Huecast.colors.text,
-                    modifier = Modifier.padding(horizontal = 18.dp).padding(top = Tokens.Space.md, bottom = Tokens.Space.xs),
-                )
-                key(expanded) { open(expanded) }
+            val day = expanded.takeIf { it in days.indices }
+            DayLines(cells, rememberScrollState(), day) { expanded = if (expanded == it) -1 else it }
+            if (day != null) Box(Modifier.padding(horizontal = Tokens.Space.lg).padding(bottom = Tokens.Space.lg)) {
+                val name = when {
+                    forecast[day].tonight -> "${labels[day]} ${under[day]}"
+                    now >= days[day].date -> labels[day]
+                    else -> "${time.weekday(days[day].date + 12 * 3600, short = false)} ${under[day]}"
+                }
+                HoursPanel(name, whole = left(day).size <= 1, first = day == 0, last = day == days.lastIndex) { key(day) { open(day, true) } }
             }
         }
         else StripRow(columns, Modifier.padding(horizontal = 18.dp).padding(top = Tokens.Space.xs).offset(y = Tokens.Space.sm)) {
@@ -124,7 +129,7 @@ fun DailyCard(bundle: WeatherBundle, now: Long, tenDays: Boolean, onTenDays: (Bo
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                Column { open(i) }
+                Column { open(i, false) }
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Huecast.colors.border)
@@ -247,13 +252,10 @@ private fun DayRow(
 }
 
 @Composable
-private fun DayDetails(day: DayPoint, units: UnitFormatter, sunrise: String, sunset: String) {
+private fun DayDetails(modifier: Modifier, day: DayPoint, units: UnitFormatter, sunrise: String, sunset: String) {
     val c = Huecast.colors
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp)
-            .padding(top = Tokens.Space.xs, bottom = Tokens.Space.lg),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         listOf(
@@ -276,15 +278,18 @@ private val HOUR_CHART = 96.dp
 /** Called with true while a finger is on a sideways-scrolling chart, so the home pager does not also take the swipe. */
 val LocalPagerLock = androidx.compose.runtime.compositionLocalOf<(Boolean) -> Unit> { {} }
 
-/** The days as columns, with a curve for the highs and one for the lows. */
+/** The days as columns, with a curve for the highs and one for the lows, or as tabs while one is [open]. The names keep their place. */
 @Composable
-private fun DayLines(cells: List<Cell>, onClick: (Int) -> Unit) =
-    ForecastColumns(cells, DAY_CHART, Modifier.padding(top = Tokens.Space.sm, bottom = Tokens.Space.lg), locksPager(), onClick)
+private fun DayLines(cells: List<Cell>, state: ScrollState, open: Int?, onClick: (Int) -> Unit) =
+    ForecastColumns(
+        cells, DAY_CHART, if (open == null) Modifier.padding(top = Tokens.Space.sm, bottom = Tokens.Space.lg) else Modifier,
+        locksPager(), state = state, selected = open, onClick = onClick,
+    )
 
 /** The hours of one day as columns. */
 @Composable
-private fun DayHours(cells: List<Cell>) =
-    ForecastColumns(cells, HOUR_CHART, Modifier.padding(top = Tokens.Space.xs, bottom = Tokens.Space.sm), locksPager())
+private fun DayHours(cells: List<Cell>, side: Dp) =
+    ForecastColumns(cells, HOUR_CHART, Modifier.padding(top = Tokens.Space.xs, bottom = Tokens.Space.sm), locksPager(), side)
 
 @Composable
 private fun locksPager(): Modifier {

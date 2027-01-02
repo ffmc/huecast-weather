@@ -43,6 +43,7 @@ fun NowAndNext(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifier) 
     val big = dp(HuecastType.hero)
     val number = dp(HuecastType.label)
     val width = lead + column * cells.size
+    val height = HEIGHT * scale + if (cells.any { it.rain >= WET }) textRow(dp(HuecastType.small)).dp else 0.dp
     val extra = Summary.extra(bundle, now, time)
     Box(
         modifier
@@ -54,11 +55,11 @@ fun NowAndNext(bundle: WeatherBundle, now: Long, modifier: Modifier = Modifier) 
             .horizontalScroll(rememberScrollState())
             .padding(top = Tokens.Space.sm, bottom = Tokens.Space.md),
     ) {
-        BlockCanvas(Modifier.width(width).height(HEIGHT * scale), colors, dp(HuecastType.small)) { w ->
-            timeline(cells, past, lead.value, column.value, w, HEIGHT.value * scale, big, number, cur.condition.label, cur.feelsLike, extra)
+        BlockCanvas(Modifier.width(width).height(height), colors, dp(HuecastType.small)) { w ->
+            timeline(cells, past, lead.value, column.value, w, height.value, big, number, cur.condition.label, cur.feelsLike, extra)
         }
         ColumnDescriptions(cells, Modifier.matchParentSize().padding(start = lead))
-        Box(Modifier.width(lead).height(HEIGHT * scale).semantics { contentDescription = "Now ${f.units.temp(cur.temperature)}, ${cur.condition.label}, feels like ${f.units.temp(cur.feelsLike)}${extra?.let { ", $it" } ?: ""}" })
+        Box(Modifier.width(lead).height(height).semantics { contentDescription = "Now ${f.units.temp(cur.temperature)}, ${cur.condition.label}, feels like ${f.units.temp(cur.feelsLike)}${extra?.let { ", $it" } ?: ""}" })
     }
 }
 

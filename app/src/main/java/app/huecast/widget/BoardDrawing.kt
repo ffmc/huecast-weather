@@ -97,7 +97,9 @@ internal class BoardDrawing(
         val now = m.bundle.current
         val speed = if (m.stale) hour?.windSpeed ?: now.windSpeed else now.windSpeed
         val direction = if (m.stale) hour?.windDirection ?: now.windDirection else now.windDirection
-        val falling = if (m.stale) hour?.precipitation ?: 0.0 else now.precipitation
+        val amount = if (m.stale) hour?.precipitation ?: 0.0 else now.precipitation
+        // The umbrella agrees with the sky, even when the amount rounds to nothing.
+        val falling = if (m.condition.isPrecip) maxOf(amount, WET) else amount
         val snowing = (if (falling >= WET) m.condition else m.hours.drop(1).take(24).firstOrNull { it.precipitation >= WET }?.condition)?.isSnow == true
         val rain = rainSoon(falling, m.condition, m.hours.drop(1), m.now, m.time)
         val soon = rain.drop(1)

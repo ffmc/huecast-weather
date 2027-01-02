@@ -178,7 +178,7 @@ private class ForecastDto(
                 feelsLike = c.apparent ?: c.temperature ?: 0.0,
                 humidity = c.humidity?.toInt() ?: 0,
                 dewPoint = c.dewPoint ?: 0.0,
-                precipitation = c.precipitation ?: 0.0,
+                precipitation = (c.precipitation ?: 0.0) * 3600 / c.interval,
                 weatherCode = c.weatherCode?.toInt() ?: 0,
                 isDay = (c.isDay ?: 1.0) > 0.5,
                 pressure = c.pressure ?: 0.0,
@@ -249,6 +249,8 @@ private fun List<Double?>?.at(i: Int, fallback: Double = 0.0): Double = this?.ge
 @Serializable
 private class CurrentDto(
     val time: Long = 0,
+    /** The seconds that [precipitation] covers. */
+    val interval: Int = 900,
     @SerialName("temperature_2m") val temperature: Double? = null,
     @SerialName("relative_humidity_2m") val humidity: Double? = null,
     @SerialName("apparent_temperature") val apparent: Double? = null,

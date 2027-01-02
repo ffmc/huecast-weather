@@ -27,7 +27,7 @@ It's free, with no account, no ads and no API key.
 - **Current weather** for your location, with a one-line summary of what matters most ("Overcast, feels 11°, rain in 15 min").
 - **Saved cities.** Search for any city, save it, and swipe between places on the main screen. Reorder them by holding the handle and dragging, remove them by swiping.
 - **Next hour:** rain or snow over the next 60 minutes, shown when some is coming.
-- **Now and the next 24 hours:** one curve that scrolls sideways, with the current temperature on it and the weather block and wind of each hour above it.
+- **Now and the next 24 hours:** one curve that scrolls sideways, with the current temperature on it and the weather block and wind of each hour above it. Hours with rain or snow also show how much.
 - **Next 5 or 10 days** as a list, where a strip shows how warm each part of the day is and when it rains, with arrows on days with strong wind or gusts, or as a scrollable line chart of highs and lows (switch with the pill in the card's corner). Each day runs from morning to night, 06:00 to 06:00. Touch one to see its hours.
 - **Severe weather alerts** (US via the National Weather Service, Europe via MeteoAlarm), with optional notifications.
 - **Detail cards** for wind, humidity, UV index, air quality, pollen, feels like, precipitation, pressure, visibility, sun and moon. Most show the next 24 hours in colour and what changes next. Tap a card for a chart made for that measure; for most of them you can touch a day to see its hours.

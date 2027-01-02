@@ -171,7 +171,7 @@ private fun Arrows(winds: List<Pair<Int, Int>>) {
 
 /** The chart of the chosen tab, on a panel joined to it, under the name of its day. Square where the [first] or [last] tab meets its corner. */
 @Composable
-private fun HoursPanel(name: String, whole: Boolean, first: Boolean, last: Boolean, chart: @Composable () -> Unit) {
+internal fun HoursPanel(name: String, whole: Boolean, first: Boolean, last: Boolean, chart: @Composable () -> Unit) {
     val c = Huecast.colors
     val r = Tokens.Radius.sm
     val square = 0.dp

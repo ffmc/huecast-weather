@@ -87,12 +87,13 @@ class DomainTest {
 
     @Test fun rainGustsAndUvBelongToTheTimeBeforeTheirTimestamp() {
         val ten = 1797760800L
-        val body = """{"current":{"time":${ten + 900},"temperature_2m":13},
+        val body = """{"current":{"time":${ten + 900},"interval":900,"temperature_2m":13,"precipitation":0.03},
             "minutely_15":{"time":[${ten + 900},${ten + 1800},${ten + 2700}],"precipitation":[0.9,0.2,0.0]},
             "hourly":{"time":[${ten - 3600},$ten,${ten + 3600},${ten + 7200},${ten + 10800}],
             "temperature_2m":[11,12,13,14,15],"precipitation":[0,5,0,2,0],"precipitation_probability":[0,90,10,80,0],
             "weather_code":[3,61,2,63,0],"wind_gusts_10m":[20,60,30,70,25],"uv_index":[0,1,2,3,4]}}"""
         val f = OpenMeteoApi(OkHttpClient(), AppJson).parseForecast(body)
+        assertEquals("now is in mm per hour", 0.12, f.current.precipitation, 1e-9)
         assertEquals(listOf(ten, ten + 3600, ten + 7200), f.hourly.map { it.time })
         assertEquals(listOf(12.0, 13.0, 14.0), f.hourly.map { it.temperature })
         assertEquals(listOf(0.0, 2.0, 0.0), f.hourly.map { it.precipitation })
