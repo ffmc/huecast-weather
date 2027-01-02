@@ -151,7 +151,7 @@ private fun HelpCards(u: UnitFormatter) {
     val axis = dp(HuecastType.small)
     val high = blockRow(axis)
     Text("Colour tells you the weather. Numbers are there when you need them.", style = HuecastType.body, color = c.textSecondary)
-    HelpCard("Sky", "An outline is clear. The fuller the block, the more cloud. Overcast is a little greyer, and the lightning is thunder. A dry day shows its usual sky by day.") {
+    HelpCard("Sky", "An outline is clear. The fuller the block, the more cloud: a third is partly cloudy, two thirds cloudy, and a full one overcast. The lightning is thunder. A dry day shows its usual sky by day.") {
         Samples(SKIES.map { it.first }, 3) { i ->
             BlockCanvas(Modifier.fillMaxWidth().height(high.dp), colors, axis) { w -> weatherBlock(SKIES[i].second, 0f, 0f, w, high) }
         }

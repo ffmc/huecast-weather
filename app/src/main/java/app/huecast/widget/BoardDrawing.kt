@@ -111,8 +111,10 @@ internal class BoardDrawing(
         val words = windWords(speed, gust)
         val mark = if (snowing) R.drawable.ic_hazard_snow else R.drawable.ic_rain
         fun condition(x: Float, y: Float, width: Float) {
-            val back = if (falling >= WET) cellBlock(Cell("", kind, m.isDay, 0, falling, 0.0, 0, 0.0, null, snow = snowing), x, y, width, word) else skyBlock(x, y, width, word, kind, m.isDay, CLOUD)
-            inside(listOf(said), x, y, width, if (falling < WET && kind == Sky.Partly) word * (1 - CLOUD) else word, c.on(back))
+            val back = if (falling >= WET) cellBlock(Cell("", kind, m.isDay, 0, falling, 0.0, 0, 0.0, null, snow = snowing), x, y, width, word) else skyBlock(x, y, width, word, kind, m.isDay)
+            val gap = if (falling >= WET) 0f else word * (1 - kind.level)
+            if (kind == Sky.Cloudy) inside(listOf(said), x, y + gap, width, word - gap, c.on(back))
+            else inside(listOf(said), x, y, width, if (kind == Sky.Partly && gap > 0) gap else word, c.on(back))
         }
 
         // A shorter word before smaller text.
@@ -285,8 +287,6 @@ internal class BoardDrawing(
 
 /** The most hours or days shown as columns. */
 private const val COLUMNS = 5
-/** The share of a word block that is cloud when partly cloudy, with the word above it. */
-private const val CLOUD = .35f
 
 /** The narrowest temperature strip with the icons of the parts of the day above it. */
 private const val STRIP_PARTS = 48f

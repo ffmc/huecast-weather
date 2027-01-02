@@ -18,6 +18,8 @@ Size: small change. Board: v55 (version 1) and v56 (clouds B, snow 2).
 - Snow stays white where only an amount is shown: precipitation charts and tracks, and the lines above the day strips.
 - Rain is unchanged.
 
+**Changed in 1.13.1** (board v57, version 2): cloudy and overcast differed by only 1.5:1 in dark mode and 1.4:1 in light mode. Now the level tells them apart: partly cloudy fills a third, cloudy two thirds with the sun or moon outline, overcast all of it.
+
 ## A day's sky
 - A day with a thunderstorm, with snow, or with likely rain keeps its most severe hour, as now.
 - Any other day shows its typical sky: its daylight hours ordered clear, partly cloudy, cloudy, overcast, and the middle one taken. Fog, and a wet hour too light to count as rain, rank as overcast.

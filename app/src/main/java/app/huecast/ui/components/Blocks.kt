@@ -109,7 +109,8 @@ private const val DRAWN = 96
 /** The steps in which the chart's fill fades. */
 private const val FADE = 24
 
-internal enum class Sky { Clear, Partly, Cloudy, Overcast, Storm }
+/** [level] is how much of its block is cloud, from the bottom. Below 1, the outline of the sun or moon shows the sky that is left. */
+internal enum class Sky(val level: Float) { Clear(0f), Partly(1 / 3f), Cloudy(2 / 3f), Overcast(1f), Storm(1f) }
 
 internal fun sky(condition: Condition) = when (condition) {
     Condition.Clear, Condition.MostlyClear -> Sky.Clear
@@ -337,21 +338,22 @@ internal open class BlockPainter(
         return s.indices.reversed().map { s.take(it).trimEnd() + "…" }.firstOrNull { width(it, size, true) <= room } ?: ""
     }
 
-    /** Draws a sky block and returns the colour behind a text in it. Partly cloudy has cloud in its lower [share], and a text above it. */
-    protected fun skyBlock(x: Float, y: Float, w: Float, h: Float, kind: Sky, day: Boolean, share: Float = .5f): Int {
+    /** Draws a sky block and returns the colour behind a text in it. Partly cloudy has room for a text above its cloud, and cloudy in it. */
+    protected fun skyBlock(x: Float, y: Float, w: Float, h: Float, kind: Sky, day: Boolean): Int {
         val back = when (kind) {
             Sky.Clear, Sky.Partly -> c.background
             Sky.Cloudy -> c.cloud
             Sky.Overcast -> c.overcast
             Sky.Storm -> c.storm
         }
-        val edge = if (kind == Sky.Clear || kind == Sky.Partly) if (day) c.sun else c.night else back
+        val open = kind.level < 1
+        val edge = if (open) if (day) c.sun else c.night else back
         val line = Tokens.Chart.rule
         val shape = block(x + line / 2, y + line / 2, w - line, h - line)
-        fill(shape, back)
-        if (kind == Sky.Partly) {
+        fill(shape, if (open) c.background else back)
+        if (open) {
             canvas.save()
-            canvas.clipRect(x, y + h * (1 - share), x + w, y + h)
+            canvas.clipRect(x, y + h * (1 - kind.level), x + w, y + h)
             fill(shape, c.cloud)
             canvas.restore()
         }

@@ -1,12 +1,9 @@
 {
-  "versionCode": 24,
-  "versionName": "1.13.0",
+  "versionCode": 25,
+  "versionName": "1.13.1",
   "size": 3620320,
-  "sha256": "b4394f2cc7d3585b8a062a802ed296a41bbe74643846b546d3f72fe3fcc59759",
+  "sha256": "5243689a3df85b3d07eda516ac7f5e95f3bcac655f63b62df332ab180f0b4a93",
   "changes": [
-    "Clouds are white, or light grey in light mode: half a block is partly cloudy and a full one cloudy. Overcast is a little greyer",
-    "A dry day shows its usual sky by day, so a few cloudy hours no longer make it overcast",
-    "Cloudy and overcast are told apart everywhere, from 85% cloud",
-    "Snow has a snowflake on the grey of its sky, as white now means cloud"
+    "Cloudy and overcast are easier to tell apart: a third of a block is partly cloudy, two thirds cloudy, and a full one overcast"
   ]
 }

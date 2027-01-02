@@ -87,6 +87,32 @@ class BoardWidgetTest {
         sheet.captureRoboImage("screenshots/weather_blocks.png")
     }
 
+    /** Every level of cloud, now and in the hours, with the word in a block and on the smallest sizes. */
+    @Test fun clouds() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val sheet = Bitmap.createBitmap(1560, 1160, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet).apply { scale(2f, 2f); drawColor(0xFF777777.toInt()) }
+        val skies = listOf(2 to 50, 3 to 75, 3 to 100, 0 to 0)
+        val b = SampleData.rainy()
+        skies.forEachIndexed { i, (code, cover) ->
+            val bundle = b.copy(
+                current = b.current.copy(weatherCode = code, cloudCover = cover),
+                hourly = b.hourly.mapIndexed { k, h -> skies[(i + k) % 4].let { h.copy(weatherCode = it.first, cloudCover = it.second, precipitation = 0.0, precipProbability = 0) } },
+            )
+            for ((j, light) in listOf(false, true).withIndex()) {
+                var y = 6f + j * 288
+                for (height in listOf(176f, 84f)) {
+                    canvas.save()
+                    canvas.translate(6f + i * 194, y)
+                    BoardDrawing(context, canvas, light, TextScale(1f, context.resources.displayMetrics), 186f, height).draw(widgetModel(bundle, light = light), false)
+                    canvas.restore()
+                    y += height + 8
+                }
+            }
+        }
+        sheet.captureRoboImage("screenshots/board_clouds.png")
+    }
+
     /** The picture in the phone's widget list: copy it to res/drawable-nodpi/board_widget_preview.png. */
     @Test fun preview() {
         val context = ApplicationProvider.getApplicationContext<Application>()

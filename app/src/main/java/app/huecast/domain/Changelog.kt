@@ -4,6 +4,9 @@ class Release(val version: String, val date: String, val changes: List<String>)
 
 /** What each version changed, newest first. The first one is the version in build.gradle.kts. */
 val CHANGELOG = listOf(
+    Release("1.13.1", "2 January 2027", listOf(
+        "Cloudy and overcast are easier to tell apart: a third of a block is partly cloudy, two thirds cloudy, and a full one overcast",
+    )),
     Release("1.13.0", "2 January 2027", listOf(
         "Clouds are white, or light grey in light mode: half a block is partly cloudy and a full one cloudy. Overcast is a little greyer",
         "A dry day shows its usual sky by day, so a few cloudy hours no longer make it overcast",
