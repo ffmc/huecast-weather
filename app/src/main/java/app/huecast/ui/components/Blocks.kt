@@ -434,7 +434,7 @@ internal open class BlockPainter(
 
     /**
      * Hours or days side by side: name, weather and temperature, down to [end]. Strong wind has its arrows below the weather. With [exact], for the app,
-     * the weather block also has the rain amount, and all wind follows below [end], with a strong wind's speed under it.
+     * they have the same [heads] as the next 24 hours.
      */
     fun columns(cells: List<Cell>, x0: Float, y0: Float, w: Float, end: Float, number: Float, exact: Boolean = false) {
         val n = cells.size
@@ -444,19 +444,17 @@ internal open class BlockPainter(
 
         val numberRow = ceil(number * 1.35f)
         val names = axis * 1.25f
-        val wet = cells.filter { it.rain >= WET }
-        val amounts = exact && wet.isNotEmpty() && wet.all { width(it.amount, axis) <= column - SPACE }
         val weatherY = y0 + names
-        val weather = if (amounts) tall + row else (end - weatherY - numberRow - GAP).coerceIn(row, tall)
+        val weather = (end - weatherY - numberRow - GAP).coerceIn(row, tall)
         val windy = !exact && cells.any { it.step >= STRONG } && end - weatherY - weather - row >= numberRow * 2 + SPACE * 2
-        cells.forEachIndexed { i, cell ->
-            label(cell.name, mid(i), y0 + axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
-            weatherBlock(cell, x(i), weatherY, column, weather, cell.amount.takeIf { amounts && cell.rain >= WET })
-            if (windy && cell.step >= STRONG) wind(cell.step, cell.direction, x(i), weatherY + weather + GAP, column, row)
-            if (exact) windCell(cell, x(i), end + GAP, column)
+        val top = if (exact) heads(cells, column, ::x) + SPACE else {
+            cells.forEachIndexed { i, cell ->
+                label(cell.name, mid(i), y0 + axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
+                weatherBlock(cell, x(i), weatherY, column, weather)
+                if (windy && cell.step >= STRONG) wind(cell.step, cell.direction, x(i), weatherY + weather + GAP, column, row)
+            }
+            weatherY + weather + GAP + if (windy) row + GAP else 0f
         }
-
-        val top = weatherY + weather + GAP + if (windy) row + GAP else 0f
         val headroom = if (end - top >= numberRow + SPACE * 3) SPACE else 0f
         val first = top + headroom + Tokens.Chart.line / 2
         val lows = cells.mapNotNull { it.low }.takeIf { it.size == n && end - first >= numberRow * 2 + SPACE }
@@ -516,6 +514,23 @@ internal open class BlockPainter(
         }
     }
 
+    /**
+     * The name, weather and wind of each hour or day, [each] wide, from the top. A block is only taller where it has an amount,
+     * and the wind stays right under its own block. Returns where the lowest one ends.
+     */
+    private fun heads(cells: List<Cell>, each: Float, x: (Int) -> Float): Float {
+        val weatherY = axis * 1.25f
+        val amounts = cells.filter { it.rain >= WET }.all { width(it.amount, axis) <= each - SPACE }
+        return cells.withIndex().maxOf { (i, cell) ->
+            val amount = cell.amount.takeIf { amounts && cell.rain >= WET }
+            val high = if (amount != null) tall + row else tall
+            label(cell.name, x(i) + each / 2, axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
+            weatherBlock(cell, x(i), weatherY, each, high, amount)
+            windCell(cell, x(i), weatherY + high + GAP, each)
+            weatherY + high + GAP + windRows(cell) * row
+        }
+    }
+
     /** Fills the area under [line] down to [end], plain for [plain] below the line and then fading with the distance from it. [top] is the line's highest point. */
     private fun fade(line: Path, top: Float, end: Float, plain: Float, shader: (depth: Float) -> Shader) {
         val bounds = RectF().also { @Suppress("DEPRECATION") line.computeBounds(it, true) }
@@ -562,18 +577,7 @@ internal open class BlockPainter(
         val n = cells.size
         fun x(i: Int) = x0 + i * column
         fun mid(i: Int) = x(i) + column / 2
-        val weatherY = axis * 1.25f
-        val each = column - GAP
-        val amounts = cells.filter { it.rain >= WET }.all { width(it.amount, axis) <= each - SPACE }
-        // Each hour's wind stays right under its own block, which is taller with an amount.
-        fun windY(cell: Cell) = weatherY + tall + GAP + if (amounts && cell.rain >= WET) row else 0f
-        cells.forEachIndexed { i, cell ->
-            label(cell.name, mid(i), axis * .55f, axis, if (cell.strong) c.ink else c.secondary, cell.strong, Paint.Align.CENTER)
-            weatherBlock(cell, x(i), weatherY, each, windY(cell) - GAP - weatherY, cell.amount.takeIf { amounts && cell.rain >= WET })
-            windCell(cell, x(i), windY(cell), each)
-        }
-
-        val top = cells.maxOf { windY(it) + row * if (it.step >= STRONG) 2 else 1 } + SPACE * 4
+        val top = heads(cells, column - GAP, ::x) + SPACE * 4
         val now = degrees(cells[0].temperature)
         val nowX = mid(0)
         val left = (nowX - width(now, big) / 2).coerceAtLeast(x0 / 4)
@@ -631,7 +635,7 @@ internal open class BlockPainter(
         colors.forEachIndexed { i, color -> fallBlock(i * (each + GAP), 0f, each, h, color) }
     }
 
-    /** The days without their chart while one is open: name, weather, high and low, and wind. The [selected] one is drawn in the colours [on] its tab. */
+    /** The days without their chart while one is open: name, weather, wind, and high and low. The [selected] one is drawn in the colours [on] its tab. */
     fun dayTabs(cells: List<Cell>, w: Float, number: Float, selected: Int, on: BoardColors) {
         val column = w / cells.size
         val plain = c
@@ -640,7 +644,8 @@ internal open class BlockPainter(
         val size = if (cells.all { width(high(it) + low(it), number) <= column - SPACE }) number else axis
         val numberRow = ceil(number * 1.35f)
         val weatherY = axis * 1.25f
-        val numbersY = weatherY + tall + GAP
+        val windY = weatherY + tall + GAP
+        val numbersY = windY + row
         cells.forEachIndexed { i, cell ->
             c = if (i == selected) on else plain
             val x = i * column
@@ -650,7 +655,7 @@ internal open class BlockPainter(
             val left = mid - width(high(cell) + low(cell), size) / 2
             label(high(cell), left, numbersY + numberRow / 2, size, c.ink)
             label(low(cell), left + width(high(cell), size), numbersY + numberRow / 2, size, c.secondary)
-            wind(cell.step, cell.direction, x, numbersY + numberRow, column, row)
+            wind(cell.step, cell.direction, x, windY, column, row)
         }
         c = plain
     }
@@ -685,6 +690,9 @@ internal class Cell(
     val wet = likely >= WET
     val snows = wet && snow && sky != Sky.Storm
 }
+
+/** The text rows of a wind: its arrows, and the speed of a strong one. */
+private fun windRows(cell: Cell) = if (cell.step >= STRONG) 2 else 1
 
 internal fun hourCell(h: HourPoint, name: String, units: UnitFormatter, strong: Boolean = false): Cell {
     return Cell(
@@ -743,7 +751,9 @@ internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = 
     val density = LocalDensity.current
     val texts = cells.flatMap { listOfNotNull(it.name, it.speed.takeIf { _ -> it.step >= STRONG }) }
     val widest = with(density) { texts.maxOf { measurer.measure(it, HuecastType.smallStrong, softWrap = false).size.width }.toDp() }
-    val end = axis * 1.25f + blockRow(axis) + row + GAP + chart.value * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    // Room for the tallest block and wind. Where the amounts do not fit, the chart gets theirs.
+    val heads = cells.maxOf { blockRow(axis) + row * (windRows(it) + if (it.rain >= WET) 1 else 0) }
+    val end = axis * 1.25f + heads + GAP + chart.value * LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(modifier) {
         val fits = (maxWidth - side * 2) / cells.size >= widest + Tokens.Space.xxs * 2
         val scroll = if (fits) Modifier else scrolling.horizontalScroll(state)
@@ -751,8 +761,7 @@ internal fun ForecastColumns(cells: List<Cell>, chart: Dp, modifier: Modifier = 
         Box(if (selected == null) scroll.padding(horizontal = side) else Modifier.padding(horizontal = side).then(scroll)) {
             val width = if (fits) Modifier.fillMaxWidth() else Modifier.width(maxOf(COLUMN * density.fontScale.coerceAtLeast(1f), widest + Tokens.Space.sm) * cells.size)
             if (selected == null) {
-                val wind = if (cells.any { it.step >= STRONG }) row * 2 else row
-                BlockCanvas(width.height((end + GAP + wind).dp), colors, axis) { w ->
+                BlockCanvas(width.height(end.dp), colors, axis) { w ->
                     columns(cells, 0f, 0f, w, end, number, exact = true)
                 }
             } else {

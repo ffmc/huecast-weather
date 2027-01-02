@@ -1,9 +1,9 @@
 {
-  "versionCode": 25,
-  "versionName": "1.13.1",
-  "size": 3620320,
-  "sha256": "5243689a3df85b3d07eda516ac7f5e95f3bcac655f63b62df332ab180f0b4a93",
+  "versionCode": 26,
+  "versionName": "1.13.2",
+  "size": 3620316,
+  "sha256": "9c90f95d2233e84b4ddab1a1e7b9a04a4ed349b27fd1a992dfcb5914240fbc8a",
   "changes": [
-    "Cloudy and overcast are easier to tell apart: a third of a block is partly cloudy, two thirds cloudy, and a full one overcast"
+    "The next days and their hours look like the next 24 hours: thin blocks that only get taller for an amount of rain or snow, with the wind right below them"
   ]
 }
